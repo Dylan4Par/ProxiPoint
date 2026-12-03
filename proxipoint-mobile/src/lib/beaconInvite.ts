@@ -1,3 +1,4 @@
+import { APP_NAME } from './brand';
 export type InviteKind = 'facebook' | 'proxipoint' | 'phone' | 'email';
 
 export interface BeaconInvite {
@@ -47,10 +48,10 @@ export function toggleFacebookInvite(invites: BeaconInvite[], accountId: string)
 export function addProxiPointInvite(invites: BeaconInvite[], handle: string): InviteResult {
   const clean = handle.trim().replace(/^@+/, '').toLowerCase();
   if (!/^[a-z0-9][a-z0-9_-]{1,23}$/.test(clean)) {
-    return { invites, error: 'Enter a ProxiPoint handle, such as ranger-7.' };
+    return { invites, error: `Enter a ${APP_NAME} handle, such as ranger-7.` };
   }
   if (sameInvite(invites, 'proxipoint', clean)) {
-    return { invites, error: 'That ProxiPoint account is already invited.' };
+    return { invites, error: `That ${APP_NAME} account is already invited.` };
   }
   return {
     invites: [...invites, { kind: 'proxipoint', id: clean, label: `@${clean}` }],

@@ -1,4 +1,5 @@
 import { SUPPORT_EMAIL, type PolicySection } from './photoPolicy';
+import { APP_NAME, PRIVACY_EMAIL } from './brand';
 
 /**
  * Terms of Service, Privacy Policy and Community Guidelines: agreed to on account creation.
@@ -18,8 +19,8 @@ export const LEGAL_UPDATED = 'October 19, 2026';
 export const LEGAL_ENTITY = 'Call Sign Solutions';
 /** Placeholder: whose laws govern the Terms, e.g. "the State of Colorado". */
 export const GOVERNING_LAW = '[STATE]';
-/** Placeholder: replace with the real privacy contact before release. */
-export const PRIVACY_EMAIL = 'privacy@proxipoint.app';
+/** Privacy contact (set in brand.ts). */
+export { PRIVACY_EMAIL };
 
 /** Youngest age that can make an account. */
 export const MINIMUM_AGE = 18;
@@ -37,15 +38,15 @@ export interface LegalDoc {
 const TERMS: LegalDoc = {
   id: 'terms',
   title: 'Terms of Service',
-  intro: `These terms are an agreement between you and ${LEGAL_ENTITY} (“we”, “us”), which makes ProxiPoint. By creating an account or using ProxiPoint, you agree to them.`,
+  intro: `These terms are an agreement between you and ${LEGAL_ENTITY} (“we”, “us”), which makes ${APP_NAME}. By creating an account or using ${APP_NAME}, you agree to them.`,
   sections: [
     {
-      title: 'Who can use ProxiPoint',
+      title: `Who can use ${APP_NAME}`,
       points: [
         `You must be at least ${MINIMUM_AGE} years old.`,
         'You need to give a real email address and keep your account details accurate.',
         'One person per account. Don’t share your login or use someone else’s account.',
-        'You can’t use ProxiPoint if we’ve banned you, or if the law where you live doesn’t allow it.',
+        `You can’t use ${APP_NAME} if we’ve banned you, or if the law where you live doesn’t allow it.`,
       ],
     },
     {
@@ -53,14 +54,14 @@ const TERMS: LegalDoc = {
       points: [
         'You’re responsible for what happens on your account. Keep your password private and tell us if you think someone else has used it.',
         'Your @handle must not impersonate anyone or mislead people about who you are.',
-        'You can stop using ProxiPoint and delete your account at any time.',
+        `You can stop using ${APP_NAME} and delete your account at any time.`,
       ],
     },
     {
       title: 'What you post',
       points: [
         'You own what you post: Points, posts, comments, photos, recaps and your profile.',
-        'You give us a worldwide, non-exclusive, royalty-free license to host, store, show, copy and share it so ProxiPoint can work (for example, showing your Point to people nearby). The license ends when you delete the content or your account, except where it has been shared by others or we must keep it by law.',
+        `You give us a worldwide, non-exclusive, royalty-free license to host, store, show, copy and share it so ${APP_NAME} can work (for example, showing your Point to people nearby). The license ends when you delete the content or your account, except where it has been shared by others or we must keep it by law.`,
         'Only post things you have the right to share, and follow the Community Guidelines and Photo rules.',
         'We may remove content or limit accounts that break these terms or the guidelines, or that put people at risk.',
       ],
@@ -95,8 +96,8 @@ const TERMS: LegalDoc = {
         'Break the law, or help someone else break it.',
         'Harass, threaten, stalk or track anyone, or share someone’s location or private details without their permission.',
         'Post fake events, spam, scams or misleading information.',
-        'Scrape, copy or collect data from ProxiPoint in bulk, or use bots and fake accounts.',
-        'Interfere with ProxiPoint, try to get into accounts or systems you’re not allowed in, or get around a ban or block.',
+        `Scrape, copy or collect data from ${APP_NAME} in bulk, or use bots and fake accounts.`,
+        `Interfere with ${APP_NAME}, try to get into accounts or systems you’re not allowed in, or get around a ban or block.`,
       ],
     },
     {
@@ -109,14 +110,14 @@ const TERMS: LegalDoc = {
     {
       title: 'Disclaimers',
       points: [
-        'ProxiPoint is provided “as is”. We work to keep it running and accurate but can’t promise it will always be available, error-free or secure.',
-        'We aren’t responsible for what other users post or do, on ProxiPoint or in person.',
+        `${APP_NAME} is provided “as is”. We work to keep it running and accurate but can’t promise it will always be available, error-free or secure.`,
+        `We aren’t responsible for what other users post or do, on ${APP_NAME} or in person.`,
       ],
     },
     {
       title: 'Limits on our liability',
       points: [
-        `To the extent the law allows, ${LEGAL_ENTITY} isn’t liable for indirect, incidental or consequential damages, or for loss of data, profits or goodwill, from your use of ProxiPoint or events you find through it.`,
+        `To the extent the law allows, ${LEGAL_ENTITY} isn’t liable for indirect, incidental or consequential damages, or for loss of data, profits or goodwill, from your use of ${APP_NAME} or events you find through it.`,
         'To the extent the law allows, our total liability for any claim is limited to the greater of what you paid us in the 12 months before the claim, or $100.',
         'Some places don’t allow these limits, so they may not all apply to you.',
       ],
@@ -135,7 +136,7 @@ const TERMS: LegalDoc = {
 const PRIVACY: LegalDoc = {
   id: 'privacy',
   title: 'Privacy Policy',
-  intro: `How ${LEGAL_ENTITY} collects, uses and shares information when you use ProxiPoint, and the choices you have.`,
+  intro: `How ${LEGAL_ENTITY} collects, uses and shares information when you use ${APP_NAME}, and the choices you have.`,
   sections: [
     {
       title: 'What you give us',
@@ -161,14 +162,14 @@ const PRIVACY: LegalDoc = {
       title: 'Collected automatically',
       points: [
         'Device and app details: device type, operating system, app version, language and crash reports.',
-        'Usage: what you view, tap and search, so we can improve ProxiPoint and keep it safe.',
+        `Usage: what you view, tap and search, so we can improve ${APP_NAME} and keep it safe.`,
         'Network details such as IP address, used for security and to stop abuse.',
       ],
     },
     {
       title: 'How we use it',
       points: [
-        'To run ProxiPoint: show nearby Points, channels and posts, send the notifications you’ve chosen, and let people find you by @handle.',
+        `To run ${APP_NAME}: show nearby Points, channels and posts, send the notifications you’ve chosen, and let people find you by @handle.`,
         'To keep people safe: review reports, catch spam and abuse, and enforce the guidelines.',
         'To understand and improve the app, using aggregated or de-identified data where we can.',
         'To communicate with you about your account, security and changes to these policies.',
@@ -178,7 +179,7 @@ const PRIVACY: LegalDoc = {
       title: 'Who we share it with',
       points: [
         'Other users see what you make public: your profile, posts, Points, reactions and anything in public channels. Private channels are visible only to approved members.',
-        'Service providers who run ProxiPoint for us, such as cloud hosting, storage, analytics, email and map providers, under contracts that limit how they use it.',
+        `Service providers who run ${APP_NAME} for us, such as cloud hosting, storage, analytics, email and map providers, under contracts that limit how they use it.`,
         'Law enforcement or others when the law requires it, or to protect someone from serious harm.',
         'A buyer or successor if the business is sold or merged, under this policy.',
         'We do not sell your personal information, and we don’t share it for cross-site advertising.',
@@ -204,7 +205,7 @@ const PRIVACY: LegalDoc = {
       title: 'Security, age and changes',
       points: [
         'We use encryption in transit, hashed passwords and access controls, but no system is perfectly secure.',
-        `ProxiPoint is for people ${MINIMUM_AGE} and older. If we learn we have information from someone younger, we delete it.`,
+        `${APP_NAME} is for people ${MINIMUM_AGE} and older. If we learn we have information from someone younger, we delete it.`,
         'We’ll tell you in the app before significant changes to this policy take effect.',
         `Questions: ${PRIVACY_EMAIL}`,
       ],
@@ -215,7 +216,7 @@ const PRIVACY: LegalDoc = {
 const GUIDELINES: LegalDoc = {
   id: 'guidelines',
   title: 'Community Guidelines',
-  intro: 'ProxiPoint is your neighborhood, on a map. These guidelines keep it useful, local and safe. They apply to everything you post and to how you treat people you meet through ProxiPoint.',
+  intro: `${APP_NAME} connects players and teams nearby. These guidelines keep it useful, local and safe. They apply to everything you post and to how you treat people you meet through ${APP_NAME}.`,
   sections: [
     {
       title: 'Be real and local',
@@ -237,7 +238,7 @@ const GUIDELINES: LegalDoc = {
       title: 'Protect privacy and location',
       points: [
         'Never share someone else’s home address, live location, phone number or private details without their permission.',
-        'Don’t use ProxiPoint to follow, track or show up on someone who doesn’t want that.',
+        `Don’t use ${APP_NAME} to follow, track or show up on someone who doesn’t want that.`,
         'Ask before posting photos of people, and ask a parent before posting kids.',
       ],
     },

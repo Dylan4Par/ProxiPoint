@@ -35,8 +35,8 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="proxipoint"/>
-        <data android:scheme="exp+proxipoint-mobile"/>
+        <data android:scheme="sublink"/>
+        <data android:scheme="exp+sublink-mobile"/>
       </intent-filter>
     </activity>
   </application>

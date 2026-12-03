@@ -129,6 +129,7 @@ import {
 import { useNavBarHeight } from './BottomNavBar';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../common/KeyboardAwareScrollView';
+import { APP_NAME } from '../../lib/brand';
 
 const NAV_BAR_HEIGHT = 72;
 
@@ -167,13 +168,13 @@ const VISIBILITY_OPTIONS: Array<{
     label: 'Public',
     accent: '#34d399',
     Icon: Globe,
-    hint: 'Anyone nearby on ProxiPoint can see this Point.',
+    hint: `Anyone nearby on ${APP_NAME} can see this Point.`,
   },
 ];
 
 /** The one-line summary under the perimeter chips, worded for the chosen visibility. */
 function describeReach(visibility: BeaconVisibility, tags: string, radius: string, channelName?: string): string {
-  if (visibility === 'public') return `Visible to anyone on ProxiPoint within ${radius}.`;
+  if (visibility === 'public') return `Visible to anyone on ${APP_NAME} within ${radius}.`;
   if (visibility === 'channel') {
     return channelName ? `Visible to ${channelName} members within ${radius}.` : `Pick a channel to choose who sees this within ${radius}.`;
   }

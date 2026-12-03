@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "ProxiPoint",
-    "slug": "proxipoint-mobile",
-    "scheme": "proxipoint",
+    "name": "SubLink",
+    "slug": "sublink-mobile",
+    "scheme": "sublink",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -14,9 +14,9 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow ProxiPoint to detect proximity alerts while running in the background.",
-          "locationAlwaysPermission": "ProxiPoint continuously streams proximity telemetry in the background.",
-          "locationWhenInUsePermission": "ProxiPoint requires location access to alert you to nearby events and peers.",
+          "locationAlwaysAndWhenInUsePermission": "SubLink uses your location in the background only if you turn on location sharing in Settings.",
+          "locationAlwaysPermission": "SubLink uses your location in the background only if you turn on location sharing in Settings.",
+          "locationWhenInUsePermission": "SubLink uses your location to show sub requests, players and games near you.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
@@ -40,20 +40,20 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.callsignsolutions.proxipoint",
+      "bundleIdentifier": "com.callsignsolutions.sublink",
       "buildNumber": "1",
       "infoPlist": {
         "UIBackgroundModes": [
           "location",
           "fetch"
         ],
-        "NSLocationWhenInUseUsageDescription": "ProxiPoint requires location access to alert you to nearby events and peers.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "ProxiPoint tracks your proximity to designated event targets even when the screen is locked.",
-        "NSLocationAlwaysUsageDescription": "ProxiPoint continuously streams proximity telemetry in the background."
+        "NSLocationWhenInUseUsageDescription": "SubLink uses your location to show sub requests, players and games near you.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "SubLink uses your location in the background only if you turn on location sharing in Settings.",
+        "NSLocationAlwaysUsageDescription": "SubLink uses your location in the background only if you turn on location sharing in Settings."
       }
     },
     "android": {
-      "package": "com.callsignsolutions.proxipoint",
+      "package": "com.callsignsolutions.sublink",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

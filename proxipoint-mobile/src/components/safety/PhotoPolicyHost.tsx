@@ -15,6 +15,7 @@ import {
   SUPPORT_EMAIL,
 } from '../../lib/photoPolicy';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { APP_NAME } from '../../lib/brand';
 
 /**
  * Mount once near the top of the app (DiscoverScreen does). Shows the one-time photo
@@ -42,7 +43,7 @@ export const PhotoPolicyHost: React.FC = () => {
               <ShieldCheck size={22} color={c.accent} strokeWidth={2.25} />
             </View>
             <Text style={styles.cardTitle}>Before you add photos</Text>
-            <Text style={styles.cardBody}>Photos on ProxiPoint follow a few rules so events stay safe for everyone:</Text>
+            <Text style={styles.cardBody}>Photos on {APP_NAME} follow a few rules so events stay safe for everyone:</Text>
             <View style={styles.summary}>
               {PHOTO_RULES_SUMMARY.map((rule) => (
                 <View key={rule} style={styles.summaryRow}>

@@ -13,6 +13,7 @@ import { shouldPublishTelemetry } from '../lib/trackingPolicy';
 import { postTelemetryPing } from '../services/telemetryApi';
 import { getTrackingConfig, hasTrackingConfig } from '../services/trackingConfig';
 import { DISCOVERY_RADIUS_METERS, type LocationPingPayload } from '../types/telemetry';
+import { APP_NAME } from '../lib/brand';
 
 export const BACKGROUND_LOCATION_TASK = 'PROXIPOINT_BACKGROUND_LOCATION_TASK';
 export const BACKGROUND_TRACKING_TASK = BACKGROUND_LOCATION_TASK;
@@ -24,7 +25,7 @@ const backgroundLocationOptions: Location.LocationTaskOptions = {
   distanceInterval: 1,
   showsBackgroundLocationIndicator: true, // Required for iOS status bar pill
   foregroundService: {
-    notificationTitle: 'ProxiPoint Active',
+    notificationTitle: `${APP_NAME} Active`,
     notificationBody: 'Broadcasting telemetry and monitoring proximity alerts.',
     notificationColor: '#2563eb',
   },

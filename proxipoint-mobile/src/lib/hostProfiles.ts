@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PointRecap } from './pointRecap';
 import { LOCALRADAR_HANDLE, ghostVenueBio, venueHandleFor, type VenueTier } from './aggregated';
 import { DSM_PROFILES } from './demoDesMoines';
+import { APP_NAME } from './brand';
 
 /**
  * Public profiles for the sample hosts in useDiscoveryStore. Placeholder data until the backend
@@ -285,7 +286,7 @@ const LOCALRADAR: HostProfile = {
   handle: LOCALRADAR_HANDLE,
   kind: 'system',
   displayName: 'LocalRadar',
-  bio: 'ProxiPoint’s listings account. Events gathered from venue websites and public calendars near you, each linked to its venue. Venues can claim their page to post their own.',
+  bio: `${APP_NAME}’s listings account. Events gathered from venue websites and public calendars near you, each linked to its venue. Venues can claim their page to post their own.`,
   followers: 0,
   following: 0,
   pointsHosted: 0,

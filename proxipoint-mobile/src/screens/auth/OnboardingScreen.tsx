@@ -23,6 +23,7 @@ import { cityLabel, type CityPlace } from '../../lib/places';
 import { AuthError as ApiError, handleAvailable } from '../../services/authApi';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { APP_NAME } from '../../lib/brand';
 
 /**
  * New accounts land here once, before Discover: a name and @handle (required), a home area and
@@ -438,7 +439,7 @@ const PrivacyStep: React.FC<{
         onChange={onNotifications}
         testID="onboarding-notifications"
       />
-      <Text style={styles.privacyNote}>Your phone will ask before ProxiPoint uses your location or sends notifications.</Text>
+      <Text style={styles.privacyNote}>Your phone will ask before {APP_NAME} uses your location or sends notifications.</Text>
     </View>
   );
 };

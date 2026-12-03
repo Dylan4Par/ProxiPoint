@@ -57,6 +57,7 @@ import { BoostCard } from './BoostCard';
 import { EditPointDetails, type PointDetailEdits } from './EditPointDetails';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../common/KeyboardAwareScrollView';
+import { APP_NAME } from '../../lib/brand';
 
 const NAV_BAR_HEIGHT = 72;
 
@@ -417,7 +418,7 @@ export const ManagePointSheet: React.FC<ManagePointSheetProps> = ({ point, justD
 
           <Text style={styles.hint}>
             {inviteKind === 'proxipoint'
-              ? 'Invite people already on ProxiPoint by their @handle.'
+              ? `Invite people already on ${APP_NAME} by their @handle.`
               : inviteKind === 'phone'
                 ? 'Add numbers, then text everyone a link to this Point.'
                 : 'Add email addresses, then email everyone a link to this Point.'}

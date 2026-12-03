@@ -54,6 +54,7 @@ import { useVisibleComments, useVisiblePosts } from '../lib/channels';
 import { computeSignal, contributionsOf } from '../lib/signalScore';
 import { SignalChip, SignalTile } from '../components/profile/Signal';
 import type { PointRecap, RecapPhoto } from '../lib/pointRecap';
+import { APP_NAME } from '../lib/brand';
 
 /**
  * Fills the parent edge to edge. Written out by hand because StyleSheet.absoluteFillObject
@@ -344,7 +345,7 @@ export const HostProfileScreen: React.FC<HostProfileScreenProps> = ({ handle, on
             </View>
           ) : system ? (
             <View style={styles.ghostChip}>
-              <Text style={styles.ghostChipText}>PROXIPOINT LISTINGS</Text>
+              <Text style={styles.ghostChipText}>{APP_NAME.toUpperCase()} LISTINGS</Text>
             </View>
           ) : profile.joined ? (
             <Text style={styles.joined}>Hosting since {profile.joined}</Text>

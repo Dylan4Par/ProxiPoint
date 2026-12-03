@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useAlertHistory } from '../../src/hooks/useAlertHistory';
 import { useDeviceProfile } from '../../src/hooks/useDeviceProfile';
+import { APP_NAME } from '../../src/lib/brand';
 
 export default function SettingsScreen() {
   const { callsign, setCallsign, isTelemetryEnabled, setIsTelemetryEnabled, loading } = useDeviceProfile();
@@ -70,7 +71,7 @@ export default function SettingsScreen() {
       <View style={styles.sectionRow}>
         <View style={styles.sectionCopy}>
           <Text style={styles.label}>Broadcast Telemetry</Text>
-          <Text style={styles.subtext}>Transmit position to ProxiPoint server</Text>
+          <Text style={styles.subtext}>Transmit position to the {APP_NAME} server</Text>
         </View>
         <Switch
           value={isTelemetryEnabled}
