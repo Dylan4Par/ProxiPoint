@@ -133,7 +133,7 @@ const createStyles = (c: ThemeColors) =>
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+    backgroundColor: 'rgba(164, 251, 20, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },

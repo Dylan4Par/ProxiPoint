@@ -94,7 +94,7 @@ async function openLink(url: string) {
   }
 }
 
-const DOT_COLORS = ['#22d3ee', '#f59e0b', '#38bdf8', '#34d399', '#a78bfa', '#f472b6'];
+const DOT_COLORS = ['#a4fb14', '#f59e0b', '#38bdf8', '#34d399', '#a78bfa', '#f472b6'];
 function heroDots() {
   const dots: Array<{ left: string; top: number; size: number; color: string; opacity: number }> = [];
   for (let row = 0; row < 6; row += 1) {

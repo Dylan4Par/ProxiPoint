@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { finishCrop, getCropRequest, subscribeCrop, type CropSource } from '../../lib/circleCrop';
 
-const ACCENT = '#22d3ee';
+const ACCENT = '#a4fb14';
 const MAX_ZOOM = 4;
 
 /**

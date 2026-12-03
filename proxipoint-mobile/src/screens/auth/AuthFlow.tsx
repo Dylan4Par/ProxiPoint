@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Check, Lock, MapPin, MessagesSquare } from 'lucide-react-native';
-import { ProxiPointLogo } from '../../components/brand/ProxiPointLogo';
+import { AppLogo } from '../../components/brand/AppLogo';
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../components/auth/AuthParts';
 import { LegalDocModal } from '../../components/auth/LegalDocModal';
 import { LEGAL_VERSION, MINIMUM_AGE, type LegalDocId } from '../../lib/legal';
@@ -17,7 +17,6 @@ import { AuthError as ApiError, requestPasswordReset, signIn, signUp, usingLocal
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { OnboardingScreen } from './OnboardingScreen';
-import { APP_NAME } from '../../lib/brand';
 
 /**
  * Everything before Discover: welcome, sign up, sign in, password reset, then onboarding for new
@@ -102,8 +101,8 @@ const WelcomePage: React.FC<{ onSignUp: () => void; onSignIn: () => void }> = ({
         </View>
       ) : null}
       <View style={styles.hero}>
-        <ProxiPointLogo size={88} />
-        <Text style={styles.wordmark}>{APP_NAME}</Text>
+        {/* The logo carries the app's name, so there's no separate wordmark. */}
+        <AppLogo size={150} variant={mode === 'light' ? 'tile' : 'transparent'} />
         <Text
           style={[styles.tagline, { color: mode === 'light' ? TAGLINE_COLOR.light : TAGLINE_COLOR.dark }]}
           textBreakStrategy="balanced"
@@ -442,7 +441,6 @@ const ForgotPage: React.FC<{ email: string; onEmail: (email: string) => void; on
 const createStyles = (c: ThemeColors) =>
   StyleSheet.create({
     hero: { alignItems: 'center', marginTop: 40, gap: 10 },
-    wordmark: { color: c.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.5, marginTop: 8 },
     tagline: { color: c.textMuted, fontSize: 16, textAlign: 'center', lineHeight: 22, maxWidth: 280 },
     // Capped width and centered, so lines wrap evenly on wider phones instead of running long.
     values: { marginTop: 40, gap: 28, width: '100%', maxWidth: 330, alignSelf: 'center' },

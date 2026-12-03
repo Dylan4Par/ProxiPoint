@@ -1,20 +1,21 @@
 /**
- * ProxiPoint color palettes. Every screen reads colors from here (through useTheme), so day and
- * night mode stay in step. Names describe what the color is for; dark values are the original
- * night look, light values are their day equivalents.
+ * The app's color palettes. Every screen reads colors from here (through useTheme), so day and
+ * night mode stay in step. Names describe what the color is for. The accent family is the
+ * logo's lime (BRAND_COLORS in src/lib/brand.ts); light mode uses a darker green so accent text
+ * stays readable on white.
  */
 export const DARK_COLORS = {
-  accent: '#22d3ee',
-  accentDeep: '#06b6d4',
-  accentSoft: '#67e8f9',
-  accentBright: '#a5f3fc',
+  accent: '#a4fb14',
+  accentDeep: '#84d40c',
+  accentSoft: '#c2fd5e',
+  accentBright: '#dcfe9e',
   sky: '#38bdf8',
-  onAccent: '#082f49',
-  accentBorder: '#1e3a4a',
-  accentTrack: '#0e7490',
-  accentFill: '#0e3a47',
-  accentTint: '#082f3a',
-  accentWash: '#0b1a26',
+  onAccent: '#011530',
+  accentBorder: '#2c4410',
+  accentTrack: '#5f9a0a',
+  accentFill: '#1d3309',
+  accentTint: '#132406',
+  accentWash: '#0b1708',
   surfaceSelected: '#0b1629',
   text: '#f8fafc',
   textBody: '#e2e8f0',
@@ -23,7 +24,7 @@ export const DARK_COLORS = {
   textFaint: '#64748b',
   iconFaint: '#475569',
   base: '#070b13',
-  mapBase: '#0a1120',
+  mapBase: '#011530',
   sheet: '#090f1d',
   nav: '#0a0f1d',
   surface: '#0f172a',
@@ -78,18 +79,18 @@ export const DARK_COLORS = {
 export type ThemeColors = typeof DARK_COLORS;
 
 export const LIGHT_COLORS: ThemeColors = {
-  accent: '#0891b2',
-  accentDeep: '#0891b2',
-  accentSoft: '#0e7490',
-  accentBright: '#0891b2',
+  accent: '#4d7c0f',
+  accentDeep: '#4d7c0f',
+  accentSoft: '#3f6212',
+  accentBright: '#4d7c0f',
   sky: '#0284c7',
   onAccent: '#ffffff',
-  accentBorder: '#a5f3fc',
-  accentTrack: '#a5f3fc',
-  accentFill: '#cffafe',
-  accentTint: '#cffafe',
-  accentWash: '#ecfeff',
-  surfaceSelected: '#ecfeff',
+  accentBorder: '#d9f99d',
+  accentTrack: '#d9f99d',
+  accentFill: '#ecfccb',
+  accentTint: '#ecfccb',
+  accentWash: '#f7fee7',
+  surfaceSelected: '#f7fee7',
   text: '#0f172a',
   textBody: '#1e293b',
   textSecondary: '#334155',

@@ -29,7 +29,7 @@ export interface MapDocumentOptions {
 }
 
 /** Page background behind the tiles, per theme (matches the app's map color). */
-export const MAP_BACKGROUND = { dark: '#0a1120', light: '#e9eef5' } as const;
+export const MAP_BACKGROUND = { dark: '#011530', light: '#e9eef5' } as const;
 
 /** Leaflet code for the app's shared basemap (same tiles as Explore Map) in this theme. */
 function hostedTilesScript(theme: 'dark' | 'light', variable: string): string {
@@ -94,19 +94,19 @@ export function buildPreviewGeofenceScript(): string {
       }
       var halo = L.circle([lat, lon], {
         radius: radiusMeters,
-        color: '#06b6d4',
+        color: '#84d40c',
         weight: 1.5,
         opacity: 0.85,
-        fillColor: '#06b6d4',
+        fillColor: '#84d40c',
         fillOpacity: 0.12,
         dashArray: '4, 6',
         className: 'geofence-glow'
       });
       var core = L.circle([lat, lon], {
         radius: Math.max(40, radiusMeters * 0.42),
-        color: '#22d3ee',
+        color: '#a4fb14',
         weight: 0,
-        fillColor: '#06b6d4',
+        fillColor: '#84d40c',
         fillOpacity: 0.22,
         className: 'geofence-core'
       });
@@ -198,7 +198,7 @@ export function buildPreviewGeofenceScript(): string {
 
       if (preview.exact) {
         layers.push(L.circleMarker([preview.exact.latitude, preview.exact.longitude], {
-          radius: 4, color: '#e0f2fe', weight: 1.5, fillColor: '#06b6d4', fillOpacity: 1, interactive: false
+          radius: 4, color: '#e0f2fe', weight: 1.5, fillColor: '#84d40c', fillOpacity: 1, interactive: false
         }));
       }
 
@@ -282,8 +282,8 @@ export function buildPreviewGeofenceScript(): string {
       if (opts.beaconRadiusMeters) {
         var ring = L.circle(spot, {
           radius: reduced ? opts.beaconRadiusMeters : 1,
-          color: '#22d3ee', weight: 1.5, opacity: 0.9, dashArray: '4, 6',
-          fillColor: '#06b6d4', fillOpacity: 0.1, className: 'geofence-glow'
+          color: '#a4fb14', weight: 1.5, opacity: 0.9, dashArray: '4, 6',
+          fillColor: '#84d40c', fillOpacity: 0.1, className: 'geofence-glow'
         });
         layers.push(ring);
         if (!reduced) growCircle(ring, opts.beaconRadiusMeters, 520, 700);
@@ -378,7 +378,7 @@ export function buildDiscoveryMapDocument(
     html, body, #map { margin: 0; height: 100%; background: ${MAP_BACKGROUND[theme]}; }
     .geofence-glow {
       animation: geofencePulse 2.4s ease-in-out infinite;
-      filter: drop-shadow(0 0 6px #06b6d4);
+      filter: drop-shadow(0 0 6px #84d40c);
     }
     .leaflet-tooltip.privacy-label {
       background: #2e1065;
@@ -409,14 +409,14 @@ export function buildDiscoveryMapDocument(
     }
     .drop-pin-head {
       width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box;
-      background: #06b6d4; border: 2px solid #e0f2fe;
+      background: #84d40c; border: 2px solid #e0f2fe;
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+      box-shadow: 0 0 10px rgba(164, 251, 20, 0.8);
     }
     .drop-pin-dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
     .drop-pin-tip {
       width: 0; height: 0; margin-top: -1px;
-      border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid #06b6d4;
+      border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid #84d40c;
     }
     .drop-shadow {
       position: absolute; left: 8px; bottom: 0; width: 14px; height: 5px; border-radius: 50%;
@@ -426,7 +426,7 @@ export function buildDiscoveryMapDocument(
     .drop-still .drop-pin, .drop-still .drop-shadow { animation: none; }
     .drop-ripple {
       position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
-      border: 2px solid #22d3ee; opacity: 0;
+      border: 2px solid #a4fb14; opacity: 0;
       animation: dropRipple 0.85s ease-out 0.52s forwards;
     }
     .drop-ripple-late { animation-delay: 0.7s; }

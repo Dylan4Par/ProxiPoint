@@ -112,7 +112,7 @@ export const ClusterBubble: React.FC<{
 
   const fill = boosted ? GOLD : live ? c.greenDeep : c.accentDeep;
   const ink = boosted ? GOLD_INK : '#ffffff';
-  const halo = boosted ? 'rgba(245, 158, 11, 0.18)' : live ? 'rgba(16, 185, 129, 0.2)' : 'rgba(34, 211, 238, 0.16)';
+  const halo = boosted ? 'rgba(245, 158, 11, 0.18)' : live ? 'rgba(16, 185, 129, 0.2)' : 'rgba(164, 251, 20, 0.16)';
 
   return (
     <TouchableOpacity

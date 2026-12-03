@@ -311,10 +311,10 @@ export const DiscoveryLeafletMap: React.FC<DiscoveryLeafletMapProps> = ({
 const styles = StyleSheet.create({
   nativeCanvas: {
     flex: 1,
-    backgroundColor: '#0a1120',
+    backgroundColor: '#011530',
   },
   webView: {
     flex: 1,
-    backgroundColor: '#0a1120',
+    backgroundColor: '#011530',
   },
 });

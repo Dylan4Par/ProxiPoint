@@ -78,7 +78,7 @@ interface ProfileScreenProps {
 }
 
 /** Same tints as the category badges, scattered behind the avatar. */
-const DOT_COLORS = ['#22d3ee', '#f59e0b', '#38bdf8', '#34d399', '#a78bfa', '#f472b6'];
+const DOT_COLORS = ['#a4fb14', '#f59e0b', '#38bdf8', '#34d399', '#a78bfa', '#f472b6'];
 
 /** Fixed, evenly-spread dot pattern (the same on every render, so nothing flickers). */
 function heroDots() {

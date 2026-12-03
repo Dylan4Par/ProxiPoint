@@ -2551,7 +2551,7 @@ const createStyles = (c: ThemeColors) =>
     gap: 4,
   },
   scaleChipActive: {
-    backgroundColor: 'rgba(34, 211, 238, 0.18)',
+    backgroundColor: 'rgba(164, 251, 20, 0.18)',
     borderColor: c.accent,
   },
   scaleChipText: {
@@ -3076,7 +3076,7 @@ const createStyles = (c: ThemeColors) =>
     borderColor: 'transparent',
   },
   pillToggleActive: {
-    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+    backgroundColor: 'rgba(164, 251, 20, 0.12)',
     borderColor: c.accent,
   },
   pillToggleText: {
@@ -3223,7 +3223,7 @@ const createStyles = (c: ThemeColors) =>
     borderColor: 'transparent',
   },
   repeatOptionActive: {
-    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+    backgroundColor: 'rgba(164, 251, 20, 0.12)',
     borderColor: c.accent,
   },
   repeatOptionText: {
@@ -3249,7 +3249,7 @@ const createStyles = (c: ThemeColors) =>
     borderColor: 'transparent',
   },
   weekdayDotOn: {
-    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+    backgroundColor: 'rgba(164, 251, 20, 0.12)',
     borderColor: c.accent,
   },
   weekdayDotLocked: {

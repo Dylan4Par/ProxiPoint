@@ -216,7 +216,7 @@ const createStyles = (c: ThemeColors) =>
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: c.accent,
-    backgroundColor: 'rgba(34, 211, 238, 0.1)',
+    backgroundColor: 'rgba(164, 251, 20, 0.1)',
   },
   againText: { color: c.accent, fontSize: 13, fontWeight: '800' },
   empty: {
