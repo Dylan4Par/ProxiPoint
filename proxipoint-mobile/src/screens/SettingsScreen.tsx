@@ -58,6 +58,7 @@ import { formatRangeWords, nearestReach, searchRanges } from '../lib/units';
 import { MAP_STYLE_OPTIONS } from '../lib/mapStyle';
 import { AuthError } from '../services/authApi';
 import { authErrorMessage } from '../lib/authForm';
+import { APP_NAME } from '../lib/brand';
 
 /**
  * Fills the parent edge to edge. Written out by hand because StyleSheet.absoluteFillObject
@@ -355,7 +356,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <HelpRow
                         Icon={FileText}
                         title="Terms of Service"
-                        body="The rules for using ProxiPoint."
+                        body={`The rules for using ${APP_NAME}.`}
                         onPress={() => setReading('terms')}
                         testID="settings-terms"
                       />
@@ -890,7 +891,7 @@ async function contactSupport(accountEmail: string | null): Promise<void> {
   ]
     .filter((line) => line != null)
     .join('\n');
-  const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('ProxiPoint support')}&body=${encodeURIComponent(body)}`;
+  const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${APP_NAME} support`)}&body=${encodeURIComponent(body)}`;
   try {
     await Linking.openURL(url);
   } catch {

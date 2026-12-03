@@ -1,3 +1,4 @@
+import { APP_NAME } from './brand';
 /**
  * Rules for the sign-up, sign-in and onboarding forms. Pure (no React), so the server can check
  * the same things: the app's checks are for quick feedback, the server's are the real ones.
@@ -67,6 +68,7 @@ export const RESERVED_HANDLES = [
   'support',
   'help',
   'proxipoint',
+  'sublink',
   'callsign',
   'callsignsolutions',
   'localradar',
@@ -200,7 +202,7 @@ export function authErrorMessage(code: AuthErrorCode): string {
     case 'rate_limited':
       return 'Too many tries. Wait a minute and try again.';
     case 'network':
-      return 'Can’t reach ProxiPoint. Check your connection.';
+      return `Can’t reach ${APP_NAME}. Check your connection.`;
     default:
       return 'Something went wrong. Try again.';
   }

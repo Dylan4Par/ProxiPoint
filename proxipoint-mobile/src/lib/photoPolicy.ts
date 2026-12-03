@@ -1,3 +1,4 @@
+import { APP_NAME, SUPPORT_EMAIL } from './brand';
 /**
  * Community photo rules: the text, which version the user agreed to, and the one-time
  * agreement shown before their first photo upload (any photo: Point cover, profile photo,
@@ -11,8 +12,8 @@
 /** Bump when the rules change in a way people should re-accept. */
 export const PHOTO_POLICY_VERSION = 1;
 export const PHOTO_POLICY_UPDATED = 'October 2026';
-/** Placeholder: replace with your real support address before release. */
-export const SUPPORT_EMAIL = 'support@proxipoint.app';
+/** Where people write for help (set in brand.ts). */
+export { SUPPORT_EMAIL };
 
 export interface PolicySection {
   title: string;
@@ -33,7 +34,7 @@ export const PHOTO_POLICY_SECTIONS: PolicySection[] = [
   {
     title: 'What these rules cover',
     points: [
-      'Every photo you add to ProxiPoint: Point cover photos, your profile photo and banner, and recap photos.',
+      `Every photo you add to ${APP_NAME}: Point cover photos, your profile photo and banner, and recap photos.`,
     ],
   },
   {
@@ -62,7 +63,7 @@ export const PHOTO_POLICY_SECTIONS: PolicySection[] = [
       'Don’t post IDs, documents, license plates or screenshots of private messages.',
       'Ask before posting close-ups of people, and take a photo down if someone asks you to.',
       'Ask a parent or guardian before posting photos of children.',
-      'ProxiPoint removes hidden location data (GPS) from photos when they’re uploaded.',
+      `${APP_NAME} removes hidden location data (GPS) from photos when they’re uploaded.`,
     ],
   },
   {

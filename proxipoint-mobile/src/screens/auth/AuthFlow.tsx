@@ -17,6 +17,7 @@ import { AuthError as ApiError, requestPasswordReset, signIn, signUp, usingLocal
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { OnboardingScreen } from './OnboardingScreen';
+import { APP_NAME } from '../../lib/brand';
 
 /**
  * Everything before Discover: welcome, sign up, sign in, password reset, then onboarding for new
@@ -102,7 +103,7 @@ const WelcomePage: React.FC<{ onSignUp: () => void; onSignIn: () => void }> = ({
       ) : null}
       <View style={styles.hero}>
         <ProxiPointLogo size={88} />
-        <Text style={styles.wordmark}>ProxiPoint</Text>
+        <Text style={styles.wordmark}>{APP_NAME}</Text>
         <Text
           style={[styles.tagline, { color: mode === 'light' ? TAGLINE_COLOR.light : TAGLINE_COLOR.dark }]}
           textBreakStrategy="balanced"

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { BRAND_CYAN, BRAND_NAVY, BRAND_TILE, PIN_HEIGHT, PIN_TIP, ProxiPointLogo } from './ProxiPointLogo';
+import { APP_NAME } from '../../lib/brand';
 
 /**
  * Fills the parent edge to edge. Written out by hand because StyleSheet.absoluteFillObject
@@ -118,7 +119,7 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
   const tipTop = LOGO * PIN_TIP.y;
 
   return (
-    <Animated.View style={[styles.screen, { opacity: screen }]} pointerEvents="none" accessibilityLabel="ProxiPoint">
+    <Animated.View style={[styles.screen, { opacity: screen }]} pointerEvents="none" accessibilityLabel={APP_NAME}>
       <View style={styles.stage}>
         {/* Tile grows in behind the pin */}
         <Animated.View
@@ -181,7 +182,7 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
           },
         ]}
       >
-        ProxiPoint
+        {APP_NAME}
       </Animated.Text>
 
       {/* Credit line at the bottom of the screen, fading in just after the name. */}

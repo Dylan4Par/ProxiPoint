@@ -2,6 +2,7 @@ import type { BeaconInvite } from './beaconInvite';
 import type { BeaconVisibility } from '../types/beacon';
 import { formatBeaconDate, formatBeaconTime } from './beaconWindow';
 import type { RepeatPayload } from './recurrence';
+import { DEFAULT_SHARE_BASE_URL } from './brand';
 
 /**
  * Everything the Manage sheet and My Drops need about a Point the user created.
@@ -64,7 +65,7 @@ export type PointStatus = 'live' | 'upcoming' | 'past';
 
 /** Where share links point. Set EXPO_PUBLIC_SHARE_BASE_URL once you have a web page for Points. */
 export const SHARE_BASE_URL: string =
-  process.env.EXPO_PUBLIC_SHARE_BASE_URL ?? 'https://proxipoint.app/p/';
+  process.env.EXPO_PUBLIC_SHARE_BASE_URL ?? DEFAULT_SHARE_BASE_URL;
 
 export function pointStatus(point: Pick<DroppedPoint, 'startsAt' | 'endsAt'>, now = new Date()): PointStatus {
   const start = new Date(point.startsAt).getTime();

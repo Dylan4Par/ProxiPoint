@@ -11,6 +11,7 @@
  * memory on the phone (like My Drops).
  */
 import { formatPointWhen, pointStatus, publicWhere, shareUrl, type DroppedPoint } from './droppedPoint';
+import { APP_NAME } from './brand';
 
 export type CampaignStatus = 'draft' | 'scheduled' | 'sent' | 'cancelled';
 
@@ -348,7 +349,7 @@ export function campaignShareMessage(
   for (const e of listed.slice(0, CAMPAIGN_SHARE_MAX_EVENTS)) {
     lines.push(`• ${e.title}: ${formatPointWhen(e, now)} · ${publicWhere(e)}`, `  ${shareUrl(e)}`);
   }
-  if (listed.length > CAMPAIGN_SHARE_MAX_EVENTS) lines.push(`+ ${listed.length - CAMPAIGN_SHARE_MAX_EVENTS} more on ProxiPoint`);
+  if (listed.length > CAMPAIGN_SHARE_MAX_EVENTS) lines.push(`+ ${listed.length - CAMPAIGN_SHARE_MAX_EVENTS} more on ${APP_NAME}`);
   if (campaign.tags.length) lines.push('', campaign.tags.join(' '));
   return lines.join('\n');
 }

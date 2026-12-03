@@ -1,0 +1,23 @@
+/**
+ * The app's name and addresses, in one place. This codebase is the base for Call Sign Solutions'
+ * apps (ProxiPoint first, now SubLink); a later app changes these values, app.json and the icons
+ * rather than hunting through screens.
+ *
+ * The Android/iOS ids, display name, URL scheme and icons live in app.json (and android/ for the
+ * development build).
+ */
+
+/** Shown to people: screens, notifications, legal text, support emails. */
+export const APP_NAME = 'SubLink';
+
+/** The app's own website. */
+export const APP_DOMAIN = 'sublink.team';
+
+/** Where people write for help. */
+export const SUPPORT_EMAIL = 'support@sublink.team';
+
+/** Privacy requests. The same inbox as support until a separate one exists. */
+export const PRIVACY_EMAIL = SUPPORT_EMAIL;
+
+/** Default base for share links (EXPO_PUBLIC_SHARE_BASE_URL overrides it). */
+export const DEFAULT_SHARE_BASE_URL = `https://${APP_DOMAIN}/p/`;

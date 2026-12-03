@@ -27,6 +27,7 @@ import { formatDistanceIn, useUnits } from '../../lib/units';
 import { OFFENSIVE_MESSAGE, containsOffensive } from '../../lib/profanity';
 import type { DroppedPoint } from '../../lib/droppedPoint';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { APP_NAME } from '../../lib/brand';
 
 const GOLD = '#f59e0b';
 
@@ -170,7 +171,7 @@ export const HostInsightsScreen: React.FC<{ drops: DroppedPoint[] }> = ({ drops 
             {demo
               ? 'Sample data: drop a Point to see your own. '
               : 'Sample numbers (RSVPs are real). '}
-            Live analytics arrive with the ProxiPoint server.
+            Live analytics arrive with the {APP_NAME} server.
           </Text>
         </View>
 

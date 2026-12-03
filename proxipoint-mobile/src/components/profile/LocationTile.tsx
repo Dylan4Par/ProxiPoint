@@ -4,6 +4,7 @@ import { ChevronRight, Home, Navigation } from 'lucide-react-native';
 import { CityPickerSheet } from '../discovery/CityPicker';
 import { cityLabel, currentPosition, type CityPlace } from '../../lib/places';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { APP_NAME } from '../../lib/brand';
 
 /**
  * Profile → LOCATION: your home city, and whether Discover follows your GPS.
@@ -37,7 +38,7 @@ export const LocationTile: React.FC<{
     if (!fix.ok) {
       setError(
         fix.reason === 'denied'
-          ? 'Location is off for ProxiPoint. Allow it in your phone’s settings to follow your location.'
+          ? `Location is off for ${APP_NAME}. Allow it in your phone’s settings to follow your location.`
           : 'Couldn’t get your location right now. Try again in a moment.',
       );
       return;

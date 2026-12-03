@@ -17,6 +17,7 @@ import { ChevronDown, Clock, Home, MapPin, Navigation, Search, X } from 'lucide-
 import { useKeyboardHeight } from '../common/KeyboardAwareScrollView';
 import { cityAt, cityLabel, currentPosition, findCity, suggestCities, type CityPlace } from '../../lib/places';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { APP_NAME } from '../../lib/brand';
 
 export type PickKind = 'gps' | 'home' | 'search';
 
@@ -126,7 +127,7 @@ export const CityPickerSheet: React.FC<{
       setBusy(null);
       setError(
         fix.reason === 'denied'
-          ? 'Location is off for ProxiPoint. Allow it in your phone’s settings.'
+          ? `Location is off for ${APP_NAME}. Allow it in your phone’s settings.`
           : 'Couldn’t get your location right now.',
       );
       return;
