@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { MyProfile } from '../lib/myProfile';
 import { sessionState, signedOutMessage, touchSession, type SessionClock } from '../lib/sessionPolicy';
-import { createTokenKeeper, isStandInSession } from '../lib/tokenKeeper';
+import { createTokenKeeper, isStandInSession, type TokenKeeper } from '../lib/tokenKeeper';
 import {
   AuthError,
   completeOnboarding,
@@ -223,7 +223,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 }));
 
 /** Refreshes this phone's session; one refresh at a time (lib/tokenKeeper.ts). */
-const tokenKeeper = createTokenKeeper<AuthSession>({
+// Typed here so TypeScript doesn't go in a circle: the store uses tokenKeeper and tokenKeeper
+// reads the store.
+const tokenKeeper: TokenKeeper = createTokenKeeper<AuthSession>({
   current: () => useAuthStore.getState().session,
   refresh: refreshSession,
   save: async (session) => {

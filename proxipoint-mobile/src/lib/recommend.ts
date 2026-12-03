@@ -26,6 +26,8 @@ export interface RecNode {
   isRsvpd?: boolean;
   attendeeCount?: number;
   coverPhotoUri?: string | null;
+  /** The bigger cover photo, when the server has one (remoteEvents.ts). */
+  coverPhotoLargeUri?: string | null;
   locationPrivacy?: { regionName?: string } | null;
 }
 
