@@ -265,7 +265,7 @@ const createStyles = (c: ThemeColors) =>
     borderRadius: 14,
     borderWidth: 1,
     borderColor: c.accentBorder,
-    backgroundColor: 'rgba(34, 211, 238, 0.08)',
+    backgroundColor: 'rgba(164, 251, 20, 0.08)',
   },
   shareText: { color: c.accent, fontSize: 12, fontWeight: '800' },
   shareError: { color: c.amber, fontSize: 12, fontWeight: '600' },

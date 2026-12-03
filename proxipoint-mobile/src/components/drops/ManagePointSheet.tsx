@@ -69,7 +69,7 @@ const VISIBILITY: Record<BeaconVisibility, { label: string; Icon: LucideIcon; ac
 
 const STATUS: Record<PointStatus, { label: string; color: string; bg: string }> = {
   live: { label: 'LIVE', color: '#34d399', bg: 'rgba(52, 211, 153, 0.14)' },
-  upcoming: { label: 'UPCOMING', color: '#22d3ee', bg: 'rgba(34, 211, 238, 0.12)' },
+  upcoming: { label: 'UPCOMING', color: '#a4fb14', bg: 'rgba(164, 251, 20, 0.12)' },
   past: { label: 'ENDED', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.12)' },
 };
 
@@ -742,7 +742,7 @@ const createStyles = (c: ThemeColors) =>
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: c.accent,
-    backgroundColor: 'rgba(34, 211, 238, 0.1)',
+    backgroundColor: 'rgba(164, 251, 20, 0.1)',
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 2,
@@ -784,7 +784,7 @@ const createStyles = (c: ThemeColors) =>
     borderRadius: 9,
     borderWidth: 1,
     borderColor: c.accentBorder,
-    backgroundColor: 'rgba(34, 211, 238, 0.08)',
+    backgroundColor: 'rgba(164, 251, 20, 0.08)',
   },
   editText: { color: c.accent, fontSize: 12, fontWeight: '800' },
   editBtnDisabled: { borderColor: c.border, backgroundColor: 'transparent' },
@@ -872,7 +872,7 @@ const createStyles = (c: ThemeColors) =>
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(34, 211, 238, 0.12)',
+    backgroundColor: 'rgba(164, 251, 20, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -41,7 +41,7 @@ interface BottomNavBarProps {
 const DROP_SIZE = 54;
 
 // Ink on the yellow unread dot stays dark in both themes.
-const INK = '#0a1120';
+const INK = '#011530';
 
 interface TabSpec {
   id: NavTab;

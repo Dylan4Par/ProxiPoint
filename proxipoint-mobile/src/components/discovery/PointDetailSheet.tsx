@@ -1010,7 +1010,7 @@ const createStyles = (c: ThemeColors) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rsvpBtnOn: { backgroundColor: 'rgba(34, 211, 238, 0.12)', borderWidth: 1.5, borderColor: c.accent },
+  rsvpBtnOn: { backgroundColor: 'rgba(164, 251, 20, 0.12)', borderWidth: 1.5, borderColor: c.accent },
   rsvpBtnFull: { backgroundColor: c.border },
   rsvpText: { color: c.base, fontSize: 14, fontWeight: '900', letterSpacing: 1.2 },
   rsvpTextOn: { color: c.accent },

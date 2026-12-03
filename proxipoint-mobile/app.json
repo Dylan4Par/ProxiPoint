@@ -26,14 +26,15 @@
       [
         "expo-notifications",
         {
-          "color": "#2563eb"
+          "icon": "./assets/notification-icon.png",
+          "color": "#A4FB14"
         }
       ],
       "@react-native-community/datetimepicker",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0a1120",
+          "backgroundColor": "#011530",
           "resizeMode": "contain"
         }
       ]
@@ -57,7 +58,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#67e8f9"
+        "backgroundColor": "#011530"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",

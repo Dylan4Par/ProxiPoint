@@ -93,7 +93,7 @@ const createStyles = (c: ThemeColors) =>
     backgroundColor: c.base,
   },
   chipDark: { backgroundColor: c.glass, borderColor: c.borderStrong },
-  chipMine: { borderColor: c.accent, backgroundColor: 'rgba(34, 211, 238, 0.12)' },
+  chipMine: { borderColor: c.accent, backgroundColor: 'rgba(164, 251, 20, 0.12)' },
   emoji: { fontSize: 14 },
   count: { color: c.textSecondary, fontSize: 12, fontWeight: '700' },
   countMine: { color: c.accentSoft },
@@ -119,6 +119,6 @@ const createStyles = (c: ThemeColors) =>
   },
   pickerDark: { backgroundColor: c.glassSolid },
   pickItem: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  pickItemMine: { backgroundColor: 'rgba(34, 211, 238, 0.18)' },
+  pickItemMine: { backgroundColor: 'rgba(164, 251, 20, 0.18)' },
   pickEmoji: { fontSize: 22 },
 });

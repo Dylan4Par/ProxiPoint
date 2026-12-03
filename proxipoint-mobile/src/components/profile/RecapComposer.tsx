@@ -220,7 +220,7 @@ const createStyles = (c: ThemeColors) =>
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: c.accent,
-    backgroundColor: 'rgba(34, 211, 238, 0.06)',
+    backgroundColor: 'rgba(164, 251, 20, 0.06)',
     padding: 14,
   },
   openTitle: { color: c.text, fontSize: 15, fontWeight: '800' },

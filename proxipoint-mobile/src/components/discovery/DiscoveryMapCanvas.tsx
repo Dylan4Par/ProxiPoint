@@ -1242,7 +1242,7 @@ const createStyles = (c: ThemeColors) =>
     paddingVertical: 2,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(34, 211, 238, 0.45)',
+    borderColor: 'rgba(164, 251, 20, 0.45)',
     backgroundColor: c.mapLabel,
   },
   tagLabelSelected: {

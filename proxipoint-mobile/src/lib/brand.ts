@@ -19,5 +19,15 @@ export const SUPPORT_EMAIL = 'support@sublink.team';
 /** Privacy requests. The same inbox as support until a separate one exists. */
 export const PRIVACY_EMAIL = SUPPORT_EMAIL;
 
+/**
+ * The logo's colors (assets/brand). The app's accent colors in src/theme/palette.ts are built
+ * from these.
+ */
+export const BRAND_COLORS = {
+  navy: '#011530',
+  lime: '#A4FB14',
+  blue: '#0F4076',
+} as const;
+
 /** Default base for share links (EXPO_PUBLIC_SHARE_BASE_URL overrides it). */
 export const DEFAULT_SHARE_BASE_URL = `https://${APP_DOMAIN}/p/`;
