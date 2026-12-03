@@ -188,7 +188,7 @@ test('share text lists upcoming events with links, then the #tags', () => {
   assert.equal(lines[1], '3 events · Oct 20 – Oct 26');
   assert.equal(lines[2], 'Meet the candidate');
   assert.ok(!text.includes('Kickoff'), 'ended events are left out');
-  assert.match(text, /• Town hall: Sun, Oct 25 · 6:00 PM – 8:00 PM · Erie Town Hall\n  https:\/\/proxipoint\.app\/p\/a/);
+  assert.match(text, /• Town hall: Sun, Oct 25 · 6:00 PM – 8:00 PM · Erie Town Hall\n  https:\/\/sublink\.team\/p\/a/);
   assert.match(text, /Coffee chat: .* · Somewhere in Old Town/, 'privacy areas stay private');
   assert.equal(lines[lines.length - 1], '#VoteForDylan');
 });
