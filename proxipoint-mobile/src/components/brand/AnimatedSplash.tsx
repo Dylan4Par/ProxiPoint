@@ -31,19 +31,22 @@ const BALL = px(HEAD.r * 1.2); // ball size inside the head
 const BALL_AT = { x: px(HEAD.cx) - BALL / 2, y: px(HEAD.cy) - BALL / 2 };
 const RING = 28; // ripple ring size before it grows
 
-const FALL_MS = 900; // the pin's fall: long enough for the balls to flash by
-const BALL_EVERY_MS = 180; // a new ball this often
-const FIRST_BALL_MS = 80;
+const BALL_EVERY_MS = 250; // each ball shows for a quarter second
+const FIRST_BALL_MS = 0;
+/** The pin's fall lasts exactly as long as the balls cycle (4 x 0.25 s = 1 s), then it lands. */
+const FALL_MS = FIRST_BALL_MS + SPORTS_BALLS.length * BALL_EVERY_MS;
+const BALL_IN_MS = 80; // pop in
+const BALL_OUT_MS = 60; // and out, at the end of its quarter second
 
 /**
  * Launch animation: a pin falls onto the map with sports balls flashing through its head, and
  * when it lands it becomes the SubLink logo.
- *   1. the empty lime pin drops in; basketball, soccer ball, softball and
- *      volleyball flash in its head one after another              (0 – 0.9 s)
+ *   1. the empty lime pin drops in while a volleyball, bowling ball, golf
+ *      ball and baseball cycle in its head, a quarter second each  (0 – 1 s)
  *   2. it lands: squash, the pin and ball turn into the full logo,
- *      lime ripples spread from the tip, a small bounce            (0.9 – 1.4 s)
- *   3. the "Powered by" note fades in                               (1.5 – 1.85 s)
- *   4. a short hold, then the screen fades out and onFinish runs    (~2.9 s)
+ *      lime ripples spread from the tip, a small bounce            (1 – 1.5 s)
+ *   3. the "Powered by" note fades in                               (1.65 – 2 s)
+ *   4. a short hold, then the screen fades out and onFinish runs    (~3 s)
  * The screen is the logo's navy. With Reduce Motion on, it shows the logo for a moment and fades.
  */
 export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
@@ -118,8 +121,8 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
         const last = i === balls.length - 1;
         Animated.sequence([
           Animated.delay(FIRST_BALL_MS + i * BALL_EVERY_MS),
-          t(v, 1, 110, Easing.out(Easing.back(2))),
-          ...(last ? [] : [Animated.delay(BALL_EVERY_MS - 110 - 70), t(v, 2, 70)]),
+          t(v, 1, BALL_IN_MS, Easing.out(Easing.back(2))),
+          ...(last ? [] : [Animated.delay(BALL_EVERY_MS - BALL_IN_MS - BALL_OUT_MS), t(v, 2, BALL_OUT_MS)]),
         ]).start();
       });
 
