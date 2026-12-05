@@ -1,7 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { AppLogo } from './AppLogo';
+import { SPORTS_BALLS, SportsBall } from './SportsBalls';
 import { APP_NAME, BRAND_COLORS } from '../../lib/brand';
+import { teardropPath } from '../../lib/pinShape';
 
 /**
  * Fills the parent edge to edge. Written out by hand because StyleSheet.absoluteFillObject
@@ -10,24 +13,46 @@ import { APP_NAME, BRAND_COLORS } from '../../lib/brand';
 const ABS_FILL = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 const LOGO = 240; // logo size on screen
-/** Where the pin's tip sits in the logo image, as a fraction of its width and height. */
-const TIP = { x: 0.504, y: 0.873 };
-const RING = 28; // ripple ring size before it grows
 
 /**
- * Launch animation: the logo lands like a pin dropped on the map.
- *   1. the logo drops in, squashes and bounces                  (0 – 0.95 s)
- *   2. two lime ripples spread from the pin's tip                (0.52 – 1.55 s)
- *   3. the "Powered by" note fades in                            (1.1 – 1.45 s)
- *   4. a short hold, then the screen fades out and onFinish runs (~2.6 s)
- * The screen is the logo's navy. With Reduce Motion on,
- * it shows the logo for a moment and fades.
+ * The pin in the logo image (assets/brand/sublink-logo-source.png, 1254 px square), measured
+ * from its pixels, so the pin drawn here sits exactly where the logo's pin is when they swap.
+ */
+const SRC = 1254;
+const HEAD = { cx: 623, cy: 470, r: 402 }; // centre line of the head's ring (fitted to the logo's pin)
+const RIM = 34; // ring thickness
+const TIP_Y = 1082; // where the drawn outline's tip ends (the logo's outer tip is ~1098)
+const PIN_PATH = teardropPath(HEAD.cx, HEAD.cy, HEAD.r, TIP_Y);
+
+/** Where things sit, in screen points within the logo's square. */
+const px = (n: number) => (n * LOGO) / SRC;
+const TIP = { x: px(627), y: px(1098) };
+const BALL = px(HEAD.r * 1.2); // ball size inside the head
+const BALL_AT = { x: px(HEAD.cx) - BALL / 2, y: px(HEAD.cy) - BALL / 2 };
+const RING = 28; // ripple ring size before it grows
+
+const FALL_MS = 900; // the pin's fall: long enough for the balls to flash by
+const BALL_EVERY_MS = 180; // a new ball this often
+const FIRST_BALL_MS = 80;
+
+/**
+ * Launch animation: a pin falls onto the map with sports balls flashing through its head, and
+ * when it lands it becomes the SubLink logo.
+ *   1. the empty lime pin drops in; basketball, soccer ball, softball and
+ *      volleyball flash in its head one after another              (0 – 0.9 s)
+ *   2. it lands: squash, the pin and ball turn into the full logo,
+ *      lime ripples spread from the tip, a small bounce            (0.9 – 1.4 s)
+ *   3. the "Powered by" note fades in                               (1.5 – 1.85 s)
+ *   4. a short hold, then the screen fades out and onFinish runs    (~2.9 s)
+ * The screen is the logo's navy. With Reduce Motion on, it shows the logo for a moment and fades.
  */
 export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish }) => {
-  const dropY = useRef(new Animated.Value(-170)).current;
+  const dropY = useRef(new Animated.Value(-220)).current;
   const scaleX = useRef(new Animated.Value(1)).current;
   const scaleY = useRef(new Animated.Value(1)).current;
+  const pinOpacity = useRef(new Animated.Value(0)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
+  const balls = useRef(SPORTS_BALLS.map(() => new Animated.Value(0))).current;
   const ripple1 = useRef(new Animated.Value(0)).current;
   const ripple2 = useRef(new Animated.Value(0)).current;
   const credit = useRef(new Animated.Value(0)).current;
@@ -49,7 +74,7 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
     };
     // Safety net: never stay on screen longer than this, even if an animation is cut short
     // (e.g. the app was backgrounded, or a hot reload happened mid-animation).
-    const safety = setTimeout(finish, 4500);
+    const safety = setTimeout(finish, 4800);
 
     const t = (value: Animated.Value, toValue: number, duration: number, easing = Easing.out(Easing.quad)) =>
       Animated.timing(value, { toValue, duration, easing, useNativeDriver: true });
@@ -63,14 +88,16 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
         return;
       }
 
+      // The pin falls, and lands as the logo.
       Animated.sequence([
+        Animated.parallel([t(dropY, 0, FALL_MS, Easing.in(Easing.quad)), t(pinOpacity, 1, 120)]),
+        // Land: squash, and the drawn pin and ball give way to the logo.
         Animated.parallel([
-          // Fall
-          t(dropY, 0, 520, Easing.in(Easing.quad)),
-          t(logoOpacity, 1, 120),
+          t(scaleX, 1.12, 85),
+          t(scaleY, 0.86, 85),
+          t(logoOpacity, 1, 140),
+          t(pinOpacity, 0, 160),
         ]),
-        // Squash on landing (gentler than a bare pin, since the name squashes too)
-        Animated.parallel([t(scaleX, 1.12, 85), t(scaleY, 0.86, 85)]),
         // Bounce up
         Animated.parallel([t(dropY, -12, 135), t(scaleX, 0.97, 135), t(scaleY, 1.04, 135)]),
         // Land again
@@ -85,9 +112,20 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
         if (!cancelled) finish();
       });
 
-      // Ripples from the tip as the logo lands.
-      Animated.sequence([Animated.delay(520), t(ripple1, 1, 850)]).start();
-      Animated.sequence([Animated.delay(700), t(ripple2, 1, 850)]).start();
+      // Balls flash through the head while it falls: each pops in (0 → 1) and out (1 → 2);
+      // the last one stays until the logo takes over.
+      balls.forEach((v, i) => {
+        const last = i === balls.length - 1;
+        Animated.sequence([
+          Animated.delay(FIRST_BALL_MS + i * BALL_EVERY_MS),
+          t(v, 1, 110, Easing.out(Easing.back(2))),
+          ...(last ? [] : [Animated.delay(BALL_EVERY_MS - 110 - 70), t(v, 2, 70)]),
+        ]).start();
+      });
+
+      // Ripples from the tip as it lands.
+      Animated.sequence([Animated.delay(FALL_MS), t(ripple1, 1, 850)]).start();
+      Animated.sequence([Animated.delay(FALL_MS + 180), t(ripple2, 1, 850)]).start();
     });
 
     return () => {
@@ -98,7 +136,7 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
   }, []);
 
   // Squash/stretch around the pin's tip rather than the middle of the logo.
-  const tipBelowCenter = LOGO * (TIP.y - 0.5);
+  const tipBelowCenter = TIP.y - LOGO / 2;
   const squashShift = scaleY.interpolate({
     inputRange: [0.86, 1, 1.04],
     outputRange: [tipBelowCenter * 0.14, 0, -tipBelowCenter * 0.04],
@@ -110,26 +148,43 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
     transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.3, 6] }) }],
   });
 
-  const tipLeft = LOGO * TIP.x;
-  const tipTop = LOGO * TIP.y;
+  const ballStyle = (v: Animated.Value) => ({
+    opacity: v.interpolate({ inputRange: [0, 0.4, 1, 2], outputRange: [0, 1, 1, 0] }),
+    transform: [
+      { scale: v.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 1.25] }) },
+      { rotate: v.interpolate({ inputRange: [0, 2], outputRange: ['-40deg', '40deg'] }) },
+    ],
+  });
 
   return (
     <Animated.View style={[styles.screen, { opacity: screen }]} pointerEvents="none" accessibilityLabel={APP_NAME}>
       <View style={styles.stage}>
-        {/* Ripples at the pin's tip, under the logo */}
-        <Animated.View style={[styles.ring, { left: tipLeft - RING / 2, top: tipTop - RING / 2 }, ring(ripple1)]} />
-        <Animated.View style={[styles.ring, { left: tipLeft - RING / 2, top: tipTop - RING / 2 }, ring(ripple2)]} />
+        {/* Ripples at the pin's tip, behind the logo */}
+        <Animated.View style={[styles.ring, { left: TIP.x - RING / 2, top: TIP.y - RING / 2 }, ring(ripple1)]} />
+        <Animated.View style={[styles.ring, { left: TIP.x - RING / 2, top: TIP.y - RING / 2 }, ring(ripple2)]} />
 
         <Animated.View
           style={[
             ABS_FILL,
-            {
-              opacity: logoOpacity,
-              transform: [{ translateY: Animated.add(dropY, squashShift) }, { scaleX }, { scaleY }],
-            },
+            { transform: [{ translateY: Animated.add(dropY, squashShift) }, { scaleX }, { scaleY }] },
           ]}
         >
-          <AppLogo size={LOGO} variant="transparent" />
+          {/* The falling pin, with balls flashing in its head */}
+          <Animated.View style={[ABS_FILL, { opacity: pinOpacity }]}>
+            <Svg width={LOGO} height={LOGO} viewBox={`0 0 ${SRC} ${SRC}`}>
+              <Path d={PIN_PATH} fill="none" stroke={BRAND_COLORS.lime} strokeWidth={RIM} strokeLinejoin="round" />
+            </Svg>
+            {balls.map((v, i) => (
+              <Animated.View key={i} style={[styles.ball, ballStyle(v)]}>
+                <SportsBall index={i} size={BALL} />
+              </Animated.View>
+            ))}
+          </Animated.View>
+
+          {/* What it lands as */}
+          <Animated.View style={[ABS_FILL, { opacity: logoOpacity }]}>
+            <AppLogo size={LOGO} variant="transparent" />
+          </Animated.View>
         </Animated.View>
       </View>
 
@@ -153,6 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stage: { width: LOGO, height: LOGO },
+  ball: { position: 'absolute', left: BALL_AT.x, top: BALL_AT.y, width: BALL, height: BALL },
   ring: {
     position: 'absolute',
     width: RING,
