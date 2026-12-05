@@ -27,9 +27,25 @@ const PIN_PATH = teardropPath(HEAD.cx, HEAD.cy, HEAD.r, TIP_Y);
 /** Where things sit, in screen points within the logo's square. */
 const px = (n: number) => (n * LOGO) / SRC;
 const TIP = { x: px(627), y: px(1098) };
-const BALL = px(HEAD.r * 1.2); // ball size inside the head
+/**
+ * Ball size: fills the head. The ring's inside is 2 x (r - RIM/2) = 770 across, and a ball is
+ * drawn 92% of its box (radius 46 of 100), so a 800 box gives a 736 ball with a sliver of navy
+ * between it and the ring.
+ */
+const BALL = px(800);
 const BALL_AT = { x: px(HEAD.cx) - BALL / 2, y: px(HEAD.cy) - BALL / 2 };
-const RING = 28; // ripple ring size before it grows
+
+/**
+ * Landing waves: flat ellipses on the ground at the tip, growing out to the pin's own width.
+ * Only their front half is drawn, so they come toward the viewer and never cross the pin.
+ */
+const WAVE_RX = px(HEAD.r + RIM / 2); // as wide as the pin's head
+const WAVE_RY = WAVE_RX * 0.22; // flattened, like the logo's shadow
+const WAVE_STROKE = 3;
+const WAVE_W = 2 * WAVE_RX + WAVE_STROKE;
+const WAVE_H = 2 * (WAVE_RY + WAVE_STROKE); // the box is centred on the ellipse; its top half stays empty
+const WAVE_PATH = `M${WAVE_STROKE / 2} ${WAVE_H / 2}A${WAVE_RX} ${WAVE_RY} 0 0 0 ${WAVE_W - WAVE_STROKE / 2} ${WAVE_H / 2}`;
+const WAVE_AT = { x: TIP.x - WAVE_W / 2, y: TIP.y + px(10) - WAVE_H / 2 };
 
 const BALL_EVERY_MS = 250; // each ball shows for a quarter second
 const FIRST_BALL_MS = 0;
@@ -44,7 +60,7 @@ const BALL_OUT_MS = 60; // and out, at the end of its quarter second
  *   1. the empty lime pin drops in while a volleyball, bowling ball, golf
  *      ball and baseball cycle in its head, a quarter second each  (0 – 1 s)
  *   2. it lands: squash, the pin and ball turn into the full logo,
- *      lime ripples spread from the tip, a small bounce            (1 – 1.5 s)
+ *      lime waves roll forward from the tip, a small bounce        (1 – 1.5 s)
  *   3. the "Powered by" note fades in                               (1.65 – 2 s)
  *   4. a short hold, then the screen fades out and onFinish runs    (~3 s)
  * The screen is the logo's navy. With Reduce Motion on, it shows the logo for a moment and fades.
@@ -121,7 +137,7 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
         const last = i === balls.length - 1;
         Animated.sequence([
           Animated.delay(FIRST_BALL_MS + i * BALL_EVERY_MS),
-          t(v, 1, BALL_IN_MS, Easing.out(Easing.back(2))),
+          t(v, 1, BALL_IN_MS),
           ...(last ? [] : [Animated.delay(BALL_EVERY_MS - BALL_IN_MS - BALL_OUT_MS), t(v, 2, BALL_OUT_MS)]),
         ]).start();
       });
@@ -146,15 +162,17 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
     extrapolate: 'clamp',
   });
 
-  const ring = (value: Animated.Value) => ({
-    opacity: value.interpolate({ inputRange: [0, 0.05, 1], outputRange: [0, 0.95, 0] }),
-    transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.3, 6] }) }],
+  // A wave grows from the tip to the pin's width as it fades.
+  const wave = (value: Animated.Value) => ({
+    opacity: value.interpolate({ inputRange: [0, 0.08, 1], outputRange: [0, 0.9, 0] }),
+    transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.15, 1] }) }],
   });
 
   const ballStyle = (v: Animated.Value) => ({
     opacity: v.interpolate({ inputRange: [0, 0.4, 1, 2], outputRange: [0, 1, 1, 0] }),
     transform: [
-      { scale: v.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 1.25] }) },
+      // Grows in and stays inside the ring (no overshoot past it).
+      { scale: v.interpolate({ inputRange: [0, 1, 2], outputRange: [0.75, 1, 1] }) },
       { rotate: v.interpolate({ inputRange: [0, 2], outputRange: ['-40deg', '40deg'] }) },
     ],
   });
@@ -162,9 +180,6 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
   return (
     <Animated.View style={[styles.screen, { opacity: screen }]} pointerEvents="none" accessibilityLabel={APP_NAME}>
       <View style={styles.stage}>
-        {/* Ripples at the pin's tip, behind the logo */}
-        <Animated.View style={[styles.ring, { left: TIP.x - RING / 2, top: TIP.y - RING / 2 }, ring(ripple1)]} />
-        <Animated.View style={[styles.ring, { left: TIP.x - RING / 2, top: TIP.y - RING / 2 }, ring(ripple2)]} />
 
         <Animated.View
           style={[
@@ -189,6 +204,15 @@ export const AnimatedSplash: React.FC<{ onFinish: () => void }> = ({ onFinish })
             <AppLogo size={LOGO} variant="transparent" />
           </Animated.View>
         </Animated.View>
+
+        {/* Landing waves on the ground at the tip, in front of the pin */}
+        {[ripple1, ripple2].map((v, i) => (
+          <Animated.View key={i} style={[styles.wave, wave(v)]}>
+            <Svg width={WAVE_W} height={WAVE_H}>
+              <Path d={WAVE_PATH} fill="none" stroke={BRAND_COLORS.lime} strokeWidth={WAVE_STROKE} strokeLinecap="round" />
+            </Svg>
+          </Animated.View>
+        ))}
       </View>
 
       {/* Credit line at the bottom of the screen. */}
@@ -212,14 +236,7 @@ const styles = StyleSheet.create({
   },
   stage: { width: LOGO, height: LOGO },
   ball: { position: 'absolute', left: BALL_AT.x, top: BALL_AT.y, width: BALL, height: BALL },
-  ring: {
-    position: 'absolute',
-    width: RING,
-    height: RING,
-    borderRadius: RING / 2,
-    borderWidth: 2,
-    borderColor: BRAND_COLORS.lime,
-  },
+  wave: { position: 'absolute', left: WAVE_AT.x, top: WAVE_AT.y, width: WAVE_W, height: WAVE_H },
   poweredBy: {
     position: 'absolute',
     left: 24,
