@@ -1,7 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Bell, Search } from 'lucide-react-native';
-import { AppLogo } from '../brand/AppLogo';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Bell, Search, Settings } from 'lucide-react-native';
 import { BRAND_COLORS } from '../../lib/brand';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 
@@ -12,19 +11,14 @@ interface Props {
   /** Unread alerts; a badge on the bell when above 0. */
   unreadAlerts: number;
   onOpenAlerts: () => void;
-  avatarUri: string | null;
-  /** For the avatar's initial when there's no photo. */
-  displayName: string;
-  onOpenProfile: () => void;
+  onOpenSettings: () => void;
 }
 
-/** SubLink Discover's top bar: the logo and "Discover" on the left; search, the bell and your avatar on the right. */
-export const DiscoverAppHeader: React.FC<Props> = ({ searchOpen, onToggleSearch, unreadAlerts, onOpenAlerts, avatarUri, displayName, onOpenProfile }) => {
+/** SubLink Discover's top bar: "Discover" on the left; search, the alerts bell and Settings on the right. */
+export const DiscoverAppHeader: React.FC<Props> = ({ searchOpen, onToggleSearch, unreadAlerts, onOpenAlerts, onOpenSettings }) => {
   const styles = useThemedStyles(makeStyles);
-  const initial = displayName.trim().charAt(0).toUpperCase() || '?';
   return (
     <View style={styles.bar}>
-      <AppLogo size={32} />
       <Text style={styles.title} accessibilityRole="header">
         Discover
       </Text>
@@ -52,24 +46,22 @@ export const DiscoverAppHeader: React.FC<Props> = ({ searchOpen, onToggleSearch,
           </View>
         ) : null}
       </TouchableOpacity>
-      <TouchableOpacity onPress={onOpenProfile} accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={6}>
-        {avatarUri ? (
-          <Image source={{ uri: avatarUri }} style={styles.avatar} />
-        ) : (
-          <View style={[styles.avatar, styles.avatarEmpty]}>
-            <Text style={styles.initial}>{initial}</Text>
-          </View>
-        )}
+      <TouchableOpacity
+        style={styles.iconButton}
+        onPress={onOpenSettings}
+        accessibilityRole="button"
+        accessibilityLabel="Settings"
+        hitSlop={6}
+      >
+        <Settings size={22} color={styles.icon.color} />
       </TouchableOpacity>
     </View>
   );
 };
 
-const AVATAR = 34;
-
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
-    bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
+    bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 16, paddingRight: 10, paddingTop: 6, paddingBottom: 8 },
     title: { flex: 1, color: c.text, fontSize: 22, fontWeight: '900' },
     icon: { color: c.textBody },
     iconButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
@@ -89,7 +81,4 @@ const makeStyles = (c: ThemeColors) =>
       justifyContent: 'center',
     },
     badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
-    avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
-    avatarEmpty: { backgroundColor: BRAND_COLORS.navy, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border },
-    initial: { color: BRAND_COLORS.lime, fontSize: 15, fontWeight: '900' },
   });
