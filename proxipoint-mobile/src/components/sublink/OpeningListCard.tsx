@@ -38,7 +38,7 @@ export const OpeningListCard: React.FC<Props> = ({ opening, now, distance, claim
   return (
     <View style={styles.card}>
       <View style={styles.badge} accessibilityLabel={`${opening.sport}, ${clockLabel(opening.starts_at)} ${dayLabel(opening.starts_at, now)}`}>
-        <SportIcon sport={opening.sport} size={22} color={BRAND_COLORS.lime} />
+        <SportIcon sport={opening.sport} size={24} color={BRAND_COLORS.lime} cut={BRAND_COLORS.navy} />
         <Text style={styles.badgeTime} numberOfLines={1} adjustsFontSizeToFit>
           {clockLabel(opening.starts_at)}
         </Text>
