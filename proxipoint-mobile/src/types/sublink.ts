@@ -28,7 +28,15 @@ export type KnownSport =
   | 'hockey'
   | 'ultimate'
   | 'dodgeball'
-  | 'cornhole';
+  | 'cornhole'
+  | 'darts'
+  | 'chess'
+  | 'tabletop-rpg'
+  | 'board-games'
+  | 'poker'
+  | 'disc-golf'
+  | 'running'
+  | 'curling';
 export type SportSlug = KnownSport | (string & {});
 
 /** Who the team needs, for co-ed rules. */

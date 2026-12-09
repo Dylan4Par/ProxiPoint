@@ -1,12 +1,33 @@
 import React from 'react';
+import { Image, type ImageSourcePropType } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
+/** Activities shown as pictures (assets/sports, 192 px, see-through background) rather than drawn. */
+const PICTURES: Record<string, ImageSourcePropType> = {
+  darts: require('../../../assets/sports/darts.png'),
+  cornhole: require('../../../assets/sports/cornhole.png'),
+  chess: require('../../../assets/sports/chess.png'),
+  'tabletop-rpg': require('../../../assets/sports/tabletop-rpg.png'),
+  'board-games': require('../../../assets/sports/board-games.png'),
+  poker: require('../../../assets/sports/poker.png'),
+  'disc-golf': require('../../../assets/sports/disc-golf.png'),
+  running: require('../../../assets/sports/running.png'),
+  curling: require('../../../assets/sports/curling.png'),
+};
+
+/** True when this sport has a picture (so the one-color SportIcon can show it instead of a blank ball). */
+export function hasSportPicture(sport: string): boolean {
+  return sport in PICTURES;
+}
+
 /**
- * Full-color sport icons (24 x 24) for the sport strip, drawn for SubLink. `cut` is the color
+ * Full-color sport icons for the sport strip: drawn ones (24 x 24 SVG) and pictures. `cut` is the color
  * behind the icon (it trims the soccer ball's edge patches). Unknown sports get a plain grey ball.
  * Generated from one definition; the one-color SportIcon is used on cards.
  */
 export const SportBall: React.FC<{ sport: string; size?: number; cut: string }> = ({ sport, size = 24, cut }) => {
+  const picture = PICTURES[sport];
+  if (picture) return <Image source={picture} style={{ width: size, height: size }} resizeMode="contain" />;
   let body: React.ReactNode;
   switch (sport) {
     case 'volleyball':
@@ -113,16 +134,6 @@ export const SportBall: React.FC<{ sport: string; size?: number; cut: string }> 
           <Path d="M1.8 8H5.4M1 12H4.6M1.8 16H5.4" stroke="#94A3B8" strokeWidth={2.1} fill="none" strokeLinecap="round" />
           <Circle cx={14.6} cy={12} r={7.8} fill="#A855F7" />
           <Path d="M14.6 4.2A7.8 7.8 0 1 1 14.6 19.8A7.8 7.8 0 1 1 14.6 4.2ZM13.94 4.47A7.14 7.14 0 1 0 13.94 18.75A7.14 7.14 0 1 0 13.94 4.47Z" fill="#000000" fillOpacity={0.18} fillRule="evenodd" /><Ellipse cx={11.6} cy={8.4} rx={2.0} ry={1.2} fill="#FFFFFF" fillOpacity={0.45} transform="rotate(-35 11.6 8.4)" />
-        </>
-      );
-      break;
-    case 'cornhole':
-      body = (
-        <>
-          <Path d="M7.4 2.4H16.6L20.6 21.6H3.4Z" fill="#F59E0B" stroke="#B45309" strokeWidth={0.9} strokeLinejoin="round" />
-          <Circle cx={12} cy={7.4} r={2.3} fill="#1E293B" />
-          <Rect x={8.4} y={13.6} width={7.2} height={5.2} rx={1.4} fill="#DC2626" transform="rotate(-8 12 16.2)" />
-          <Path d="M9.4 15.2H14.6" stroke="#FCA5A5" strokeWidth={0.6} strokeOpacity={0.8} transform="rotate(-8 12 16.2)" />
         </>
       );
       break;

@@ -1,10 +1,12 @@
 import React from 'react';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import { SportBall, hasSportPicture } from './SportBall';
 
 /**
  * Solid sport glyphs (24 x 24), drawn for SubLink: a filled shape in `color`, with seams, holes and
  * panels cut out in `cut` (the color of whatever is behind the icon, so they read as gaps).
- * Unknown sports get a plain ball.
+ * Activities without a glyph but with a picture (darts, chess, ...) show the picture; others get a
+ * plain ball.
  */
 export const SportIcon: React.FC<{ sport: string; size?: number; color: string; cut: string }> = ({
   sport,
@@ -120,6 +122,7 @@ export const SportIcon: React.FC<{ sport: string; size?: number; color: string; 
       );
       break;
     default:
+      if (hasSportPicture(sport)) return <SportBall sport={sport} size={size} cut={cut} />;
       body = <Circle cx={12} cy={12} r={10.5} fill={color} />;
   }
   return (
