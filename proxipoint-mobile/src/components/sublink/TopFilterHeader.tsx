@@ -37,7 +37,7 @@ interface Props {
 }
 
 /** Shorter names under the sport circles, where the full one won't fit. */
-const SHORT_SPORT: Record<string, string> = { all: 'All', ultimate: 'Ultimate' };
+const SHORT_SPORT: Record<string, string> = { all: 'All', ultimate: 'Ultimate', poker: 'Poker', running: 'Running' };
 const FULL_WEEKDAY: Record<string, string> = {
   Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday',
 };

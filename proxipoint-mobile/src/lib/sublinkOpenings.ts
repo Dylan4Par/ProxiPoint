@@ -39,6 +39,14 @@ export const SPORT_PILLS: Array<{ id: KnownSport | 'all'; label: string }> = [
   { id: 'ultimate', label: 'Ultimate Frisbee' },
   { id: 'dodgeball', label: 'Dodgeball' },
   { id: 'cornhole', label: 'Cornhole' },
+  { id: 'darts', label: 'Darts' },
+  { id: 'chess', label: 'Chess' },
+  { id: 'tabletop-rpg', label: 'Tabletop RPG' },
+  { id: 'board-games', label: 'Board Games' },
+  { id: 'poker', label: 'Poker & Cards' },
+  { id: 'disc-golf', label: 'Disc Golf' },
+  { id: 'running', label: 'Running Club' },
+  { id: 'curling', label: 'Curling' },
 ];
 
 export const GENDER_PILLS: Array<{ id: GenderNeeded; label: string }> = [
@@ -295,6 +303,14 @@ const SPORT_NAMES: Record<string, string> = {
   ultimate: 'Ultimate',
   dodgeball: 'Dodgeball',
   cornhole: 'Cornhole',
+  darts: 'Darts',
+  chess: 'Chess',
+  'tabletop-rpg': 'Tabletop RPG',
+  'board-games': 'Board Games',
+  poker: 'Poker',
+  'disc-golf': 'Disc Golf',
+  running: 'Running',
+  curling: 'Curling',
   'sand-volleyball': 'Sand Volleyball',
 };
 
