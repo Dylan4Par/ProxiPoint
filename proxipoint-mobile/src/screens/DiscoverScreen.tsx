@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { canonicalizeTags } from '../lib/hashtags';
-import { BackHandler, StyleSheet, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, BackHandler, StyleSheet, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useProximitySocket } from '../hooks/useProximitySocket';
 import { useRemoteEvents } from '../hooks/useRemoteEvents';
@@ -32,6 +32,8 @@ import { AlertsScreen } from '../components/profile/AlertsScreen';
 import { HostInsightsScreen } from '../components/profile/HostInsightsScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { DiscoverFeedScreen } from './DiscoverFeedScreen';
+import { SubLinkDiscoverScreen } from './SubLinkDiscoverScreen';
+import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
 import { useMapPostFilter } from '../lib/mapFilters';
@@ -696,7 +698,21 @@ export const DiscoverScreen: React.FC = () => {
           (translucent / backgroundColor are removed in Expo SDK 58 / React Native 0.88.) */}
       <StatusBar barStyle={mode === 'light' ? 'dark-content' : 'light-content'} />
 
-      {tab === 'discover' ? (
+      {tab === 'discover' && FEATURES.sublinkDiscover ? (
+        // SubLink: sub spots and pickup runs. ProxiPoint's feed below stays for other builds.
+        <SubLinkDiscoverScreen
+          center={{ latitude: discoverPlace.latitude, longitude: discoverPlace.longitude }}
+          placeLabel={discoverLabel}
+          onPickLocation={() => setCityPickerFor('discover')}
+          onOpenMap={(fit) => {
+            goTo('map');
+            if (fit?.length) setMapFit({ points: fit, key: Date.now() });
+          }}
+          onOpenSettings={() => openSettings()}
+        />
+      ) : null}
+
+      {tab === 'discover' && !FEATURES.sublinkDiscover ? (
         <DiscoverFeedScreen
           interestTags={profile.interestTags ?? []}
           // Same filters as Explore Map: city · dates, then Filter & sort, All, Live Now and #tags.
@@ -1081,7 +1097,14 @@ export const DiscoverScreen: React.FC = () => {
         badgeTab="profile"
         unreadCount={tab === 'profile' && profileView === 'alerts' ? 0 : unread}
         dropActive={dropOpen || createChooser}
-        onDrop={() => setCreateChooser(true)}
+        onDrop={() => {
+          if (FEATURES.sublinkDiscover) {
+            // The two-tap Need a Sub / Pickup run sheet comes in its own PR.
+            Alert.alert('Post a sub request', 'Coming next: ask for a sub or start a pickup run in two taps.');
+            return;
+          }
+          setCreateChooser(true);
+        }}
       />
 
       <CreateChooserSheet

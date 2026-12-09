@@ -27,7 +27,20 @@ export const BRAND_COLORS = {
   navy: '#011530',
   lime: '#A4FB14',
   blue: '#0F4076',
+  /** Signal Orange: games starting in under 2 hours. */
+  urgent: '#F97316',
 } as const;
+
+/**
+ * Which app this build is. SubLink swaps Discover for its own screen (sub spots and pickup runs)
+ * and names the Channels tab Community; ProxiPoint's screens stay in the code underneath.
+ */
+export const FEATURES = {
+  sublinkDiscover: true,
+} as const;
+
+/** The third tab's name (ProxiPoint: "Channels"). */
+export const COMMUNITY_TAB_LABEL = FEATURES.sublinkDiscover ? 'Community' : 'Channels';
 
 /** Default base for share links (EXPO_PUBLIC_SHARE_BASE_URL overrides it). */
 export const DEFAULT_SHARE_BASE_URL = `https://${APP_DOMAIN}/p/`;

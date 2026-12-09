@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  DEFAULT_OPENING_FILTERS,
+  claimSpotLabel,
+  dayLabel,
+  feeLabel,
+  genderPill,
+  kickoffLine,
+  listActionLabel,
+  listOpenings,
+  matchesQuery,
+  openingShareUrl,
+  sportTag,
+  startsIn,
+  urgentOpenings,
+  withClaim,
+} from './sublinkOpenings';
+import type { SportOpening } from '../types/sublink';
+
+// A Tuesday afternoon, local time.
+const NOW = new Date(2027, 0, 12, 17, 30).getTime();
+const at = (h: number, m = 0, dayOffset = 0) => new Date(2027, 0, 12 + dayOffset, h, m).toISOString();
+const ERIE = { latitude: 40.05, longitude: -105.05 };
+
+function opening(over: Partial<SportOpening> = {}): SportOpening {
+  return {
+    id: 'o1',
+    opening_type: 'urgent_sub',
+    sport: 'volleyball',
+    division: 'Co-Ed Rec',
+    skill_tier: 'rec',
+    title: 'Spike Tyson — Need 1 Female Sub',
+    team_name: 'Spike Tyson',
+    gender_needed: 'female',
+    spots_total: 1,
+    spots_filled: 0,
+    fee_cents: 0,
+    starts_at: at(19, 15),
+    facility: {
+      id: 'f1',
+      name: 'Westminster Sports Center',
+      area: 'Court 2',
+      city: 'Westminster',
+      latitude: 39.86,
+      longitude: -105.05,
+      is_verified: true,
+    },
+    tags: ['coed'],
+    status: 'open',
+    created_at: at(12),
+    ...over,
+  };
+}
+
+test('urgent: urgent subs within 24 hours, soonest first; later or other kinds go to the list', () => {
+  const all = [
+    opening({ id: 'late', starts_at: at(21) }),
+    opening({ id: 'soon', starts_at: at(18, 30) }),
+    opening({ id: 'tomorrow-night', starts_at: at(20, 0, 1) }), // 26.5 h away
+    opening({ id: 'pickup', opening_type: 'pickup', starts_at: at(19) }),
+    opening({ id: 'started', starts_at: at(17) }),
+  ];
+  assert.deepEqual(urgentOpenings(all, DEFAULT_OPENING_FILTERS, ERIE, NOW).map((o) => o.id), ['soon', 'late']);
+  const week = { ...DEFAULT_OPENING_FILTERS, timeWindow: 'week' as const };
+  assert.deepEqual(listOpenings(all, week, ERIE, NOW).map((o) => o.id), ['pickup', 'tomorrow-night']);
+});
+
+test('filters: sport, gender, tier, distance and segment', () => {
+  const all = [
+    opening({ id: 'vb-f' }),
+    opening({ id: 'bb-m', sport: 'basketball', gender_needed: 'male', skill_tier: 'comp', opening_type: 'sub' }),
+    opening({ id: 'far', opening_type: 'roster', facility: { ...opening().facility, latitude: 39.6, longitude: -104.9 } }),
+  ];
+  const f = { ...DEFAULT_OPENING_FILTERS, timeWindow: 'all' as const };
+  assert.deepEqual(urgentOpenings(all, { ...f, gender: 'female' }, ERIE, NOW).map((o) => o.id), ['vb-f']);
+  assert.deepEqual(listOpenings(all, { ...f, sport: 'basketball' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
+  assert.deepEqual(listOpenings(all, { ...f, tier: 'comp' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
+  assert.deepEqual(listOpenings(all, { ...f, segment: 'roster' }, ERIE, NOW).map((o) => o.id), ['far']);
+  assert.deepEqual(listOpenings(all, { ...f, segment: 'sub' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
+  // ~50 km away: out of a 25 km range.
+  assert.deepEqual(listOpenings(all, { ...f, maxDistanceMeters: 25_000 }, ERIE, NOW).map((o) => o.id), ['bb-m']);
+});
+
+test('search: sports, facilities, leagues and #tags; every word must match', () => {
+  const o = opening({ league: { id: 'l', league_name: 'Westminster Winter Volleyball', season: 'Winter 2027', day_of_week: 2, start_time: '19:15', division: 'Co-Ed Rec', skill_tier: 'rec', facility_id: 'f1' } });
+  assert.ok(matchesQuery(o, 'volleyball'));
+  assert.ok(matchesQuery(o, 'sports center'));
+  assert.ok(matchesQuery(o, '#coed'));
+  assert.ok(matchesQuery(o, 'winter westminster'));
+  assert.ok(!matchesQuery(o, 'volleyball boulder'));
+});
+
+test('card words: tag, pills, fee, countdown, day', () => {
+  const o = opening();
+  assert.equal(sportTag(o), '#Volleyball · Co-Ed Rec');
+  assert.equal(genderPill(o), '1 FEMALE SUB');
+  assert.equal(genderPill(opening({ gender_needed: 'male', spots_total: 3, spots_filled: 1 })), '2 MALE SUBS');
+  assert.equal(genderPill(opening({ gender_needed: 'any' })), 'ANY SUB');
+  assert.equal(feeLabel(o), 'FREE');
+  assert.equal(feeLabel(opening({ fee_cents: 1000 })), '$10 FEE');
+  assert.equal(feeLabel(opening({ fee_cents: 750 })), '$7.50 FEE');
+  assert.equal(kickoffLine(o, NOW), 'Kickoff 7:15 PM · Starts in 1h 45m');
+  assert.equal(startsIn(at(17, 55), NOW), 'Starts in 25m');
+  assert.equal(startsIn(at(19, 30), NOW), 'Starts in 2h');
+  assert.equal(dayLabel(at(19, 15), NOW), 'TONIGHT');
+  assert.equal(dayLabel(at(9), NOW), 'TODAY');
+  assert.equal(dayLabel(at(19, 0, 1), NOW), 'TMRW');
+  assert.equal(dayLabel(at(19, 0, 2), NOW), 'THU');
+});
+
+test('buttons: Claim Spot (left/total), Claim (n), Join (filled/total), and after a claim', () => {
+  assert.equal(claimSpotLabel(opening()), 'Claim Spot (1/1)');
+  assert.equal(listActionLabel(opening({ opening_type: 'sub', spots_total: 2 })), 'Claim (2)');
+  assert.equal(listActionLabel(opening({ opening_type: 'pickup', spots_total: 12, spots_filled: 8 })), 'Join (8/12)');
+  const claimed = withClaim(opening());
+  assert.equal(claimed.status, 'filled');
+  assert.equal(claimSpotLabel(claimed), "You're in");
+  // A spot you took stays on screen, saying so.
+  assert.deepEqual(urgentOpenings([claimed], DEFAULT_OPENING_FILTERS, ERIE, NOW).map((o) => o.id), ['o1']);
+  assert.equal(listActionLabel(withClaim(opening({ opening_type: 'pickup', spots_total: 12, spots_filled: 8 }))), 'Joined');
+});
+
+test('share link is on sublink.team', () => {
+  assert.equal(openingShareUrl('abc 1'), 'https://sublink.team/o/abc%201');
+});

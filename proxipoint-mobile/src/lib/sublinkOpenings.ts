@@ -1,0 +1,321 @@
+import { APP_DOMAIN } from './brand';
+import type {
+  GenderNeeded,
+  KnownSport,
+  OpeningFilterState,
+  OpeningSegment,
+  OpeningTimeWindow,
+  SkillTier,
+  SportOpening,
+} from '../types/sublink';
+
+/**
+ * Pure helpers for SubLink's Discover: which openings show where, and the words on the cards.
+ * No React here, so it's all tested in sublinkOpenings.test.ts.
+ */
+
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+
+export const DEFAULT_OPENING_FILTERS: OpeningFilterState = {
+  query: '',
+  maxDistanceMeters: null,
+  timeWindow: 'tonight',
+  sport: 'all',
+  gender: 'any',
+  tier: 'all',
+  segment: 'all',
+};
+
+export const TIME_WINDOWS: Array<{ id: OpeningTimeWindow; label: string }> = [
+  { id: 'tonight', label: 'Tonight / 24h' },
+  { id: '3days', label: 'Next 3 days' },
+  { id: 'week', label: 'This Week' },
+  { id: 'all', label: 'All' },
+];
+
+export const SPORT_PILLS: Array<{ id: KnownSport | 'all'; label: string }> = [
+  { id: 'all', label: 'All Sports' },
+  { id: 'volleyball', label: 'Volleyball' },
+  { id: 'soccer', label: 'Soccer' },
+  { id: 'basketball', label: 'Basketball' },
+  { id: 'pickleball', label: 'Pickleball' },
+  { id: 'softball', label: 'Softball' },
+];
+
+export const GENDER_PILLS: Array<{ id: GenderNeeded; label: string }> = [
+  { id: 'any', label: 'Any Gender' },
+  { id: 'female', label: 'Female Needed' },
+  { id: 'male', label: 'Male Needed' },
+];
+
+export const TIER_PILLS: Array<{ id: SkillTier | 'all'; label: string }> = [
+  { id: 'all', label: 'All Tiers' },
+  { id: 'rec', label: 'Rec' },
+  { id: 'intermediate', label: 'Intermediate' },
+  { id: 'comp', label: 'Comp' },
+];
+
+export const SEGMENTS: Array<{ id: OpeningSegment; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'sub', label: 'Sub Spots' },
+  { id: 'roster', label: 'Roster' },
+  { id: 'pickup', label: 'Pickup' },
+];
+
+const WINDOW_MS: Record<OpeningTimeWindow, number> = {
+  tonight: DAY,
+  '3days': 3 * DAY,
+  week: 7 * DAY,
+  all: Number.POSITIVE_INFINITY,
+};
+
+export function spotsLeft(o: SportOpening): number {
+  return Math.max(0, o.spots_total - o.spots_filled);
+}
+
+function startMs(o: SportOpening): number {
+  return Date.parse(o.starts_at);
+}
+
+/** Open, or filled by your own claim (so the card stays, saying "You're in"). */
+function stillShown(o: SportOpening): boolean {
+  return o.status === 'open' || (o.status === 'filled' && !!o.claimed_by_me);
+}
+
+/** Still shown and not yet started. */
+export function isLive(o: SportOpening, now: number): boolean {
+  return stillShown(o) && startMs(o) > now;
+}
+
+/** Urgent carousel: an urgent sub that kicks off within the next 24 hours. */
+export function isUrgent(o: SportOpening, now: number): boolean {
+  const t = startMs(o);
+  return o.opening_type === 'urgent_sub' && stillShown(o) && t > now && t - now <= DAY;
+}
+
+export function inTimeWindow(o: SportOpening, window: OpeningTimeWindow, now: number): boolean {
+  const t = startMs(o);
+  return t > now && t - now <= WINDOW_MS[window];
+}
+
+export function inSegment(o: SportOpening, segment: OpeningSegment): boolean {
+  if (segment === 'all') return true;
+  if (segment === 'sub') return o.opening_type === 'sub' || o.opening_type === 'urgent_sub';
+  return o.opening_type === segment;
+}
+
+/** Straight-line distance in meters. */
+export function distanceMeters(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+): number {
+  const R = 6371_000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLon = toRad(b.longitude - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Search box: sport, division, title, team, facility, city, league or a #tag. Every word must match. */
+export function matchesQuery(o: SportOpening, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).map((w) => w.replace(/^#+/, '')).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [
+    o.sport,
+    o.division,
+    o.title,
+    o.team_name,
+    o.facility.name,
+    o.facility.area,
+    o.facility.city,
+    o.league?.league_name,
+    ...(o.tags ?? []),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .replace(/#/g, '');
+  return words.every((w) => hay.includes(w));
+}
+
+/**
+ * Everything but the segment and the time window: the urgent carousel shows tonight whatever
+ * those say, and the list applies both on top.
+ */
+export function matchesBaseFilters(
+  o: SportOpening,
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+): boolean {
+  if (f.sport !== 'all' && o.sport !== f.sport) return false;
+  if (f.gender !== 'any' && o.gender_needed !== f.gender) return false;
+  if (f.tier !== 'all' && o.skill_tier !== f.tier) return false;
+  if (f.maxDistanceMeters != null && center && distanceMeters(center, o.facility) > f.maxDistanceMeters) return false;
+  return matchesQuery(o, f.query);
+}
+
+/** URGENT SUBS NEEDED (TONIGHT): soonest first. */
+export function urgentOpenings(
+  all: SportOpening[],
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+  now: number,
+): SportOpening[] {
+  return all
+    .filter((o) => isUrgent(o, now) && (spotsLeft(o) > 0 || o.claimed_by_me) && matchesBaseFilters(o, f, center))
+    .sort((a, b) => startMs(a) - startMs(b));
+}
+
+/**
+ * OPEN SUB SPOTS & PICKUP RUNS: every live opening in the time window and segment, soonest
+ * first, then nearest. Urgent subs already in the carousel aren't repeated here.
+ */
+export function listOpenings(
+  all: SportOpening[],
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+  now: number,
+): SportOpening[] {
+  return all
+    .filter(
+      (o) =>
+        isLive(o, now) &&
+        !isUrgent(o, now) &&
+        inSegment(o, f.segment) &&
+        inTimeWindow(o, f.timeWindow, now) &&
+        matchesBaseFilters(o, f, center),
+    )
+    .sort((a, b) => {
+      const dt = startMs(a) - startMs(b);
+      if (dt !== 0 || !center) return dt;
+      return distanceMeters(center, a.facility) - distanceMeters(center, b.facility);
+    });
+}
+
+/** Every opening the current filters show anywhere on Discover (for Map (N)). */
+export function visibleOpenings(
+  all: SportOpening[],
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+  now: number,
+): SportOpening[] {
+  return [...urgentOpenings(all, f, center, now), ...listOpenings(all, f, center, now)];
+}
+
+// ---- Words on the cards ------------------------------------------------------------------
+
+const SPORT_NAMES: Record<string, string> = {
+  volleyball: 'Volleyball',
+  soccer: 'Soccer',
+  basketball: 'Basketball',
+  pickleball: 'Pickleball',
+  softball: 'Softball',
+};
+
+export function sportName(sport: string): string {
+  return SPORT_NAMES[sport] ?? sport.replace(/(^|-)(\w)/g, (_, sep, c) => (sep ? ' ' : '') + c.toUpperCase());
+}
+
+/** "#Volleyball · Co-Ed Rec" */
+export function sportTag(o: SportOpening): string {
+  const tag = `#${sportName(o.sport).replace(/\s+/g, '')}`;
+  return o.division ? `${tag} · ${o.division}` : tag;
+}
+
+/** "1 FEMALE SUB", "2 MALE SUBS", "ANY SUB", "2 SUBS". */
+export function genderPill(o: SportOpening): string {
+  const n = Math.max(1, spotsLeft(o));
+  const noun = n === 1 ? 'SUB' : 'SUBS';
+  if (o.gender_needed === 'any') return n === 1 ? 'ANY SUB' : `${n} ${noun}`;
+  return `${n} ${o.gender_needed.toUpperCase()} ${noun}`;
+}
+
+/** "FREE" or "$10 FEE" (cents shown only when there are some). */
+export function feeLabel(o: SportOpening): string {
+  if (!o.fee_cents) return 'FREE';
+  const dollars = o.fee_cents / 100;
+  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)} FEE`;
+}
+
+/** "Westminster Sports Center · Court 2" */
+export function facilityLine(o: SportOpening): string {
+  return o.facility.area ? `${o.facility.name} · ${o.facility.area}` : o.facility.name;
+}
+
+/** "7:15 PM" in the phone's local time. */
+export function clockLabel(iso: string): string {
+  const d = new Date(iso);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+/** "TONIGHT" (today from 5 PM), "TODAY", "TMRW", else the weekday: "THU". */
+export function dayLabel(iso: string, now: number): string {
+  const d = new Date(iso);
+  const today = new Date(now);
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (sameDay(d, today)) return d.getHours() >= 17 ? 'TONIGHT' : 'TODAY';
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (sameDay(d, tomorrow)) return 'TMRW';
+  return DAYS[d.getDay()];
+}
+
+/** "Starts in 1h 45m", "Starts in 25m", "Starting now". */
+export function startsIn(iso: string, now: number): string {
+  const mins = Math.round((Date.parse(iso) - now) / 60_000);
+  if (mins <= 0) return 'Starting now';
+  if (mins < 60) return `Starts in ${mins}m`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h >= 24) return `Starts in ${Math.round(h / 24)}d`;
+  return m ? `Starts in ${h}h ${m}m` : `Starts in ${h}h`;
+}
+
+/** "Kickoff 7:15 PM · Starts in 1h 45m" */
+export function kickoffLine(o: SportOpening, now: number): string {
+  return `Kickoff ${clockLabel(o.starts_at)} · ${startsIn(o.starts_at, now)}`;
+}
+
+/** Signal Orange: under 2 hours to kickoff. */
+export function isUnderTwoHours(o: SportOpening, now: number): boolean {
+  const t = Date.parse(o.starts_at);
+  return t > now && t - now < 2 * HOUR;
+}
+
+/** Urgent card: "Claim Spot (1/1)" = spots left / spots offered. */
+export function claimSpotLabel(o: SportOpening): string {
+  if (o.claimed_by_me) return "You're in";
+  if (spotsLeft(o) === 0) return 'Filled';
+  return `Claim Spot (${spotsLeft(o)}/${o.spots_total})`;
+}
+
+/** List card: "Claim (1)" for sub and roster spots, "Join (8/12)" for pickup runs. */
+export function listActionLabel(o: SportOpening): string {
+  if (o.claimed_by_me) return o.opening_type === 'pickup' ? 'Joined' : "You're in";
+  if (o.opening_type === 'pickup') {
+    return spotsLeft(o) === 0 ? 'Full' : `Join (${o.spots_filled}/${o.spots_total})`;
+  }
+  return spotsLeft(o) === 0 ? 'Filled' : `Claim (${spotsLeft(o)})`;
+}
+
+/** Share link: https://sublink.team/o/<id> */
+export function openingShareUrl(id: string): string {
+  return `https://${APP_DOMAIN}/o/${encodeURIComponent(id)}`;
+}
+
+/** The text that goes with the link when shared. */
+export function openingShareText(o: SportOpening, now: number): string {
+  return `${o.title}\n${sportTag(o)} · ${facilityLine(o)}\n${kickoffLine(o, now)}\n${openingShareUrl(o.id)}`;
+}
+
+/** After a claim goes through, how the opening looks (used optimistically too). */
+export function withClaim(o: SportOpening): SportOpening {
+  const filled = Math.min(o.spots_total, o.spots_filled + 1);
+  return { ...o, spots_filled: filled, claimed_by_me: true, status: filled >= o.spots_total ? 'filled' : o.status };
+}
