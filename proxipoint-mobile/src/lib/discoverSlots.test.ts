@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { featuredFirst, localSpots, placeBoosts, spotsLabel, spotsWindowEnd, upNext } from './discoverSlots';
 import { recommendChannels, type FeedNode } from './discoverFeed';
 import type { Channel } from './channels';
+import { GROUP } from './brand';
 
 const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, tag: i % 2 ? '#Jazz' : '#Hiking' }));
 const ids = (list: Array<{ item: { id: string } }>) => list.map((entry) => entry.item.id);
@@ -85,7 +86,7 @@ test('a town channel no longer outranks a real channel just by counting every Po
   ];
   const picks = recommendChannels([channel('erie-local', [], 0), channel('trail', ['#Hiking'], 1630)], nodes, [], NOON);
   assert.deepEqual(picks.map((p) => p.channel.id), ['trail', 'erie-local']);
-  assert.equal(picks.at(1)?.reason, 'Your town’s channel');
+  assert.equal(picks.at(1)?.reason, `Your town’s ${GROUP.one}`);
 });
 
 test('local spots follow a chosen window (e.g. Tomorrow)', () => {
