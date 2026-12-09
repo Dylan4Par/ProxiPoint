@@ -1,23 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Share, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { DiscoverAppHeader } from '../components/sublink/DiscoverAppHeader';
-import { OpeningListCard } from '../components/sublink/OpeningListCard';
+import { OpeningCard } from '../components/sublink/OpeningCard';
 import { TopFilterHeader } from '../components/sublink/TopFilterHeader';
 import { URGENT_CARD_WIDTH, UrgentSubCarouselCard } from '../components/sublink/UrgentSubCarouselCard';
+import { useOpeningsView } from '../components/sublink/useOpeningsView';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
-import {
-  distanceMeters,
-  localDateKey,
-  listOpenings,
-  openingShareText,
-  openingShareUrl,
-  urgentOpenings,
-} from '../lib/sublinkOpenings';
-import { formatDistanceIn, useUnits } from '../lib/units';
-import { claimErrorMessage, USES_SAMPLE_DATA } from '../services/sublinkApi';
-import { useOpeningsStore } from '../stores/useOpeningsStore';
+import { localDateKey } from '../lib/sublinkOpenings';
+import { USES_SAMPLE_DATA } from '../services/sublinkApi';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
-import type { OpeningSegment, SportOpening } from '../types/sublink';
+import type { OpeningSegment } from '../types/sublink';
 
 interface Props {
   /** Where "near" is measured from: Discover's place (Near me, home, or a picked city). */
@@ -58,42 +50,16 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   onOpenSettings,
 }) => {
   const styles = useThemedStyles(makeStyles);
-  const units = useUnits();
   const navHeight = useNavBarHeight();
-  const { openings, loading, loadError, filters, claiming, load, setFilters, claim } = useOpeningsStore();
-  const [now, setNow] = useState(() => Date.now());
+  const { openings, loading, loadError, filters, claiming, saved, load, setFilters, toggleSave, now, urgent, list, onClaim, onShare, distanceOf } =
+    useOpeningsView(center);
   const [searchOpen, setSearchOpen] = useState(false);
   const showSearch = searchOpen || !!filters.query;
 
-  // Load for this area; reload when the area moves.
-  useEffect(() => {
-    void load(center);
-  }, [center.latitude, center.longitude, load]);
-
-  // Countdowns tick every 30 seconds.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const urgent = useMemo(() => urgentOpenings(openings, filters, center, now), [openings, filters, center, now]);
-  const list = useMemo(() => listOpenings(openings, filters, center, now), [openings, filters, center, now]);
   const mapCount = urgent.length + list.length;
   // The urgent row is for tonight's subs: only on All and Sub Spots, and only for today (or any day).
   const showUrgent =
     (filters.segment === 'all' || filters.segment === 'sub') && (filters.day == null || filters.day === localDateKey(now));
-
-
-  const onClaim = async (o: SportOpening) => {
-    const error = await claim(o.id);
-    if (error) Alert.alert("Spot not claimed", claimErrorMessage(error));
-  };
-
-  const onShare = (o: SportOpening) => {
-    void Share.share({ message: openingShareText(o, now), url: openingShareUrl(o.id), title: o.title });
-  };
-
-  const distanceOf = (o: SportOpening) => formatDistanceIn(distanceMeters(center, o.facility), units);
 
   const header = (
     <View>
@@ -158,18 +124,21 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         keyExtractor={(o) => o.id}
         ListHeaderComponent={header}
         contentContainerStyle={[styles.content, { paddingBottom: navHeight + 24 }]}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         refreshing={loading && openings.length > 0}
         onRefresh={() => void load(center)}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <View style={styles.listItem}>
-            <OpeningListCard
+            <OpeningCard
               opening={item}
               now={now}
               distance={distanceOf(item)}
               claiming={!!claiming[item.id]}
               onAction={() => void onClaim(item)}
+              saved={!!saved[item.id]}
+              onToggleSave={() => toggleSave(item.id)}
+              onShare={() => onShare(item)}
             />
           </View>
         )}

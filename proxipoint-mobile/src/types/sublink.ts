@@ -104,6 +104,8 @@ export interface SportOpening {
   status: OpeningStatus;
   /** True when the signed-in player holds one of the spots. */
   claimed_by_me?: boolean;
+  /** The poster's own photo for the card; when missing, the sport's stock photo is used. */
+  photo_url?: string | null;
   created_at: string;
 }
 

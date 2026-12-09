@@ -389,6 +389,73 @@ export function isUnderTwoHours(o: SportOpening, now: number): boolean {
 }
 
 /** Urgent card: "Claim Spot (1/1)" = spots left / spots offered. */
+/**
+ * The map's pins: one per facility, with its openings in list order. The pin's color follows the
+ * most pressing one there: a sub (orange), else a pickup run (lime), else a league roster (navy).
+ */
+export function facilityGroups(
+  openings: SportOpening[],
+): Array<{ facility: SportOpening['facility']; openings: SportOpening[]; tone: CardBadgeTone }> {
+  const byId = new Map<string, { facility: SportOpening['facility']; openings: SportOpening[]; tone: CardBadgeTone }>();
+  for (const o of openings) {
+    const g = byId.get(o.facility.id) ?? { facility: o.facility, openings: [], tone: 'league' as CardBadgeTone };
+    g.openings.push(o);
+    const t = cardBadge(o).tone;
+    if (t === 'urgent' || (t === 'pickup' && g.tone === 'league')) g.tone = t;
+    byId.set(o.facility.id, g);
+  }
+  return [...byId.values()];
+}
+
+/** The corner label on a card's photo. */
+export type CardBadgeTone = 'urgent' | 'league' | 'pickup';
+export function cardBadge(o: SportOpening): { label: string; tone: CardBadgeTone } {
+  switch (o.opening_type) {
+    case 'urgent_sub':
+      return { label: 'URGENT SUB', tone: 'urgent' };
+    case 'sub':
+      return { label: 'SUB SPOT', tone: 'urgent' };
+    case 'free_agent_roster':
+      return { label: 'NEW LEAGUE', tone: 'league' };
+    default:
+      return { label: 'PICKUP', tone: 'pickup' };
+  }
+}
+
+/**
+ * The card's time chip: "Tonight · 8:45 PM", "Tomorrow · 6:30 PM", "Sat · 9:00 AM"; within two
+ * hours "In 47m · 8:45 PM" (soon: shown in orange). A league roster shows when it starts:
+ * "Starts Jan 12".
+ */
+export function timeChip(o: SportOpening, now: number): { text: string; soon: boolean } {
+  const d = new Date(o.starts_at);
+  if (o.opening_type === 'free_agent_roster') {
+    return { text: `Starts ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}`, soon: false };
+  }
+  const clock = clockLabel(o.starts_at);
+  if (isUnderTwoHours(o, now)) {
+    return { text: `${startsIn(o.starts_at, now).replace('Starts in ', 'In ')} · ${clock}`, soon: true };
+  }
+  const day = dayLabel(o.starts_at, now);
+  const word: Record<string, string> = { TONIGHT: 'Tonight', TODAY: 'Today', TMRW: 'Tomorrow' };
+  return { text: `${word[day] ?? day.charAt(0) + day.slice(1).toLowerCase()} · ${clock}`, soon: false };
+}
+
+/** The card's price chip: "FREE", "$10 fee", or per player for a league roster: "$65/player". */
+export function feeChip(o: SportOpening): string {
+  if (!o.fee_cents) return 'FREE';
+  const dollars = o.fee_cents / 100;
+  const amount = `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
+  return o.opening_type === 'free_agent_roster' ? `${amount}/player` : `${amount} fee`;
+}
+
+/** The card's main button: "Claim (1)", "Join (6/12)", "Join Team"; then "You're in", "Filled"… */
+export function cardActionLabel(o: SportOpening): string {
+  if (o.opening_type !== 'free_agent_roster') return listActionLabel(o);
+  if (o.claimed_by_me) return "You're on it";
+  return spotsLeft(o) === 0 ? 'Roster full' : 'Join Team';
+}
+
 export function claimSpotLabel(o: SportOpening): string {
   if (o.claimed_by_me) return "You're in";
   if (spotsLeft(o) === 0) return 'Filled';

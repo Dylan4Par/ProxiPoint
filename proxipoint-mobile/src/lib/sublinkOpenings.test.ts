@@ -6,7 +6,12 @@ import {
   weekStrip,
   monthGrid,
   parseDateKey,
+  cardActionLabel,
+  cardBadge,
   claimSpotLabel,
+  facilityGroups,
+  feeChip,
+  timeChip,
   dayLabel,
   feeLabel,
   genderPill,
@@ -179,4 +184,42 @@ test('calendar: a day picked further out moves the strip; month grid lines up an
   assert.equal(flat.find((c) => c!.date === 11)?.past, true);
   assert.equal(flat.find((c) => c!.date === 12)?.past, false);
   assert.equal(flat.find((c) => c!.date === 12)?.isToday, true);
+});
+
+test('map pins: one per facility, colored by its most pressing opening', () => {
+  const other = { ...opening().facility, id: 'f2', name: 'Erie Community Center' };
+  const groups = facilityGroups([
+    opening({ id: 'a', opening_type: 'free_agent_roster' }),
+    opening({ id: 'b', opening_type: 'pickup', facility: other }),
+    opening({ id: 'c', opening_type: 'sub' }),
+  ]);
+  assert.deepEqual(groups.map((g) => [g.facility.id, g.openings.map((o) => o.id), g.tone]), [
+    ['f1', ['a', 'c'], 'urgent'],
+    ['f2', ['b'], 'pickup'],
+  ]);
+});
+
+test('photo cards: corner label, time chip, price chip and button per kind', () => {
+  const sub = opening({ opening_type: 'sub', starts_at: at(20, 45) });
+  assert.deepEqual(cardBadge(sub), { label: 'SUB SPOT', tone: 'urgent' });
+  assert.deepEqual(cardBadge(opening()), { label: 'URGENT SUB', tone: 'urgent' });
+  assert.deepEqual(cardBadge(opening({ opening_type: 'pickup' })), { label: 'PICKUP', tone: 'pickup' });
+  const league = opening({ opening_type: 'free_agent_roster', starts_at: new Date(2027, 1, 3, 19).toISOString(), fee_cents: 6500, spots_total: 4 });
+  assert.deepEqual(cardBadge(league), { label: 'NEW LEAGUE', tone: 'league' });
+
+  // NOW is 5:30 PM on Tue Jan 12.
+  assert.deepEqual(timeChip(sub, NOW), { text: 'Tonight · 8:45 PM', soon: false });
+  assert.deepEqual(timeChip(opening({ starts_at: at(18, 15) }), NOW), { text: 'In 45m · 6:15 PM', soon: true });
+  assert.equal(timeChip(opening({ starts_at: at(18, 30, 1) }), NOW).text, 'Tomorrow · 6:30 PM');
+  assert.equal(timeChip(opening({ starts_at: at(9, 0, 4) }), NOW).text, 'Sat · 9:00 AM');
+  assert.deepEqual(timeChip(league, NOW), { text: 'Starts Feb 3', soon: false });
+
+  assert.equal(feeChip(sub), 'FREE');
+  assert.equal(feeChip(opening({ fee_cents: 1000 })), '$10 fee');
+  assert.equal(feeChip(league), '$65/player');
+
+  assert.equal(cardActionLabel(sub), 'Claim (1)');
+  assert.equal(cardActionLabel(league), 'Join Team');
+  assert.equal(cardActionLabel({ ...league, claimed_by_me: true }), "You're on it");
+  assert.equal(cardActionLabel({ ...league, spots_filled: 4 }), 'Roster full');
 });

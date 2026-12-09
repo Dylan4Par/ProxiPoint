@@ -1,0 +1,216 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, FlatList, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { List } from 'lucide-react-native';
+import { DiscoveryMapCanvas } from '../components/discovery/DiscoveryMapCanvas';
+import { OpeningCard } from '../components/sublink/OpeningCard';
+import { OpeningMapPins } from '../components/sublink/OpeningMapPins';
+import { useOpeningsView } from '../components/sublink/useOpeningsView';
+import { BRAND_COLORS } from '../lib/brand';
+import { facilityGroups } from '../lib/sublinkOpenings';
+import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
+import type { SportOpening } from '../types/sublink';
+
+interface Props {
+  /** Where "near" is measured from: Discover's place. */
+  center: { latitude: number; longitude: number };
+  placeLabel: string;
+  /** Discover's Map (N): zoom so all these spots show. New key = new request. */
+  fitRequest: { points: Array<{ latitude: number; longitude: number }>; key: number } | null;
+  /** Back to Discover's list. */
+  onShowList: () => void;
+}
+
+/** How much of the card list shows: just its header, about one card, or the whole area. */
+type SheetMode = 'collapsed' | 'half' | 'full';
+const COLLAPSED = 64;
+
+/**
+ * SubLink's Explore Map: the openings Discover shows (same filters), one pin per facility, and the
+ * same photo cards in a list that slides up over the map. Tap a pin: the list shows that
+ * facility's openings ("Show all" goes back). Tap a card: the map moves to its spot.
+ * ProxiPoint's Points and posts are hidden here.
+ */
+export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, onShowList }) => {
+  const styles = useThemedStyles(makeStyles);
+  const { claiming, saved, toggleSave, now, all, onClaim, onShare, distanceOf } = useOpeningsView(center);
+  const groups = useMemo(() => facilityGroups(all), [all]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ latitude: number; longitude: number; key: number } | null>(null);
+  const [area, setArea] = useState(0);
+  const [mode, setMode] = useState<SheetMode>('half');
+  const listRef = useRef<FlatList<SportOpening>>(null);
+
+  // A picked facility that no longer has openings (filters changed): back to all.
+  const pickedGroup = groups.find((g) => g.facility.id === picked) ?? null;
+  useEffect(() => {
+    if (picked && !pickedGroup) setPicked(null);
+  }, [picked, pickedGroup]);
+  const shown = pickedGroup ? pickedGroup.openings : all;
+
+  // Sheet heights for this area (the nav bar is below it, not over it).
+  const heights: Record<SheetMode, number> = {
+    collapsed: COLLAPSED,
+    half: Math.max(COLLAPSED, Math.min(Math.round(area * 0.55), 300)),
+    full: Math.max(area - 24, COLLAPSED),
+  };
+  const height = useRef(new Animated.Value(heights.half)).current;
+  useEffect(() => {
+    if (area > 0) Animated.spring(height, { toValue: heights[mode], useNativeDriver: false, bounciness: 2 }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, area]);
+
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_, g) => {
+        const order: SheetMode[] = ['collapsed', 'half', 'full'];
+        const i = order.indexOf(modeRef.current);
+        if (g.dy < -30) setMode(order[Math.min(2, i + 1)]);
+        else if (g.dy > 30) setMode(order[Math.max(0, i - 1)]);
+      },
+    }),
+  ).current;
+
+  const pickFacility = (id: string) => {
+    setPicked(id);
+    if (mode === 'collapsed') setMode('half');
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  };
+
+  const showOnMap = (o: SportOpening) => {
+    setPicked(o.facility.id);
+    setFocus({ latitude: o.facility.latitude, longitude: o.facility.longitude, key: Date.now() });
+    if (mode === 'full') setMode('half');
+  };
+
+  const title = pickedGroup
+    ? pickedGroup.facility.name
+    : all.length === 1
+      ? '1 opening'
+      : `${all.length} openings`;
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.bar}>
+        <View style={styles.barText}>
+          <Text style={styles.barTitle}>Explore Map</Text>
+          <Text style={styles.barSub} numberOfLines={1}>
+            {`${all.length === 1 ? '1 opening' : `${all.length} openings`} · ${placeLabel} · Discover's filters`}
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.listButton} onPress={onShowList} accessibilityRole="button" accessibilityLabel="Show the list on Discover">
+          <List size={17} color={BRAND_COLORS.navy} strokeWidth={2.5} />
+          <Text style={styles.listText}>List</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout.height)}>
+        <View style={StyleSheet.absoluteFill}>
+          <DiscoveryMapCanvas
+            hidePoints
+            coveredBottom={heights[mode]}
+            focusRequest={focus}
+            fitRequest={fitRequest}
+            onMapTouch={() => {
+              if (mode === 'full') setMode('half');
+            }}
+          >
+            <OpeningMapPins groups={groups} selectedFacilityId={picked} onPress={pickFacility} />
+          </DiscoveryMapCanvas>
+        </View>
+
+        <Animated.View style={[styles.sheet, { height }]}>
+          <View {...pan.panHandlers}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setMode(mode === 'full' ? 'half' : mode === 'half' ? 'full' : 'half')}
+              accessibilityRole="button"
+              accessibilityLabel={mode === 'full' ? 'Show more map' : 'Show more cards'}
+              style={styles.handleArea}
+            >
+              <View style={styles.grabber} />
+              <View style={styles.headRow}>
+                <Text style={styles.headTitle} numberOfLines={1}>
+                  {title}
+                </Text>
+                {pickedGroup ? (
+                  <TouchableOpacity onPress={() => setPicked(null)} accessibilityRole="button" hitSlop={8}>
+                    <Text style={styles.showAll}>{`Show all ${all.length}`}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            ref={listRef}
+            data={shown}
+            keyExtractor={(o) => o.id}
+            contentContainerStyle={styles.list}
+            ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+            renderItem={({ item }) => (
+              <OpeningCard
+                opening={item}
+                now={now}
+                distance={distanceOf(item)}
+                claiming={!!claiming[item.id]}
+                onAction={() => void onClaim(item)}
+                saved={!!saved[item.id]}
+                onToggleSave={() => toggleSave(item.id)}
+                onShare={() => onShare(item)}
+                onPress={() => showOnMap(item)}
+                selected={item.facility.id === picked}
+              />
+            )}
+            ListEmptyComponent={<Text style={styles.empty}>Nothing open for Discover's filters here. Change them on the list.</Text>}
+          />
+        </Animated.View>
+      </View>
+    </View>
+  );
+};
+
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.base },
+    bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+    barText: { flex: 1, minWidth: 0 },
+    barTitle: { color: c.text, fontSize: 22, fontWeight: '900' },
+    barSub: { color: c.textMuted, fontSize: 12, fontWeight: '700', marginTop: 1 },
+    listButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 38,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      backgroundColor: BRAND_COLORS.lime,
+    },
+    listText: { color: BRAND_COLORS.navy, fontSize: 14, fontWeight: '900' },
+    area: { flex: 1 },
+    sheet: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: c.base,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      borderTopWidth: 1,
+      borderColor: c.border,
+      overflow: 'hidden',
+      shadowColor: '#000000',
+      shadowOpacity: 0.15,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: -2 },
+      elevation: 8,
+    },
+    handleArea: { paddingTop: 8, paddingBottom: 10, paddingHorizontal: 16 },
+    grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.borderStrong, marginBottom: 10 },
+    headRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    headTitle: { flex: 1, color: c.text, fontSize: 16, fontWeight: '900' },
+    showAll: { color: c.accent, fontSize: 14, fontWeight: '800' },
+    list: { paddingHorizontal: 16, paddingBottom: 16 },
+    empty: { color: c.textMuted, fontSize: 14, paddingVertical: 12 },
+  });
