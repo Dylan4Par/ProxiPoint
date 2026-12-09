@@ -210,7 +210,7 @@ export function sampleOpenings(now: number = Date.now()): SportOpening[] {
     {
       ...base,
       id: 'sample-7',
-      opening_type: 'roster',
+      opening_type: 'free_agent_roster',
       sport: 'soccer',
       division: 'Co-Ed Indoor',
       skill_tier: 'rec',
@@ -263,7 +263,7 @@ export function sampleOpenings(now: number = Date.now()): SportOpening[] {
     {
       ...base,
       id: 'sample-10',
-      opening_type: 'roster',
+      opening_type: 'free_agent_roster',
       sport: 'basketball',
       division: "Men's 40+",
       skill_tier: 'rec',
