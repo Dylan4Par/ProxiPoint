@@ -713,12 +713,7 @@ export const DiscoverScreen: React.FC = () => {
             goTo('profile');
             setProfileView('alerts');
           }}
-          avatarUri={profile.avatarUri}
-          displayName={profile.displayName}
-          onOpenProfile={() => {
-            goTo('profile');
-            setProfileView('main');
-          }}
+          onOpenSettings={() => openSettings()}
         />
       ) : null}
 

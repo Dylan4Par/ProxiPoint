@@ -28,12 +28,10 @@ interface Props {
   onPickLocation: () => void;
   /** Explore Map, zoomed to show these spots. */
   onOpenMap: (fit?: Array<{ latitude: number; longitude: number }>) => void;
-  /** The top bar: alerts bell (with unread count) and your avatar, which opens Profile. */
+  /** The top bar: alerts bell (with unread count) and Settings. */
   unreadAlerts: number;
   onOpenAlerts: () => void;
-  avatarUri: string | null;
-  displayName: string;
-  onOpenProfile: () => void;
+  onOpenSettings: () => void;
 }
 
 /** The list's heading for each tab. */
@@ -57,9 +55,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   onOpenMap,
   unreadAlerts,
   onOpenAlerts,
-  avatarUri,
-  displayName,
-  onOpenProfile,
+  onOpenSettings,
 }) => {
   const styles = useThemedStyles(makeStyles);
   const units = useUnits();
@@ -155,9 +151,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         }}
         unreadAlerts={unreadAlerts}
         onOpenAlerts={onOpenAlerts}
-        avatarUri={avatarUri}
-        displayName={displayName}
-        onOpenProfile={onOpenProfile}
+        onOpenSettings={onOpenSettings}
       />
       <FlatList
         data={list}
