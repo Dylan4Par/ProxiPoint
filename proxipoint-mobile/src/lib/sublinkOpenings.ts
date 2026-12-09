@@ -80,13 +80,71 @@ export function onDay(o: SportOpening, day: string | null): boolean {
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** The day strip: today and the next 6 days, e.g. { key: '2027-01-12', weekday: 'Tue', date: 12, isToday: true }. */
-export function weekStrip(now: number): Array<{ key: string; weekday: string; date: number; isToday: boolean }> {
-  const today = new Date(now);
+/** "2027-01-12" back to that local day (midnight). */
+export function parseDateKey(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/**
+ * The day picker's 7 days. Normally today and the next 6; when the picked day (from the calendar)
+ * is further out, the strip moves so it shows the picked day with a few days around it, never
+ * starting before today.
+ */
+export function weekStrip(
+  now: number,
+  picked: string | null = null,
+): Array<{ key: string; weekday: string; date: number; isToday: boolean }> {
+  const t = new Date(now);
+  const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  let start = today;
+  if (picked) {
+    const p = parseDateKey(picked);
+    const daysOut = Math.round((p.getTime() - today.getTime()) / DAY);
+    if (daysOut > 6) start = new Date(p.getFullYear(), p.getMonth(), p.getDate() - 3);
+  }
+  const todayKey = localDateKey(today);
   return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-    return { key: localDateKey(d), weekday: WEEKDAYS[d.getDay()], date: d.getDate(), isToday: i === 0 };
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const key = localDateKey(d);
+    return { key, weekday: WEEKDAYS[d.getDay()], date: d.getDate(), isToday: key === todayKey };
   });
 }
+
+/** How far ahead the calendar goes, in months after this one. */
+export const CALENDAR_MONTHS_AHEAD = 5;
+
+/**
+ * One month for the calendar: weeks Sunday to Saturday, with the days before the 1st and after the
+ * last day left empty (null). `past` marks days before today, which can't be picked.
+ */
+export function monthGrid(
+  year: number,
+  month: number,
+  now: number,
+): Array<Array<{ key: string; date: number; past: boolean; isToday: boolean } | null>> {
+  const t = new Date(now);
+  const todayKey = localDateKey(t);
+  const today = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+  const first = new Date(year, month, 1);
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells: Array<{ key: string; date: number; past: boolean; isToday: boolean } | null> = [];
+  for (let i = 0; i < first.getDay(); i++) cells.push(null);
+  for (let d = 1; d <= days; d++) {
+    const day = new Date(year, month, d);
+    const key = localDateKey(day);
+    cells.push({ key, date: d, past: day.getTime() < today, isToday: key === todayKey });
+  }
+  while (cells.length % 7) cells.push(null);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+export const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 export function spotsLeft(o: SportOpening): number {
   return Math.max(0, o.spots_total - o.spots_filled);

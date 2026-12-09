@@ -4,6 +4,8 @@ import {
   DEFAULT_OPENING_FILTERS,
   activeFilterCount,
   weekStrip,
+  monthGrid,
+  parseDateKey,
   claimSpotLabel,
   dayLabel,
   feeLabel,
@@ -156,4 +158,25 @@ test('urgent row follows the tab and the day: gone on League and Pickup, and on 
   assert.deepEqual(ids({ segment: 'pickup' }), []);
   assert.deepEqual(ids({ day: '2027-01-12' }), ['u']);
   assert.deepEqual(ids({ day: '2027-01-13' }), []);
+});
+
+test('calendar: a day picked further out moves the strip; month grid lines up and greys out the past', () => {
+  // Picked within the week: the strip still starts today.
+  assert.equal(weekStrip(NOW, '2027-01-15')[0].key, '2027-01-12');
+  // Picked 3 weeks out: the strip shows it with 3 days before.
+  const far = weekStrip(NOW, '2027-02-02');
+  assert.deepEqual(far.map((d) => d.key), ['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05']);
+  assert.ok(far.every((d) => !d.isToday));
+  assert.equal(parseDateKey('2027-02-02').getDate(), 2);
+
+  // January 2027 starts on a Friday: 5 empty cells, then the 1st.
+  const jan = monthGrid(2027, 0, NOW);
+  assert.equal(jan[0].filter((c) => c == null).length, 5);
+  assert.equal(jan[0][5]?.key, '2027-01-01');
+  assert.ok(jan.every((w) => w.length === 7));
+  const flat = jan.flat().filter((c) => c != null);
+  assert.equal(flat.length, 31);
+  assert.equal(flat.find((c) => c!.date === 11)?.past, true);
+  assert.equal(flat.find((c) => c!.date === 12)?.past, false);
+  assert.equal(flat.find((c) => c!.date === 12)?.isToday, true);
 });
