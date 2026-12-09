@@ -1,10 +1,22 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, Map as MapIcon, Search, SlidersHorizontal, X } from 'lucide-react-native';
-import { SportIcon } from './SportIcon';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Map as MapIcon, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { SportBall } from './SportBall';
 import { BRAND_COLORS } from '../../lib/brand';
-import { DEFAULT_OPENING_FILTERS, GENDER_PILLS, SEGMENTS, SPORT_PILLS, TIER_PILLS, activeFilterCount, weekStrip } from '../../lib/sublinkOpenings';
+import {
+  CALENDAR_MONTHS_AHEAD,
+  DEFAULT_OPENING_FILTERS,
+  GENDER_PILLS,
+  MONTH_NAMES,
+  SEGMENTS,
+  SPORT_PILLS,
+  TIER_PILLS,
+  activeFilterCount,
+  monthGrid,
+  parseDateKey,
+  weekStrip,
+} from '../../lib/sublinkOpenings';
 import { searchRanges, useUnits } from '../../lib/units';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { OpeningFilterState } from '../../types/sublink';
@@ -35,7 +47,8 @@ const FULL_WEEKDAY: Record<string, string> = {
  *   1. Sport circles with names, edge to edge, scrolling sideways
  *   2. Tabs ALL · SUB SPOTS · LEAGUE · PICKUP, underlined
  *   3. The next 7 days (today first); tap one to see only that day, tap it again for any day
- *   4. Area ⌄ · distance ⌄ | Map (count) · Filters (gender and skill tier, with a count of those set)
+ *   4. Area ⌄ · distance ⌄ | Calendar (any date, months ahead) · Map (count) · Filters (gender and
+ *      skill tier, with a count of those set)
  * The top bar's search button opens a field under row 4 (it stays open while it has text).
  */
 export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLabel, onPickLocation, count, onOpenMap, now, searchOpen }) => {
@@ -43,13 +56,18 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
   const insets = useSafeAreaInsets();
   const units = useUnits();
   const ranges = searchRanges(units);
-  const [sheet, setSheet] = useState<'distance' | 'filters' | null>(null);
+  const [sheet, setSheet] = useState<'distance' | 'filters' | 'calendar' | null>(null);
+  const narrow = useWindowDimensions().width < 400;
   const showSearch = searchOpen || !!filters.query;
   const setCount = activeFilterCount(filters);
-  const days = weekStrip(now);
+  const days = weekStrip(now, filters.day);
+  // The calendar button lights up when the picked day is past this week (the strip has moved).
+  const farDay = !!filters.day && !weekStrip(now).some((d) => d.key === filters.day);
   const distanceLabel =
     filters.maxDistanceMeters == null
-      ? 'Any distance'
+      ? narrow
+        ? 'Anywhere'
+        : 'Any distance'
       : ranges.find((r) => r.meters === filters.maxDistanceMeters)?.label ?? 'Any distance';
 
   return (
@@ -68,16 +86,11 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
               accessibilityLabel={p.id === 'all' ? 'All sports' : p.label}
               accessibilityState={{ selected: on }}
             >
-              <View style={[styles.sportCircle, on && styles.sportCircleOn]}>
+              <View style={[styles.sportCircle, on && (p.id === 'all' ? styles.allOn : styles.sportCircleOn)]}>
                 {p.id === 'all' ? (
                   <Text style={[styles.allText, on && styles.allTextOn]}>ALL</Text>
                 ) : (
-                  <SportIcon
-                    sport={p.id}
-                    size={30}
-                    color={on ? BRAND_COLORS.navy : styles.glyph.color}
-                    cut={on ? BRAND_COLORS.lime : styles.glyphCut.color}
-                  />
+                  <SportBall sport={p.id} size={34} cut={on ? styles.ringFill.color : styles.glyphCut.color} />
                 )}
               </View>
               <Text style={[styles.sportLabel, on && styles.sportLabelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -158,6 +171,14 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
           </TouchableOpacity>
         </View>
         <TouchableOpacity
+          style={[styles.round, farDay && styles.roundOn]}
+          onPress={() => setSheet('calendar')}
+          accessibilityRole="button"
+          accessibilityLabel={filters.day ? `Calendar, ${parseDateKey(filters.day).toDateString()} picked` : 'Pick a date'}
+        >
+          <CalendarDays size={18} color={farDay ? BRAND_COLORS.navy : styles.body.color} strokeWidth={2.2} />
+        </TouchableOpacity>
+        <TouchableOpacity
           style={[styles.round, styles.mapRound]}
           onPress={onOpenMap}
           accessibilityRole="button"
@@ -231,6 +252,18 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
         </Pressable>
       </Modal>
 
+      {/* Calendar: any date up to a few months out */}
+      <CalendarSheet
+        visible={sheet === 'calendar'}
+        now={now}
+        picked={filters.day}
+        onPick={(day) => {
+          setFilters({ day });
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+
       {/* Filters bottom sheet: gender and skill tier */}
       <Modal visible={sheet === 'filters'} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={styles.sheetWrap}>
@@ -277,6 +310,110 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
   );
 };
 
+const WEEK_HEAD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+/** A month at a time; ‹ › to move (this month up to CALENDAR_MONTHS_AHEAD ahead). "Any day" clears. */
+const CalendarSheet: React.FC<{
+  visible: boolean;
+  now: number;
+  picked: string | null;
+  onPick: (day: string | null) => void;
+  onClose: () => void;
+}> = ({ visible, now, picked, onPick, onClose }) => {
+  const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const t = new Date(now);
+  const thisMonth = t.getFullYear() * 12 + t.getMonth();
+  const startMonth = () => {
+    if (!picked) return thisMonth;
+    const p = parseDateKey(picked);
+    return Math.max(thisMonth, p.getFullYear() * 12 + p.getMonth());
+  };
+  const [month, setMonth] = useState(startMonth);
+  const [wasVisible, setWasVisible] = useState(visible);
+  // Each time it opens, show the picked day's month (or this month).
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setMonth(startMonth());
+  }
+  const year = Math.floor(month / 12);
+  const m = month % 12;
+  const weeks = monthGrid(year, m, now);
+  const canBack = month > thisMonth;
+  const canNext = month < thisMonth + CALENDAR_MONTHS_AHEAD;
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.sheetWrap}>
+        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close calendar" />
+        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
+          <View style={styles.grabber} />
+          <View style={styles.monthHead}>
+            <TouchableOpacity
+              style={styles.monthArrow}
+              onPress={() => canBack && setMonth(month - 1)}
+              disabled={!canBack}
+              accessibilityRole="button"
+              accessibilityLabel="Previous month"
+            >
+              <ChevronLeft size={22} color={canBack ? styles.body.color : styles.faint.color} />
+            </TouchableOpacity>
+            <Text style={styles.sheetTitle}>
+              {MONTH_NAMES[m]} {year}
+            </Text>
+            <TouchableOpacity
+              style={styles.monthArrow}
+              onPress={() => canNext && setMonth(month + 1)}
+              disabled={!canNext}
+              accessibilityRole="button"
+              accessibilityLabel="Next month"
+            >
+              <ChevronRight size={22} color={canNext ? styles.body.color : styles.faint.color} />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.weekRow}>
+            {WEEK_HEAD.map((d, i) => (
+              <Text key={i} style={styles.weekHead}>
+                {d}
+              </Text>
+            ))}
+          </View>
+          {weeks.map((week, wi) => (
+            <View key={wi} style={styles.weekRow}>
+              {week.map((cell, ci) => {
+                if (!cell) return <View key={ci} style={styles.cell} />;
+                const on = cell.key === picked;
+                return (
+                  <TouchableOpacity
+                    key={ci}
+                    style={styles.cell}
+                    onPress={() => onPick(on ? null : cell.key)}
+                    disabled={cell.past}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${MONTH_NAMES[m]} ${cell.date}${cell.isToday ? ', today' : ''}`}
+                    accessibilityState={{ selected: on, disabled: cell.past }}
+                  >
+                    <View style={[styles.cellCircle, cell.isToday && styles.dateToday, on && styles.dateOn]}>
+                      <Text style={[styles.cellText, cell.past && styles.cellPast, on && styles.dateTextOn]}>{cell.date}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
+          <TouchableOpacity
+            style={[styles.anyDay, !picked && styles.anyDayOff]}
+            onPress={() => onPick(null)}
+            disabled={!picked}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.anyDayText, !picked && styles.anyDayTextOff]}>Any day</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
 const Choice: React.FC<{ label: string; on: boolean; onPress: () => void }> = ({ label, on, onPress }) => {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -293,8 +430,8 @@ const Choice: React.FC<{ label: string; on: boolean; onPress: () => void }> = ({
 
 /** The sport circles. */
 const SPORT_D = 54;
-/** Map and Filters buttons. */
-const ROUND = 38;
+/** Calendar, Map and Filters buttons. */
+const ROUND = 36;
 const DATE_D = 36;
 
 const makeStyles = (c: ThemeColors) =>
@@ -302,8 +439,7 @@ const makeStyles = (c: ThemeColors) =>
     muted: { color: c.textMuted },
     faint: { color: c.textFaint },
     body: { color: c.textBody },
-    // Sport glyphs: solid shape, with seams cut out in the circle's own color.
-    glyph: { color: c.textBody },
+    // The circle behind the sport balls (the soccer ball trims its edge to it).
     glyphCut: { color: c.surface },
 
     // 1. Sports
@@ -319,7 +455,10 @@ const makeStyles = (c: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    sportCircleOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    // A colored ball keeps its colors when picked: a ring and a light tint instead of a lime fill.
+    sportCircleOn: { borderWidth: 2.5, borderColor: c.accent, backgroundColor: c.accentFill },
+    ringFill: { color: c.accentFill },
+    allOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
     allText: { color: c.textBody, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
     allTextOn: { color: BRAND_COLORS.navy },
     sportLabel: { maxWidth: 66, color: c.textMuted, fontSize: 11, fontWeight: '700' },
@@ -353,8 +492,8 @@ const makeStyles = (c: ThemeColors) =>
     dateTextOn: { color: BRAND_COLORS.navy, fontWeight: '900' },
 
     // 4. Area, distance, buttons
-    row4: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginTop: 14 },
-    dropdowns: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+    row4: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginTop: 14 },
+    dropdowns: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, marginRight: 2 },
     dropdown: { flexDirection: 'row', alignItems: 'center', gap: 3, minWidth: 0, height: ROUND },
     // When space runs out, the area name gives way before the distance.
     placeDrop: { flexShrink: 2 },
@@ -428,6 +567,35 @@ const makeStyles = (c: ThemeColors) =>
     grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.borderStrong, marginBottom: 10 },
     sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
     sheetTitle: { color: c.text, fontSize: 18, fontWeight: '900' },
+    // Calendar
+    monthHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+    monthArrow: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    weekRow: { flexDirection: 'row' },
+    weekHead: { flex: 1, textAlign: 'center', color: c.textMuted, fontSize: 12, fontWeight: '800', paddingBottom: 6 },
+    cell: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center' },
+    cellCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    cellText: { color: c.text, fontSize: 15, fontWeight: '700' },
+    cellPast: { color: c.textFaint, fontWeight: '500' },
+    anyDay: {
+      marginTop: 14,
+      height: 46,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    anyDayOff: { borderColor: c.border },
+    anyDayText: { color: c.textBody, fontSize: 15, fontWeight: '800' },
+    anyDayTextOff: { color: c.textFaint },
     reset: { color: c.accent, fontSize: 14, fontWeight: '800' },
     resetOff: { color: c.textFaint },
     groupLabel: { color: c.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1, marginTop: 16, marginBottom: 8, textTransform: 'uppercase' },
