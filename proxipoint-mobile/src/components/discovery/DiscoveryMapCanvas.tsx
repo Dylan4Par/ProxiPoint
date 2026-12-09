@@ -133,6 +133,13 @@ const lngLat = (spot: Spot): LngLat => [spot.longitude, spot.latitude];
 
 export const DiscoveryMapCanvas: React.FC<{
   liveOnly?: boolean;
+  /**
+   * Leave out ProxiPoint's Points and pinned posts (SubLink draws its own pins as `children`).
+   * The map, your dot, the buttons and camera moves stay.
+   */
+  hidePoints?: boolean;
+  /** Extra markers drawn on the map, above everything else (SubLink's opening pins). */
+  children?: React.ReactNode;
   /** Any touch on the map (tap, pin tap or start of a drag), e.g. to close the detail sheet. */
   onMapTouch?: () => void;
   /**
@@ -177,6 +184,8 @@ export const DiscoveryMapCanvas: React.FC<{
   onReturnHome?: () => void;
 }> = ({
   liveOnly = false,
+  hidePoints = false,
+  children,
   onMapTouch,
   coveredFromY = null,
   coveredKey = 0,
@@ -880,7 +889,7 @@ export const DiscoveryMapCanvas: React.FC<{
         </Marker>
 
         {/* Pinned channel posts: speech bubbles (one per group), anchored on their tail. */}
-        {postGroups.map((group) => {
+        {(hidePoints ? [] : postGroups).map((group) => {
           const many = group.members.length > 1;
           const only = group.members[0].post;
           return (
@@ -919,7 +928,7 @@ export const DiscoveryMapCanvas: React.FC<{
 
         {/* Cluster bubbles (several Points close together). The selected one is keyed apart so
             it's added last, on top of its neighbours. */}
-        {clusters.map((cluster) => (
+        {(hidePoints ? [] : clusters).map((cluster) => (
           <Marker
             key={`${cluster.key}${cluster.selected ? '-sel' : ''}`}
             id={`cluster-${cluster.key}`}
@@ -935,7 +944,7 @@ export const DiscoveryMapCanvas: React.FC<{
 
         {/* Single pins, anchored on the pin head. Each is memoized: a pin only re-renders when its
             own look changes. The selected one is keyed apart so it's drawn on top. */}
-        {singles.map((item) => {
+        {(hidePoints ? [] : singles).map((item) => {
           const selected = item.id === selectedNodeId;
           return (
             <Marker
@@ -957,6 +966,7 @@ export const DiscoveryMapCanvas: React.FC<{
             </Marker>
           );
         })}
+        {children}
       </MapLibreMap>
 
       {/* A grouped post bubble: choose which post */}

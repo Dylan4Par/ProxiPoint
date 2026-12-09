@@ -33,6 +33,7 @@ import { HostInsightsScreen } from '../components/profile/HostInsightsScreen';
 import { CalendarScreen } from './CalendarScreen';
 import { DiscoverFeedScreen } from './DiscoverFeedScreen';
 import { SubLinkDiscoverScreen } from './SubLinkDiscoverScreen';
+import { SubLinkMapScreen } from './SubLinkMapScreen';
 import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
@@ -773,7 +774,17 @@ export const DiscoverScreen: React.FC = () => {
         />
       ) : null}
 
-      {tab === 'map' ? (
+      {tab === 'map' && FEATURES.sublinkDiscover ? (
+        // SubLink: Discover's openings as pins, with the same photo cards sliding over the map.
+        <SubLinkMapScreen
+          center={{ latitude: discoverPlace.latitude, longitude: discoverPlace.longitude }}
+          placeLabel={discoverLabel}
+          fitRequest={mapFit}
+          onShowList={() => goTo('discover')}
+        />
+      ) : null}
+
+      {tab === 'map' && !FEATURES.sublinkDiscover ? (
         <>
           <TopFilterHeader
             liveOnly={liveOnly}

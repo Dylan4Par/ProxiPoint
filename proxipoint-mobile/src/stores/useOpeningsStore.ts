@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { claimOpening, ClaimError, fetchOpenings } from '../services/sublinkApi';
 import { DEFAULT_OPENING_FILTERS, withClaim } from '../lib/sublinkOpenings';
@@ -20,7 +21,14 @@ interface OpeningsState {
   resetFilters: () => void;
   /** Take a spot. Shows as taken at once; undone if the server says no. Resolves to null or why not. */
   claim: (id: string) => Promise<ClaimErrorCode | null>;
+  /** Openings you saved (the card's Save button). Kept on this phone for now. */
+  saved: Record<string, true>;
+  loadSaved: () => Promise<void>;
+  toggleSave: (id: string) => void;
 }
+
+/** Where saved openings are kept on the phone. */
+const SAVED_KEY = 'sublink.savedOpenings.v1';
 
 async function tokenOrNull(): Promise<string | null> {
   try {
@@ -36,6 +44,28 @@ export const useOpeningsStore = create<OpeningsState>((set, get) => ({
   loadError: null,
   filters: DEFAULT_OPENING_FILTERS,
   claiming: {},
+  saved: {},
+
+  loadSaved: async () => {
+    try {
+      const raw = await AsyncStorage.getItem(SAVED_KEY);
+      const ids: unknown = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(ids)) {
+        // Merge, so a save tapped before this finished isn't lost.
+        set((s) => ({ saved: { ...Object.fromEntries(ids.filter((x) => typeof x === 'string').map((id) => [id, true as const])), ...s.saved } }));
+      }
+    } catch {
+      // Nothing saved yet, or unreadable: start empty.
+    }
+  },
+
+  toggleSave: (id) => {
+    const next = { ...get().saved };
+    if (next[id]) delete next[id];
+    else next[id] = true;
+    set({ saved: next });
+    void AsyncStorage.setItem(SAVED_KEY, JSON.stringify(Object.keys(next))).catch(() => undefined);
+  },
 
   load: async (near) => {
     set({ loading: true, loadError: null });
