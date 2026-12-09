@@ -11,8 +11,8 @@ export type OpeningType =
   | 'urgent_sub'
   /** A team needs a sub for a later game. */
   | 'sub'
-  /** A team has a regular roster spot open for the season. */
-  | 'roster'
+  /** A league team has a season-long roster spot for a free agent (the League segment). */
+  | 'free_agent_roster'
   /** An open pickup run anyone can join until it's full. */
   | 'pickup';
 
@@ -88,11 +88,11 @@ export interface SportOpening {
   created_at: string;
 }
 
-/** The time pill on Discover. */
-export type OpeningTimeWindow = 'tonight' | '3days' | 'week' | 'all';
+/** Timeframe, in Discover's Filters sheet. */
+export type OpeningTimeWindow = 'tonight' | '3days' | 'all';
 
 /** The list's segment bar under OPEN SUB SPOTS & PICKUP RUNS. */
-export type OpeningSegment = 'all' | 'sub' | 'roster' | 'pickup';
+export type OpeningSegment = 'all' | 'sub' | 'league' | 'pickup';
 
 /** Everything Discover filters openings by. */
 export interface OpeningFilterState {

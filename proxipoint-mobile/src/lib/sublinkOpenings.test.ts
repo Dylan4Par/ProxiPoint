@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DEFAULT_OPENING_FILTERS,
+  activeFilterCount,
   claimSpotLabel,
   dayLabel,
   feeLabel,
@@ -62,7 +63,7 @@ test('urgent: urgent subs within 24 hours, soonest first; later or other kinds g
     opening({ id: 'started', starts_at: at(17) }),
   ];
   assert.deepEqual(urgentOpenings(all, DEFAULT_OPENING_FILTERS, ERIE, NOW).map((o) => o.id), ['soon', 'late']);
-  const week = { ...DEFAULT_OPENING_FILTERS, timeWindow: 'week' as const };
+  const week = { ...DEFAULT_OPENING_FILTERS, timeWindow: '3days' as const };
   assert.deepEqual(listOpenings(all, week, ERIE, NOW).map((o) => o.id), ['pickup', 'tomorrow-night']);
 });
 
@@ -70,13 +71,13 @@ test('filters: sport, gender, tier, distance and segment', () => {
   const all = [
     opening({ id: 'vb-f' }),
     opening({ id: 'bb-m', sport: 'basketball', gender_needed: 'male', skill_tier: 'comp', opening_type: 'sub' }),
-    opening({ id: 'far', opening_type: 'roster', facility: { ...opening().facility, latitude: 39.6, longitude: -104.9 } }),
+    opening({ id: 'far', opening_type: 'free_agent_roster', facility: { ...opening().facility, latitude: 39.6, longitude: -104.9 } }),
   ];
   const f = { ...DEFAULT_OPENING_FILTERS, timeWindow: 'all' as const };
   assert.deepEqual(urgentOpenings(all, { ...f, gender: 'female' }, ERIE, NOW).map((o) => o.id), ['vb-f']);
   assert.deepEqual(listOpenings(all, { ...f, sport: 'basketball' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
   assert.deepEqual(listOpenings(all, { ...f, tier: 'comp' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
-  assert.deepEqual(listOpenings(all, { ...f, segment: 'roster' }, ERIE, NOW).map((o) => o.id), ['far']);
+  assert.deepEqual(listOpenings(all, { ...f, segment: 'league' }, ERIE, NOW).map((o) => o.id), ['far']);
   assert.deepEqual(listOpenings(all, { ...f, segment: 'sub' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
   // ~50 km away: out of a 25 km range.
   assert.deepEqual(listOpenings(all, { ...f, maxDistanceMeters: 25_000 }, ERIE, NOW).map((o) => o.id), ['bb-m']);
@@ -123,4 +124,10 @@ test('buttons: Claim Spot (left/total), Claim (n), Join (filled/total), and afte
 
 test('share link is on sublink.team', () => {
   assert.equal(openingShareUrl('abc 1'), 'https://sublink.team/o/abc%201');
+});
+
+test('Filters button counts gender, tier and timeframe set away from the defaults', () => {
+  assert.equal(activeFilterCount(DEFAULT_OPENING_FILTERS), 0);
+  assert.equal(activeFilterCount({ ...DEFAULT_OPENING_FILTERS, sport: 'soccer', query: 'x' }), 0);
+  assert.equal(activeFilterCount({ ...DEFAULT_OPENING_FILTERS, gender: 'female', tier: 'comp', timeWindow: 'all' }), 3);
 });

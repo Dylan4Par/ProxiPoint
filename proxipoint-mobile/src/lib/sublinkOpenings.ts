@@ -28,9 +28,8 @@ export const DEFAULT_OPENING_FILTERS: OpeningFilterState = {
 };
 
 export const TIME_WINDOWS: Array<{ id: OpeningTimeWindow; label: string }> = [
-  { id: 'tonight', label: 'Tonight / 24h' },
-  { id: '3days', label: 'Next 3 days' },
-  { id: 'week', label: 'This Week' },
+  { id: 'tonight', label: 'Tonight' },
+  { id: '3days', label: 'Next 3 Days' },
   { id: 'all', label: 'All' },
 ];
 
@@ -44,7 +43,7 @@ export const SPORT_PILLS: Array<{ id: KnownSport | 'all'; label: string }> = [
 ];
 
 export const GENDER_PILLS: Array<{ id: GenderNeeded; label: string }> = [
-  { id: 'any', label: 'Any Gender' },
+  { id: 'any', label: 'Any' },
   { id: 'female', label: 'Female Needed' },
   { id: 'male', label: 'Male Needed' },
 ];
@@ -59,14 +58,22 @@ export const TIER_PILLS: Array<{ id: SkillTier | 'all'; label: string }> = [
 export const SEGMENTS: Array<{ id: OpeningSegment; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'sub', label: 'Sub Spots' },
-  { id: 'roster', label: 'Roster' },
+  { id: 'league', label: 'League' },
   { id: 'pickup', label: 'Pickup' },
 ];
+
+/** How many of the Filters sheet's settings (gender, tier, timeframe) differ from the default. */
+export function activeFilterCount(f: OpeningFilterState): number {
+  return (
+    Number(f.gender !== DEFAULT_OPENING_FILTERS.gender) +
+    Number(f.tier !== DEFAULT_OPENING_FILTERS.tier) +
+    Number(f.timeWindow !== DEFAULT_OPENING_FILTERS.timeWindow)
+  );
+}
 
 const WINDOW_MS: Record<OpeningTimeWindow, number> = {
   tonight: DAY,
   '3days': 3 * DAY,
-  week: 7 * DAY,
   all: Number.POSITIVE_INFINITY,
 };
 
@@ -102,6 +109,7 @@ export function inTimeWindow(o: SportOpening, window: OpeningTimeWindow, now: nu
 export function inSegment(o: SportOpening, segment: OpeningSegment): boolean {
   if (segment === 'all') return true;
   if (segment === 'sub') return o.opening_type === 'sub' || o.opening_type === 'urgent_sub';
+  if (segment === 'league') return o.opening_type === 'free_agent_roster';
   return o.opening_type === segment;
 }
 
@@ -295,7 +303,7 @@ export function claimSpotLabel(o: SportOpening): string {
   return `Claim Spot (${spotsLeft(o)}/${o.spots_total})`;
 }
 
-/** List card: "Claim (1)" for sub and roster spots, "Join (8/12)" for pickup runs. */
+/** List card: "Claim (1)" for sub and league roster spots, "Join (8/12)" for pickup runs. */
 export function listActionLabel(o: SportOpening): string {
   if (o.claimed_by_me) return o.opening_type === 'pickup' ? 'Joined' : "You're in";
   if (o.opening_type === 'pickup') {
