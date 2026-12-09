@@ -407,6 +407,63 @@ export function facilityGroups(
   return [...byId.values()];
 }
 
+/** A map pin after grouping: one or more facilities close enough on screen to share it. */
+export interface PinCluster {
+  /** Stable while the same facilities are in it. */
+  key: string;
+  latitude: number;
+  longitude: number;
+  facilityIds: string[];
+  openings: SportOpening[];
+  /** Each sport once, in list order: the pin shows them in turn. */
+  sports: string[];
+  tone: CardBadgeTone;
+}
+
+/**
+ * Groups facility pins that would overlap on screen into one pin. `bounds` is what the map shows
+ * ([west, south, east, north]) and `size` its size in screen points; pins closer than `radius`
+ * points join the first pin they're near (it keeps its spot). With no bounds yet, nothing groups.
+ */
+export function clusterPins(
+  groups: ReturnType<typeof facilityGroups>,
+  bounds: [number, number, number, number] | null,
+  size: { width: number; height: number },
+  radius = 46,
+): PinCluster[] {
+  const toXY = (lat: number, lng: number) =>
+    bounds && bounds[2] !== bounds[0] && bounds[3] !== bounds[1]
+      ? {
+          x: ((lng - bounds[0]) / (bounds[2] - bounds[0])) * size.width,
+          y: ((bounds[3] - lat) / (bounds[3] - bounds[1])) * size.height,
+        }
+      : null;
+  const out: Array<PinCluster & { x: number | null; y: number | null }> = [];
+  for (const g of groups) {
+    const p = toXY(g.facility.latitude, g.facility.longitude);
+    const near = p ? out.find((c) => c.x != null && c.y != null && Math.hypot(c.x - p.x, c.y - p.y) < radius) : undefined;
+    if (near) {
+      near.facilityIds.push(g.facility.id);
+      near.openings.push(...g.openings);
+      for (const o of g.openings) if (!near.sports.includes(o.sport)) near.sports.push(o.sport);
+      if (g.tone === 'urgent' || (g.tone === 'pickup' && near.tone === 'league')) near.tone = g.tone;
+    } else {
+      out.push({
+        key: g.facility.id,
+        latitude: g.facility.latitude,
+        longitude: g.facility.longitude,
+        facilityIds: [g.facility.id],
+        openings: [...g.openings],
+        sports: [...new Set(g.openings.map((o) => o.sport))],
+        tone: g.tone,
+        x: p?.x ?? null,
+        y: p?.y ?? null,
+      });
+    }
+  }
+  return out.map(({ x: _x, y: _y, ...c }) => ({ ...c, key: c.facilityIds.join('+') }));
+}
+
 /** The corner label on a card's photo. */
 export type CardBadgeTone = 'urgent' | 'league' | 'pickup';
 export function cardBadge(o: SportOpening): { label: string; tone: CardBadgeTone } {

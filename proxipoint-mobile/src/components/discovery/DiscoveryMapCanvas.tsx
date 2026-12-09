@@ -140,6 +140,8 @@ export const DiscoveryMapCanvas: React.FC<{
   hidePoints?: boolean;
   /** Extra markers drawn on the map, above everything else (SubLink's opening pins). */
   children?: React.ReactNode;
+  /** The map settled: what it shows ([west, south, east, north]) and its size in points. */
+  onViewChange?: (bounds: Bounds, size: { width: number; height: number }) => void;
   /** Any touch on the map (tap, pin tap or start of a drag), e.g. to close the detail sheet. */
   onMapTouch?: () => void;
   /**
@@ -186,6 +188,7 @@ export const DiscoveryMapCanvas: React.FC<{
   liveOnly = false,
   hidePoints = false,
   children,
+  onViewChange,
   onMapTouch,
   coveredFromY = null,
   coveredKey = 0,
@@ -506,6 +509,7 @@ export const DiscoveryMapCanvas: React.FC<{
   const applyView = (bounds: Bounds | null = lastBounds.current) => {
     if (!bounds) return;
     lastBounds.current = bounds;
+    onViewChange?.(bounds, { width: viewSize.current.width, height: viewSize.current.height });
     const share = visibleMapHeight() / Math.max(1, viewSize.current.height);
     const view = worldViewFor(bounds, viewSize.current.width, share, toWorld);
     if (!view) return;
