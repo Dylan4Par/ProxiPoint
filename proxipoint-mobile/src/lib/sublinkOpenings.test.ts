@@ -9,6 +9,7 @@ import {
   cardActionLabel,
   cardBadge,
   claimSpotLabel,
+  clusterPins,
   facilityGroups,
   feeChip,
   timeChip,
@@ -222,4 +223,26 @@ test('photo cards: corner label, time chip, price chip and button per kind', () 
   assert.equal(cardActionLabel(league), 'Join Team');
   assert.equal(cardActionLabel({ ...league, claimed_by_me: true }), "You're on it");
   assert.equal(cardActionLabel({ ...league, spots_filled: 4 }), 'Roster full');
+});
+
+test('map pins group when they would overlap on screen, and split when zoomed in', () => {
+  const fac = (id: string, latitude: number, longitude: number) => ({ ...opening().facility, id, latitude, longitude });
+  const groups = facilityGroups([
+    opening({ id: 'a', sport: 'basketball', opening_type: 'pickup', facility: fac('erie1', 40.03, -105.05) }),
+    opening({ id: 'b', sport: 'soccer', opening_type: 'sub', facility: fac('erie2', 40.031, -105.052) }),
+    opening({ id: 'c', sport: 'basketball', facility: fac('erie2', 40.031, -105.052) }),
+    opening({ id: 'd', sport: 'volleyball', opening_type: 'free_agent_roster', facility: fac('boulder', 40.0, -105.27) }),
+  ]);
+  const size = { width: 400, height: 600 };
+  // Zoomed out over the metro: the two Erie spots are a few points apart and share a pin.
+  const out = clusterPins(groups, [-105.4, 39.6, -104.8, 40.3], size);
+  assert.deepEqual(out.map((c) => [c.key, c.sports, c.tone, c.openings.length]), [
+    ['erie1+erie2', ['basketball', 'soccer'], 'urgent', 3],
+    ['boulder', ['volleyball'], 'league', 1],
+  ]);
+  // Zoomed in on Erie: they separate.
+  const near = clusterPins(groups, [-105.06, 40.025, -105.04, 40.036], size);
+  assert.deepEqual(near.map((c) => c.key), ['erie1', 'erie2', 'boulder']);
+  // Before the map reports its view: no grouping.
+  assert.equal(clusterPins(groups, null, size).length, 3);
 });

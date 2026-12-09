@@ -6,7 +6,7 @@ import { OpeningCard } from '../components/sublink/OpeningCard';
 import { OpeningMapPins } from '../components/sublink/OpeningMapPins';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
 import { BRAND_COLORS } from '../lib/brand';
-import { facilityGroups } from '../lib/sublinkOpenings';
+import { clusterPins, facilityGroups, type PinCluster } from '../lib/sublinkOpenings';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SportOpening } from '../types/sublink';
 
@@ -26,26 +26,37 @@ const COLLAPSED = 64;
 
 /**
  * SubLink's Explore Map: the openings Discover shows (same filters), one pin per facility, and the
- * same photo cards in a list that slides up over the map. Tap a pin: the list shows that
- * facility's openings ("Show all" goes back). Tap a card: the map moves to its spot.
+ * same photo cards in a list that slides up over the map. Pins that would overlap share one,
+ * which shows its sports in turn. Tap a pin: the list shows its openings ("Show all" goes back),
+ * and a shared pin zooms in so its places separate. Tap a card: the map moves to its spot.
  * ProxiPoint's Points and posts are hidden here.
  */
 export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, onShowList }) => {
   const styles = useThemedStyles(makeStyles);
   const { claiming, saved, toggleSave, now, all, onClaim, onShare, distanceOf } = useOpeningsView(center);
   const groups = useMemo(() => facilityGroups(all), [all]);
-  const [picked, setPicked] = useState<string | null>(null);
+  // What the map shows, so pins that would overlap share one (worked out again as it zooms).
+  const [view, setView] = useState<{ bounds: [number, number, number, number]; width: number; height: number } | null>(null);
+  const clusters = useMemo(
+    () => clusterPins(groups, view?.bounds ?? null, { width: view?.width ?? 0, height: view?.height ?? 0 }),
+    [groups, view],
+  );
+  // Facilities picked from a pin (one or a group) or a card; the list shows their openings.
+  const [picked, setPicked] = useState<string[]>([]);
   const [focus, setFocus] = useState<{ latitude: number; longitude: number; key: number } | null>(null);
+  const [localFit, setLocalFit] = useState<{ points: Array<{ latitude: number; longitude: number }>; key: number } | null>(null);
+  // Discover's Map (N) or a group pin's zoom, whichever came last.
+  const fit = localFit && (!fitRequest || localFit.key > fitRequest.key) ? localFit : fitRequest;
   const [area, setArea] = useState(0);
   const [mode, setMode] = useState<SheetMode>('half');
   const listRef = useRef<FlatList<SportOpening>>(null);
 
-  // A picked facility that no longer has openings (filters changed): back to all.
-  const pickedGroup = groups.find((g) => g.facility.id === picked) ?? null;
+  // Picked facilities that no longer have openings (filters changed) drop out; none left: all.
+  const pickedGroups = groups.filter((g) => picked.includes(g.facility.id));
   useEffect(() => {
-    if (picked && !pickedGroup) setPicked(null);
-  }, [picked, pickedGroup]);
-  const shown = pickedGroup ? pickedGroup.openings : all;
+    if (picked.length && pickedGroups.length !== picked.length) setPicked(pickedGroups.map((g) => g.facility.id));
+  }, [picked, pickedGroups]);
+  const shown = pickedGroups.length ? pickedGroups.flatMap((g) => g.openings) : all;
 
   // Sheet heights for this area (the nav bar is below it, not over it).
   const heights: Record<SheetMode, number> = {
@@ -73,21 +84,28 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
     }),
   ).current;
 
-  const pickFacility = (id: string) => {
-    setPicked(id);
+  const pickPin = (c: PinCluster) => {
+    setPicked(c.facilityIds);
     if (mode === 'collapsed') setMode('half');
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    // A group of places: zoom in so they separate.
+    if (c.facilityIds.length > 1) {
+      const pts = groups.filter((g) => c.facilityIds.includes(g.facility.id)).map((g) => g.facility);
+      setLocalFit({ points: pts.map((f) => ({ latitude: f.latitude, longitude: f.longitude })), key: Date.now() });
+    }
   };
 
   const showOnMap = (o: SportOpening) => {
-    setPicked(o.facility.id);
+    setPicked([o.facility.id]);
     setFocus({ latitude: o.facility.latitude, longitude: o.facility.longitude, key: Date.now() });
     if (mode === 'full') setMode('half');
   };
 
-  const title = pickedGroup
-    ? pickedGroup.facility.name
-    : all.length === 1
+  const title = pickedGroups.length === 1
+    ? pickedGroups[0].facility.name
+    : pickedGroups.length > 1
+      ? `${shown.length} openings at ${pickedGroups.length} places`
+      : all.length === 1
       ? '1 opening'
       : `${all.length} openings`;
 
@@ -112,12 +130,13 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
             hidePoints
             coveredBottom={heights[mode]}
             focusRequest={focus}
-            fitRequest={fitRequest}
+            fitRequest={fit}
+            onViewChange={(bounds, size) => setView({ bounds, ...size })}
             onMapTouch={() => {
               if (mode === 'full') setMode('half');
             }}
           >
-            <OpeningMapPins groups={groups} selectedFacilityId={picked} onPress={pickFacility} />
+            <OpeningMapPins clusters={clusters} pickedFacilityIds={picked} onPress={pickPin} />
           </DiscoveryMapCanvas>
         </View>
 
@@ -135,8 +154,8 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
                 <Text style={styles.headTitle} numberOfLines={1}>
                   {title}
                 </Text>
-                {pickedGroup ? (
-                  <TouchableOpacity onPress={() => setPicked(null)} accessibilityRole="button" hitSlop={8}>
+                {pickedGroups.length ? (
+                  <TouchableOpacity onPress={() => setPicked([])} accessibilityRole="button" hitSlop={8}>
                     <Text style={styles.showAll}>{`Show all ${all.length}`}</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -160,7 +179,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
                 onToggleSave={() => toggleSave(item.id)}
                 onShare={() => onShare(item)}
                 onPress={() => showOnMap(item)}
-                selected={item.facility.id === picked}
+                selected={picked.length === 1 && item.facility.id === picked[0]}
               />
             )}
             ListEmptyComponent={<Text style={styles.empty}>Nothing open for Discover's filters here. Change them on the list.</Text>}

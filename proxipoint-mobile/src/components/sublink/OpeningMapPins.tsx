@@ -1,12 +1,10 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { Marker } from '@maplibre/maplibre-react-native';
 import { SportBall } from './SportBall';
 import { BRAND_COLORS } from '../../lib/brand';
-import type { CardBadgeTone, facilityGroups } from '../../lib/sublinkOpenings';
+import type { CardBadgeTone, PinCluster } from '../../lib/sublinkOpenings';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
-
-type Group = ReturnType<typeof facilityGroups>[number];
 
 /** Pin ring color: subs orange, pickup lime, league navy (the same as the cards' corner labels). */
 const RING: Record<CardBadgeTone, string> = {
@@ -15,44 +13,82 @@ const RING: Record<CardBadgeTone, string> = {
   league: BRAND_COLORS.navy,
 };
 
+/** How long each sport shows on a pin that has several. */
+const CYCLE_MS = 1000;
+
 /**
- * SubLink's map pins: one round pin per facility showing its first opening's sport, ringed in the
- * color of its most pressing opening, with a count when there are several. Drawn inside the map
- * (DiscoveryMapCanvas children). The picked one is bigger and drawn on top.
+ * SubLink's map pins: one round pin per group of nearby facilities (see clusterPins). A pin with
+ * several sports shows each in turn, one a second; the count is how many openings it holds. The
+ * ring is the color of the most pressing opening there. The picked one is bigger and on top.
+ * With Reduce Motion on, pins hold on their first sport.
  */
 export const OpeningMapPins: React.FC<{
-  groups: Group[];
-  selectedFacilityId: string | null;
-  onPress: (facilityId: string) => void;
-}> = ({ groups, selectedFacilityId, onPress }) => {
+  clusters: PinCluster[];
+  /** Facilities picked (from a pin or a card); the pin holding them is drawn picked. */
+  pickedFacilityIds: string[];
+  onPress: (cluster: PinCluster) => void;
+}> = ({ clusters, pickedFacilityIds, onPress }) => {
   const styles = useThemedStyles(makeStyles);
+  const [tick, setTick] = useState(0);
+  const [still, setStill] = useState(false);
+  const anyCycling = clusters.some((c) => c.sports.length > 1);
+
+  useEffect(() => {
+    let on = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((v) => on && setStill(v))
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => {
+      on = false;
+      sub.remove();
+    };
+  }, []);
+
+  // One clock for every pin, so they change together (and only while some pin has more to show).
+  useEffect(() => {
+    if (still || !anyCycling) return;
+    const timer = setInterval(() => setTick((t) => t + 1), CYCLE_MS);
+    return () => clearInterval(timer);
+  }, [still, anyCycling]);
+
+  const isPicked = (c: PinCluster) => pickedFacilityIds.length > 0 && pickedFacilityIds.every((id) => c.facilityIds.includes(id));
   // The picked pin last, so it sits above its neighbours.
-  const ordered = [...groups].sort((a, b) => Number(a.facility.id === selectedFacilityId) - Number(b.facility.id === selectedFacilityId));
+  const ordered = [...clusters].sort((a, b) => Number(isPicked(a)) - Number(isPicked(b)));
+
   return (
     <>
-      {ordered.map((g) => {
-        const on = g.facility.id === selectedFacilityId;
-        const n = g.openings.length;
+      {ordered.map((c) => {
+        const on = isPicked(c);
+        const n = c.openings.length;
         const size = on ? 50 : 42;
+        const sport = c.sports[still ? 0 : tick % c.sports.length];
+        const places = c.facilityIds.length;
         return (
           <Marker
-            key={`opening-${g.facility.id}${on ? '-sel' : ''}`}
-            id={`opening-${g.facility.id}`}
-            lngLat={[g.facility.longitude, g.facility.latitude]}
+            key={`opening-${c.key}${on ? '-sel' : ''}`}
+            id={`opening-${c.key}`}
+            lngLat={[c.longitude, c.latitude]}
             anchor="center"
-            onPress={() => onPress(g.facility.id)}
+            onPress={() => onPress(c)}
           >
             <View
               pointerEvents="none"
-              style={[styles.pin, { width: size, height: size, borderRadius: size / 2, borderColor: RING[g.tone] }, on && styles.pinOn]}
+              style={[styles.pin, { width: size, height: size, borderRadius: size / 2, borderColor: RING[c.tone] }, on && styles.pinOn]}
               accessible
               accessibilityRole="button"
-              accessibilityLabel={`${g.facility.name}: ${n === 1 ? g.openings[0].title : `${n} openings`}`}
+              accessibilityLabel={
+                n === 1
+                  ? `${c.openings[0].facility.name}: ${c.openings[0].title}`
+                  : places > 1
+                    ? `${n} openings at ${places} places nearby. Show them`
+                    : `${c.openings[0].facility.name}: ${n} openings`
+              }
             >
-              <SportBall sport={g.openings[0].sport} size={on ? 30 : 24} cut={styles.pin.backgroundColor as string} />
+              <SportBall sport={sport} size={on ? 30 : 24} cut={styles.pin.backgroundColor as string} />
               {n > 1 ? (
                 <View style={styles.count}>
-                  <Text style={styles.countText}>{n}</Text>
+                  <Text style={styles.countText}>{n > 99 ? '99+' : n}</Text>
                 </View>
               ) : null}
             </View>
