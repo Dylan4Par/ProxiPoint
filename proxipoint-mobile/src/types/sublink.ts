@@ -1,0 +1,121 @@
+/**
+ * SubLink's data, as the API sends it (`/api/v1/sublink/...`). Field names are the API's
+ * (snake_case) so responses can be used as they come.
+ *
+ * Until those endpoints exist, src/lib/sampleOpenings.ts fills the same shapes.
+ */
+
+/** What kind of opening a post is. */
+export type OpeningType =
+  /** A team is short tonight: a sub needed within the next 24 hours. */
+  | 'urgent_sub'
+  /** A team needs a sub for a later game. */
+  | 'sub'
+  /** A team has a regular roster spot open for the season. */
+  | 'roster'
+  /** An open pickup run anyone can join until it's full. */
+  | 'pickup';
+
+/** Sports with their own filter pill. Others still come through as their slug. */
+export type KnownSport = 'volleyball' | 'soccer' | 'basketball' | 'pickleball' | 'softball';
+export type SportSlug = KnownSport | (string & {});
+
+/** Who the team needs, for co-ed rules. */
+export type GenderNeeded = 'female' | 'male' | 'any';
+
+export type SkillTier = 'rec' | 'intermediate' | 'comp';
+
+export type OpeningStatus = 'open' | 'filled' | 'cancelled' | 'expired';
+
+/** A gym, field, rink or court complex where games are played. */
+export interface Facility {
+  id: string;
+  name: string;
+  /** Court, field or rink within the facility, e.g. "Court 2". */
+  area?: string | null;
+  address?: string | null;
+  city?: string | null;
+  latitude: number;
+  longitude: number;
+  /** Run by a recognised league or rec department (shows the Verified League shield). */
+  is_verified: boolean;
+}
+
+/** The league a team plays in: one division on one night, for a season. */
+export interface LeagueSchedule {
+  id: string;
+  league_name: string;
+  /** e.g. "Winter 2027" */
+  season: string;
+  /** 0 = Sunday … 6 = Saturday */
+  day_of_week: number;
+  /** Local time, "19:15" */
+  start_time: string;
+  /** e.g. "Co-Ed Rec" */
+  division: string;
+  skill_tier: SkillTier;
+  facility_id: string;
+  /** The league's own signup page. */
+  source_url?: string | null;
+}
+
+/** One opening: a sub spot, a roster spot or a pickup run. */
+export interface SportOpening {
+  id: string;
+  opening_type: OpeningType;
+  sport: SportSlug;
+  /** e.g. "Co-Ed Rec" */
+  division: string;
+  skill_tier: SkillTier;
+  /** e.g. "Spike Tyson — Need 1 Female Sub" */
+  title: string;
+  team_name?: string | null;
+  gender_needed: GenderNeeded;
+  /** Spots (or pickup places) offered, and how many are taken. */
+  spots_total: number;
+  spots_filled: number;
+  /** 0 = free. In cents, e.g. 1000 = $10. */
+  fee_cents: number;
+  /** Kickoff, ISO 8601 with offset. */
+  starts_at: string;
+  facility: Facility;
+  league?: LeagueSchedule | null;
+  captain_handle?: string | null;
+  tags?: string[];
+  status: OpeningStatus;
+  /** True when the signed-in player holds one of the spots. */
+  claimed_by_me?: boolean;
+  created_at: string;
+}
+
+/** The time pill on Discover. */
+export type OpeningTimeWindow = 'tonight' | '3days' | 'week' | 'all';
+
+/** The list's segment bar under OPEN SUB SPOTS & PICKUP RUNS. */
+export type OpeningSegment = 'all' | 'sub' | 'roster' | 'pickup';
+
+/** Everything Discover filters openings by. */
+export interface OpeningFilterState {
+  /** Search box: sports, facilities, leagues or #tags. */
+  query: string;
+  /** null = Any distance. */
+  maxDistanceMeters: number | null;
+  timeWindow: OpeningTimeWindow;
+  sport: KnownSport | 'all';
+  gender: GenderNeeded;
+  tier: SkillTier | 'all';
+  segment: OpeningSegment;
+}
+
+/** GET /api/v1/sublink/openings */
+export interface OpeningsResponse {
+  openings: SportOpening[];
+}
+
+/** POST /api/v1/sublink/openings/:id/claim */
+export interface ClaimResponse {
+  opening: SportOpening;
+}
+
+/** Why a claim didn't go through. */
+export type ClaimErrorCode = 'filled' | 'started' | 'own_opening' | 'not_signed_in' | 'network' | 'unknown';
