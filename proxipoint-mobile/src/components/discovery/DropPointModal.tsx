@@ -129,7 +129,7 @@ import {
 import { useNavBarHeight } from './BottomNavBar';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../common/KeyboardAwareScrollView';
-import { APP_NAME } from '../../lib/brand';
+import { APP_NAME, GROUP } from '../../lib/brand';
 
 const NAV_BAR_HEIGHT = 72;
 
@@ -820,7 +820,7 @@ export const DropPointModal: React.FC<DropPointModalProps> = ({ visible, onClose
     // Public + channel = also listed there, with a post.
     const listedChannelId = channelId;
     if (visibility === 'channel' && !channelId) {
-      setFormError('Channel Points need a channel. Pick one in the Channel row, or switch to Public.');
+      setFormError(`${GROUP.One} Points need a ${GROUP.one}. Pick one in the ${GROUP.One} row, or switch to Public.`);
       return;
     }
 
@@ -1111,13 +1111,13 @@ export const DropPointModal: React.FC<DropPointModalProps> = ({ visible, onClose
       ? pickedChannel
         ? `${pickedChannel.name} members can see it too, along with anyone you share the link with.`
         : joinedChannels.length
-          ? 'Optional: let one of your channels see it too.'
-          : 'Join a channel to share Private Points with its members.'
+          ? `Optional: let one of your ${GROUP.many} see it too.`
+          : `Join a ${GROUP.one} to share Private Points with its members.`
       : pickedChannel
         ? pickedChannel.joined
           ? `Also listed in ${pickedChannel.name}, with a post there.`
           : `Also listed in ${pickedChannel.name}.`
-        : 'Optional: list it in a channel too.';
+        : `Optional: list it in a ${GROUP.one} too.`;
 
   const selectVisibility = (next: BeaconVisibility) => {
     setVisibility(next);
@@ -1453,7 +1453,7 @@ export const DropPointModal: React.FC<DropPointModalProps> = ({ visible, onClose
             <View style={styles.hairline} />
             <View style={styles.channelField} testID="drop-channel">
               <View style={styles.inputRow}>
-                <Text style={styles.inputLabel}>Channel</Text>
+                <Text style={styles.inputLabel}>{GROUP.One}</Text>
                 <Text
                   style={styles.channelHint}
                   numberOfLines={2}

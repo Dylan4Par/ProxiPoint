@@ -27,7 +27,7 @@ import { formatDistanceIn, useUnits } from '../../lib/units';
 import { OFFENSIVE_MESSAGE, containsOffensive } from '../../lib/profanity';
 import type { DroppedPoint } from '../../lib/droppedPoint';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
-import { APP_NAME } from '../../lib/brand';
+import { APP_NAME, GROUP } from '../../lib/brand';
 
 const GOLD = '#f59e0b';
 
@@ -346,7 +346,7 @@ export const HostInsightsScreen: React.FC<{ drops: DroppedPoint[] }> = ({ drops 
               ) : null}
               {channelSources.length ? (
                 <>
-                  <Text style={styles.subLabel}>Channel traffic source</Text>
+                  <Text style={styles.subLabel}>{`${GROUP.One} traffic source`}</Text>
                   {channelSources.map((ch) => (
                     <View key={ch.name} style={styles.sourceRow}>
                       <Text style={styles.sourceName} numberOfLines={1}>{ch.name}</Text>

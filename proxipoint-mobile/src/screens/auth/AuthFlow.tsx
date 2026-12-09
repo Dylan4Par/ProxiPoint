@@ -17,6 +17,7 @@ import { AuthError as ApiError, requestPasswordReset, signIn, signUp, usingLocal
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { OnboardingScreen } from './OnboardingScreen';
+import { GROUP } from '../../lib/brand';
 
 /**
  * Everything before Discover: welcome, sign up, sign in, password reset, then onboarding for new
@@ -73,7 +74,7 @@ export const AuthFlow: React.FC = () => {
 
 const VALUE_LINES = [
   { Icon: MapPin, title: 'Discover & Host', text: 'Events pinned to real places around you' },
-  { Icon: MessagesSquare, title: 'Local Channels', text: 'Connect with your town, crew, and shared scenes' },
+  { Icon: MessagesSquare, title: `Local ${GROUP.Many}`, text: 'Connect with your town, crew, and shared scenes' },
   { Icon: Lock, title: 'Complete Control', text: 'You decide what’s shared and who sees it' },
 ];
 

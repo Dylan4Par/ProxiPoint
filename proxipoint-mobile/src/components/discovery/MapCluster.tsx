@@ -17,6 +17,7 @@ import { LiveBadge } from '../drops/LiveBadge';
 import { timeAgo } from '../../lib/activity';
 import { getChannel, type ChannelPost } from '../../lib/channels';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { GROUP } from '../../lib/brand';
 
 const GOLD = '#f59e0b';
 const GOLD_INK = '#1f1300';
@@ -248,7 +249,7 @@ export const ClusterPickSheet: React.FC<{
                   style={styles.postRow}
                   onPress={() => onPickPost?.(post.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Post in ${channel?.handle ?? 'a channel'} by ${post.author}: ${post.body}`}
+                  accessibilityLabel={`Post in ${channel?.handle ?? `a ${GROUP.one}`} by ${post.author}: ${post.body}`}
                   testID={`cluster-post-${post.id}`}
                 >
                   <View style={styles.postHeader}>

@@ -6,6 +6,7 @@ import { useChannels } from '../../lib/channels';
 import { timeAgo } from '../../lib/activity';
 import { nextBarIn, type Contribution, type Signal, type SignalRank } from '../../lib/signalScore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { GROUP } from '../../lib/brand';
 
 const formatScore = (value: number) =>
   value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\.0$/, '')}k` : String(value);
@@ -103,7 +104,7 @@ export const SignalTile: React.FC<{
   const collapsed = collapsible && minimized;
   const shown = contributions.filter((item) => item.kind === kind);
   const toNext = nextBarIn(signal.score);
-  const channelName = (id: string) => channels.find((channel) => channel.id === id)?.name ?? 'a channel';
+  const channelName = (id: string) => channels.find((channel) => channel.id === id)?.name ?? `a ${GROUP.one}`;
 
   return (
     <View style={styles.tile} testID="profile-signal">
@@ -241,7 +242,7 @@ export const SignalTile: React.FC<{
         <Text style={styles.empty}>
           {kind === 'post'
             ? isMe
-              ? 'Your channel posts will show here.'
+              ? `Your ${GROUP.one} posts will show here.`
               : 'No posts yet.'
             : isMe
               ? 'Your comments will show here.'

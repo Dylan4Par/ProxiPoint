@@ -16,6 +16,7 @@ import {
 import { parseBeaconTags } from '../../lib/beaconDraft';
 import { TagPicker } from '../discovery/TagPicker';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { GROUP } from '../../lib/brand';
 
 export const ACCESS_ICON: Record<ChannelAccess, LucideIcon> = { public: Globe, restricted: Eye, private: Lock };
 
@@ -70,7 +71,7 @@ export const CreateChannelSheet: React.FC<{
           <TouchableOpacity onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cancel">
             <X size={22} color={c.text} strokeWidth={2.5} />
           </TouchableOpacity>
-          <Text style={styles.title}>New channel</Text>
+          <Text style={styles.title}>{`New ${GROUP.one}`}</Text>
           <TouchableOpacity
             style={styles.createBtn}
             onPress={create}
@@ -95,7 +96,7 @@ export const CreateChannelSheet: React.FC<{
             placeholderTextColor={c.textFaint}
             maxLength={CHANNEL_NAME_MAX}
             autoFocus
-            accessibilityLabel="Channel name"
+            accessibilityLabel={`${GROUP.One} name`}
             testID="create-channel-name"
           />
           {tried && errors.name ? (
@@ -114,7 +115,7 @@ export const CreateChannelSheet: React.FC<{
             maxLength={CHANNEL_DESCRIPTION_MAX}
             multiline
             textAlignVertical="top"
-            accessibilityLabel="Channel description"
+            accessibilityLabel={`${GROUP.One} description`}
             testID="create-channel-description"
           />
           <Text style={styles.hint}>

@@ -57,13 +57,13 @@ import { BoostCard } from './BoostCard';
 import { EditPointDetails, type PointDetailEdits } from './EditPointDetails';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../common/KeyboardAwareScrollView';
-import { APP_NAME } from '../../lib/brand';
+import { APP_NAME, GROUP } from '../../lib/brand';
 
 const NAV_BAR_HEIGHT = 72;
 
 const VISIBILITY: Record<BeaconVisibility, { label: string; Icon: LucideIcon; accent: string }> = {
   private: { label: 'Private', Icon: Lock, accent: '#f59e0b' },
-  channel: { label: 'Channel', Icon: Users, accent: '#a78bfa' },
+  channel: { label: GROUP.One, Icon: Users, accent: '#a78bfa' },
   public: { label: 'Public', Icon: Globe, accent: '#34d399' },
 };
 

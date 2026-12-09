@@ -1,4 +1,5 @@
 import type { Channel } from './channels';
+import { GROUP } from './brand';
 
 /**
  * Who can see and post in a channel. Pure (no React), so it's testable and the server can apply
@@ -106,7 +107,7 @@ export function validateNewChannel(
   else if (name.length > CHANNEL_NAME_MAX) errors.name = `${CHANNEL_NAME_MAX} characters at most.`;
   else if (!channelSlug(name)) errors.name = 'Use some letters or numbers.';
   else if (existing.some((channel) => channel.name.trim().toLowerCase() === name.toLowerCase())) {
-    errors.name = 'A channel with this name already exists.';
+    errors.name = `A ${GROUP.one} with this name already exists.`;
   }
   if (input.description.trim().length > CHANNEL_DESCRIPTION_MAX) {
     errors.description = `${CHANNEL_DESCRIPTION_MAX} characters at most.`;

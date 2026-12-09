@@ -42,5 +42,10 @@ export const FEATURES = {
 /** The third tab's name (ProxiPoint: "Channels"). */
 export const COMMUNITY_TAB_LABEL = FEATURES.sublinkDiscover ? 'Community' : 'Channels';
 
+/** What the groups in that tab are called, in every form the app's text needs (ProxiPoint: channels). */
+export const GROUP = FEATURES.sublinkDiscover
+  ? { one: 'community', many: 'communities', One: 'Community', Many: 'Communities' }
+  : { one: 'channel', many: 'channels', One: 'Channel', Many: 'Channels' };
+
 /** Default base for share links (EXPO_PUBLIC_SHARE_BASE_URL overrides it). */
 export const DEFAULT_SHARE_BASE_URL = `https://${APP_DOMAIN}/p/`;

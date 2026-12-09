@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAP_TOUR, centerSpot, maskPath, padRect, placeCard, spotlightHoles, unionRect, visibleArea } from './tour';
+import { FEATURES } from './brand';
 
 const screen = { width: 400, height: 800 };
 
@@ -11,7 +12,7 @@ test('the tour runs map, filters, discover, channels, profile, create', () => {
   );
   assert.deepEqual(
     MAP_TOUR.map((s) => s.label),
-    ['MAP RADAR', 'FILTER & TAGS', 'DISCOVER', 'COMMUNITY CHANNELS', 'YOUR ACTIVITY', 'HOSTING & DROPS'],
+    ['MAP RADAR', 'FILTER & TAGS', 'DISCOVER', FEATURES.sublinkDiscover ? 'COMMUNITY' : 'COMMUNITY CHANNELS', 'YOUR ACTIVITY', 'HOSTING & DROPS'],
   );
   assert.equal(MAP_TOUR[MAP_TOUR.length - 1].cta, 'Start Exploring');
   assert.ok(MAP_TOUR.every((s) => s.targets.length > 0 && s.body.length > 40));
