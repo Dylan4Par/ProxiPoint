@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, FlatList, Share, StyleSheet, Text, View } from 'react-native';
+import { DiscoverAppHeader } from '../components/sublink/DiscoverAppHeader';
 import { OpeningListCard } from '../components/sublink/OpeningListCard';
 import { TopFilterHeader } from '../components/sublink/TopFilterHeader';
 import { URGENT_CARD_WIDTH, UrgentSubCarouselCard } from '../components/sublink/UrgentSubCarouselCard';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import {
-  SEGMENTS,
   distanceMeters,
+  localDateKey,
   listOpenings,
   openingShareText,
   openingShareUrl,
@@ -16,8 +17,7 @@ import { formatDistanceIn, useUnits } from '../lib/units';
 import { claimErrorMessage, USES_SAMPLE_DATA } from '../services/sublinkApi';
 import { useOpeningsStore } from '../stores/useOpeningsStore';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
-import { BRAND_COLORS } from '../lib/brand';
-import type { SportOpening } from '../types/sublink';
+import type { OpeningSegment, SportOpening } from '../types/sublink';
 
 interface Props {
   /** Where "near" is measured from: Discover's place (Near me, home, or a picked city). */
@@ -28,20 +28,46 @@ interface Props {
   onPickLocation: () => void;
   /** Explore Map, zoomed to show these spots. */
   onOpenMap: (fit?: Array<{ latitude: number; longitude: number }>) => void;
-  onOpenSettings: () => void;
+  /** The top bar: alerts bell (with unread count) and your avatar, which opens Profile. */
+  unreadAlerts: number;
+  onOpenAlerts: () => void;
+  avatarUri: string | null;
+  displayName: string;
+  onOpenProfile: () => void;
 }
 
+/** The list's heading for each tab. */
+const LIST_TITLE: Record<OpeningSegment, string> = {
+  all: 'OPEN SUB SPOTS & PICKUP RUNS',
+  sub: 'OPEN SUB SPOTS',
+  league: 'FREE-AGENT ROSTERS',
+  pickup: 'PICKUP RUNS',
+};
+
 /**
- * SubLink's Discover: the header (TopFilterHeader), then URGENT SUBS NEEDED (TONIGHT) as a carousel,
- * then OPEN SUB SPOTS & PICKUP RUNS. Replaces ProxiPoint's feed (DiscoverFeedScreen, kept as is)
+ * SubLink's Discover: the top bar (DiscoverAppHeader, stays put), then, scrolling, the filters
+ * (TopFilterHeader: sports, tabs, days, area), URGENT SUBS NEEDED (TONIGHT) as a carousel on the
+ * All and Sub Spots tabs, then the list. Replaces ProxiPoint's feed (DiscoverFeedScreen, kept as is)
  * when FEATURES.sublinkDiscover is on.
  */
-export const SubLinkDiscoverScreen: React.FC<Props> = ({ center, placeLabel, onPickLocation, onOpenMap, onOpenSettings }) => {
+export const SubLinkDiscoverScreen: React.FC<Props> = ({
+  center,
+  placeLabel,
+  onPickLocation,
+  onOpenMap,
+  unreadAlerts,
+  onOpenAlerts,
+  avatarUri,
+  displayName,
+  onOpenProfile,
+}) => {
   const styles = useThemedStyles(makeStyles);
   const units = useUnits();
   const navHeight = useNavBarHeight();
   const { openings, loading, loadError, filters, claiming, load, setFilters, claim } = useOpeningsStore();
   const [now, setNow] = useState(() => Date.now());
+  const [searchOpen, setSearchOpen] = useState(false);
+  const showSearch = searchOpen || !!filters.query;
 
   // Load for this area; reload when the area moves.
   useEffect(() => {
@@ -57,6 +83,9 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({ center, placeLabel, onP
   const urgent = useMemo(() => urgentOpenings(openings, filters, center, now), [openings, filters, center, now]);
   const list = useMemo(() => listOpenings(openings, filters, center, now), [openings, filters, center, now]);
   const mapCount = urgent.length + list.length;
+  // The urgent row is for tonight's subs: only on All and Sub Spots, and only for today (or any day).
+  const showUrgent =
+    (filters.segment === 'all' || filters.segment === 'sub') && (filters.day == null || filters.day === localDateKey(now));
 
 
   const onClaim = async (o: SportOpening) => {
@@ -79,15 +108,16 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({ center, placeLabel, onP
         onPickLocation={onPickLocation}
         count={mapCount}
         onOpenMap={() => onOpenMap([...urgent, ...list].map((o) => o.facility))}
-        onOpenSettings={onOpenSettings}
+        now={now}
+        searchOpen={showSearch}
       />
 
       {USES_SAMPLE_DATA ? <Text style={styles.sampleNote}>Sample openings for now. Live posts arrive with SubLink's server.</Text> : null}
       {loadError ? <Text style={styles.error}>Couldn't load openings. Pull down to try again.</Text> : null}
 
       {/* URGENT SUBS NEEDED (TONIGHT) */}
-      <Text style={styles.section}>URGENT SUBS NEEDED (TONIGHT)</Text>
-      {urgent.length ? (
+      {showUrgent ? <Text style={styles.section}>URGENT SUBS NEEDED (TONIGHT)</Text> : null}
+      {!showUrgent ? null : urgent.length ? (
         <FlatList
           data={urgent}
           keyExtractor={(o) => o.id}
@@ -110,29 +140,25 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({ center, placeLabel, onP
         <Text style={styles.empty}>{loading ? 'Looking for subs needed tonight…' : 'No urgent subs needed nearby right now.'}</Text>
       )}
 
-      {/* OPEN SUB SPOTS & PICKUP RUNS + segment bar */}
-      <Text style={styles.section}>OPEN SUB SPOTS & PICKUP RUNS</Text>
-      <View style={styles.segments}>
-        {SEGMENTS.map((s) => {
-          const on = filters.segment === s.id;
-          return (
-            <TouchableOpacity
-              key={s.id}
-              style={[styles.segment, on && styles.segmentOn]}
-              onPress={() => setFilters({ segment: s.id })}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{s.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <Text style={styles.section}>{LIST_TITLE[filters.segment]}</Text>
     </View>
   );
 
   return (
     <View style={styles.screen}>
+      <DiscoverAppHeader
+        searchOpen={showSearch}
+        onToggleSearch={() => {
+          // Closing search also clears it, so nothing stays hidden behind a closed field.
+          if (showSearch) setFilters({ query: '' });
+          setSearchOpen(!showSearch);
+        }}
+        unreadAlerts={unreadAlerts}
+        onOpenAlerts={onOpenAlerts}
+        avatarUri={avatarUri}
+        displayName={displayName}
+        onOpenProfile={onOpenProfile}
+      />
       <FlatList
         data={list}
         keyExtractor={(o) => o.id}
@@ -156,7 +182,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({ center, placeLabel, onP
         ListEmptyComponent={
           loading ? null : (
             <Text style={[styles.empty, styles.listItem]}>
-              Nothing open for these filters. Try a longer timeframe in Filters, or Any distance.
+              Nothing open for these filters. Try another day, another tab, or Any distance.
             </Text>
           )
         }
@@ -169,7 +195,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({ center, placeLabel, onP
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.base },
-    content: { paddingTop: 8 },
+    content: { paddingTop: 4 },
     sampleNote: { marginHorizontal: 16, marginTop: 10, color: c.textFaint, fontSize: 12 },
     error: { marginHorizontal: 16, marginTop: 8, color: c.red, fontSize: 13 },
     section: {
@@ -183,19 +209,5 @@ const makeStyles = (c: ThemeColors) =>
     },
     carousel: { gap: 12, paddingHorizontal: 16 },
     empty: { marginHorizontal: 16, color: c.textMuted, fontSize: 14 },
-    segments: {
-      flexDirection: 'row',
-      marginHorizontal: 16,
-      marginBottom: 12,
-      padding: 3,
-      borderRadius: 999,
-      backgroundColor: c.surface,
-      borderWidth: 1,
-      borderColor: c.border,
-    },
-    segment: { flex: 1, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-    segmentOn: { backgroundColor: BRAND_COLORS.navy },
-    segmentText: { color: c.textSecondary, fontSize: 13, fontWeight: '700' },
-    segmentTextOn: { color: '#FFFFFF', fontWeight: '900' },
     listItem: { marginHorizontal: 16 },
   });

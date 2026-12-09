@@ -708,7 +708,17 @@ export const DiscoverScreen: React.FC = () => {
             goTo('map');
             if (fit?.length) setMapFit({ points: fit, key: Date.now() });
           }}
-          onOpenSettings={() => openSettings()}
+          unreadAlerts={unread}
+          onOpenAlerts={() => {
+            goTo('profile');
+            setProfileView('alerts');
+          }}
+          avatarUri={profile.avatarUri}
+          displayName={profile.displayName}
+          onOpenProfile={() => {
+            goTo('profile');
+            setProfileView('main');
+          }}
         />
       ) : null}
 

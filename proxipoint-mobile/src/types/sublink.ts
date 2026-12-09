@@ -99,8 +99,6 @@ export interface SportOpening {
   created_at: string;
 }
 
-/** Timeframe, in Discover's Filters sheet. */
-export type OpeningTimeWindow = 'tonight' | '3days' | 'all';
 
 /** The list's segment bar under OPEN SUB SPOTS & PICKUP RUNS. */
 export type OpeningSegment = 'all' | 'sub' | 'league' | 'pickup';
@@ -111,7 +109,8 @@ export interface OpeningFilterState {
   query: string;
   /** null = Any distance. */
   maxDistanceMeters: number | null;
-  timeWindow: OpeningTimeWindow;
+  /** The day picked in Discover's Mon–Sun strip, as a local date "2027-01-12"; null = any day. */
+  day: string | null;
   sport: KnownSport | 'all';
   gender: GenderNeeded;
   tier: SkillTier | 'all';
