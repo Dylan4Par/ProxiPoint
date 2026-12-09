@@ -149,7 +149,12 @@ export const TopFilterHeader: React.FC<Props> = ({
                 {p.id === 'all' ? (
                   <Text style={[styles.sportAllText, on && styles.sportAllTextOn]}>All</Text>
                 ) : (
-                  <SportIcon sport={p.id} size={20} color={on ? BRAND_COLORS.navy : styles.body.color} />
+                  <SportIcon
+                    sport={p.id}
+                    size={26}
+                    color={on ? BRAND_COLORS.navy : styles.glyph.color}
+                    cut={on ? BRAND_COLORS.lime : styles.glyphCut.color}
+                  />
                 )}
               </TouchableOpacity>
             );
@@ -257,12 +262,17 @@ const Choice: React.FC<{ label: string; on: boolean; onPress: () => void }> = ({
 };
 
 const PILL_H = 34;
+/** Row 3's round sport buttons, and the Filters pill beside them. */
+const SPORT_D = 42;
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     muted: { color: c.textMuted },
     faint: { color: c.textFaint },
     body: { color: c.textBody },
+    // Sport glyphs: solid shape, with seams cut out in the button's own color.
+    glyph: { color: c.textBody },
+    glyphCut: { color: c.surface },
 
     // Row 1
     row1: {
@@ -327,7 +337,7 @@ const makeStyles = (c: ThemeColors) =>
     row3: { flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingLeft: 16 },
     filtersPill: {
       flexShrink: 0,
-      height: PILL_H,
+      height: SPORT_D,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
@@ -352,10 +362,12 @@ const makeStyles = (c: ThemeColors) =>
     countText: { color: BRAND_COLORS.lime, fontSize: 11, fontWeight: '900' },
     divider: { width: 1, height: 22, marginLeft: 8, backgroundColor: c.border },
     sportScroll: { flex: 1 },
-    sportRow: { gap: 6, paddingLeft: 8, paddingRight: 16, alignItems: 'center' },
+    sportRow: { gap: 8, paddingLeft: 8, paddingRight: 16, alignItems: 'center' },
     sportAll: {
-      height: PILL_H,
-      paddingHorizontal: 14,
+      height: SPORT_D,
+      minWidth: SPORT_D,
+      paddingHorizontal: 12,
+      alignItems: 'center',
       borderRadius: 999,
       borderWidth: 1,
       borderColor: c.border,
@@ -363,9 +375,9 @@ const makeStyles = (c: ThemeColors) =>
       justifyContent: 'center',
     },
     sportIcon: {
-      width: 44,
-      height: PILL_H,
-      borderRadius: 999,
+      width: SPORT_D,
+      height: SPORT_D,
+      borderRadius: SPORT_D / 2,
       borderWidth: 1,
       borderColor: c.border,
       backgroundColor: c.surface,

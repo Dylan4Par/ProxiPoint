@@ -17,7 +17,18 @@ export type OpeningType =
   | 'pickup';
 
 /** Sports with their own filter pill. Others still come through as their slug. */
-export type KnownSport = 'volleyball' | 'soccer' | 'basketball' | 'pickleball' | 'softball';
+export type KnownSport =
+  | 'volleyball'
+  | 'pickleball'
+  | 'soccer'
+  | 'basketball'
+  | 'softball'
+  | 'kickball'
+  | 'flag-football'
+  | 'hockey'
+  | 'ultimate'
+  | 'dodgeball'
+  | 'cornhole';
 export type SportSlug = KnownSport | (string & {});
 
 /** Who the team needs, for co-ed rules. */

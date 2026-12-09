@@ -36,10 +36,16 @@ export const TIME_WINDOWS: Array<{ id: OpeningTimeWindow; label: string }> = [
 export const SPORT_PILLS: Array<{ id: KnownSport | 'all'; label: string }> = [
   { id: 'all', label: 'All Sports' },
   { id: 'volleyball', label: 'Volleyball' },
+  { id: 'pickleball', label: 'Pickleball' },
   { id: 'soccer', label: 'Soccer' },
   { id: 'basketball', label: 'Basketball' },
-  { id: 'pickleball', label: 'Pickleball' },
   { id: 'softball', label: 'Softball' },
+  { id: 'kickball', label: 'Kickball' },
+  { id: 'flag-football', label: 'Flag Football' },
+  { id: 'hockey', label: 'Hockey' },
+  { id: 'ultimate', label: 'Ultimate Frisbee' },
+  { id: 'dodgeball', label: 'Dodgeball' },
+  { id: 'cornhole', label: 'Cornhole' },
 ];
 
 export const GENDER_PILLS: Array<{ id: GenderNeeded; label: string }> = [
@@ -220,6 +226,13 @@ const SPORT_NAMES: Record<string, string> = {
   basketball: 'Basketball',
   pickleball: 'Pickleball',
   softball: 'Softball',
+  kickball: 'Kickball',
+  'flag-football': 'Flag Football',
+  hockey: 'Hockey',
+  ultimate: 'Ultimate',
+  dodgeball: 'Dodgeball',
+  cornhole: 'Cornhole',
+  'sand-volleyball': 'Sand Volleyball',
 };
 
 export function sportName(sport: string): string {

@@ -41,7 +41,7 @@ export const UrgentSubCarouselCard: React.FC<Props> = ({ opening, now, claiming,
     <View style={[styles.card, soon && styles.cardSoon]} accessibilityLabel={`${opening.title}. ${kickoffLine(opening, now)}`}>
       <View style={styles.strip}>
         <View style={styles.stripTop}>
-          <SportIcon sport={opening.sport} size={18} color={BRAND_COLORS.lime} />
+          <SportIcon sport={opening.sport} size={20} color={BRAND_COLORS.lime} cut={BRAND_COLORS.navy} />
           <Text style={styles.tag} numberOfLines={1}>
             {sportTag(opening)}
           </Text>
