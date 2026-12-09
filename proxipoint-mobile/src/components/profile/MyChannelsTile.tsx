@@ -6,6 +6,7 @@ import { useChannels } from '../../lib/channels';
 import { chipWidth } from '../../lib/chipRows';
 import { ChipRows } from '../common/ChipRows';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { GROUP } from '../../lib/brand';
 
 /**
  * Profile → MY CHANNELS: the channels you've joined, with a Public / Private switch
@@ -36,7 +37,7 @@ export const MyChannelsTile: React.FC<{
         <View style={styles.visibilityCopy}>
           <Text style={styles.visibilityLabel}>{isPublic ? 'Public' : 'Private'}</Text>
           <Text style={styles.hint}>
-            {isPublic ? 'Shown on your public profile.' : 'Only you can see which channels you’re in.'}
+            {isPublic ? 'Shown on your public profile.' : `Only you can see which ${GROUP.many} you’re in.`}
           </Text>
         </View>
         <Switch
@@ -44,7 +45,7 @@ export const MyChannelsTile: React.FC<{
           onValueChange={onChangePublic}
           trackColor={{ false: c.borderStrong, true: c.accentTrack }}
           thumbColor={isPublic ? c.accent : c.textMuted}
-          accessibilityLabel="Show my channels on my public profile"
+          accessibilityLabel={`Show my ${GROUP.many} on my public profile`}
           testID="profile-channels-public"
         />
       </View>
@@ -72,7 +73,7 @@ export const MyChannelsTile: React.FC<{
           )}
         />
       ) : (
-        <Text style={styles.empty}>No channels yet.</Text>
+        <Text style={styles.empty}>{`No ${GROUP.many} yet.`}</Text>
       )}
 
       <TouchableOpacity
@@ -82,7 +83,7 @@ export const MyChannelsTile: React.FC<{
         testID="profile-find-channels"
       >
         <Plus size={15} color={c.accent} strokeWidth={2.5} />
-        <Text style={styles.findText}>Find channels</Text>
+        <Text style={styles.findText}>{`Find ${GROUP.many}`}</Text>
       </TouchableOpacity>
     </View>
   );

@@ -13,6 +13,7 @@ import { useBoosts } from '../../lib/boost';
 import { useUnits } from '../../lib/units';
 import { useAlertPrefs } from '../../hooks/useAlertPrefs';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { GROUP } from '../../lib/brand';
 
 /**
  * Profile → Notifications & Proximity Alerts: proximity push alerts (radius), your followed
@@ -46,7 +47,7 @@ export const AlertsScreen: React.FC<{
           onPick: (id: number | string) => update({ radiusMeters: id as number }),
         }
       : picker === 'channels'
-        ? { title: 'Joined channels', options: CHANNEL_ALERT_OPTIONS, value: prefs.joinedChannels, onPick: (id: number | string) => update({ joinedChannels: id as never }) }
+        ? { title: `Joined ${GROUP.many}`, options: CHANNEL_ALERT_OPTIONS, value: prefs.joinedChannels, onPick: (id: number | string) => update({ joinedChannels: id as never }) }
         : picker === 'venues'
           ? { title: 'Claimed / saved venues', options: VENUE_ALERT_OPTIONS, value: prefs.venues, onPick: (id: number | string) => update({ venues: id as never }) }
           : picker === 'quietStart'
@@ -123,10 +124,10 @@ export const AlertsScreen: React.FC<{
         </View>
 
         {/* Channels & venues */}
-        <Text style={styles.section}>CHANNELS & VENUES</Text>
+        <Text style={styles.section}>{`${GROUP.Many.toUpperCase()} & VENUES`}</Text>
         <View style={styles.card}>
           <View style={styles.row}>
-            <Text style={styles.rowLabel}>Joined Channels</Text>
+            <Text style={styles.rowLabel}>{`Joined ${GROUP.Many}`}</Text>
             <Select
               label={CHANNEL_ALERT_OPTIONS.find((o) => o.id === prefs.joinedChannels)?.label ?? ''}
               which="channels"

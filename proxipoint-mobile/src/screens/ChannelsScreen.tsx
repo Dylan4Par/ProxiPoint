@@ -81,6 +81,7 @@ import {
 } from '../lib/postReactions';
 import { POST_KINDS, defaultPinHours, kindInfo, pinChoices, type PostKind } from '../lib/postKinds';
 import { useTheme, useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
+import { COMMUNITY_TAB_LABEL, GROUP } from '../lib/brand';
 
 export type ChannelsSegment = 'feed' | 'alerts' | 'manage' | 'campaigns';
 
@@ -166,7 +167,7 @@ interface CollapseProps {
 const SEGMENTS: Array<{ id: ChannelsSegment; label: string }> = [
   // Alerts and Series live on the Profile tab (View alerts, Manage My Series).
   { id: 'feed', label: 'Feed' },
-  { id: 'manage', label: 'My Channels' },
+  { id: 'manage', label: `My ${GROUP.Many}` },
 ];
 
 /**
@@ -261,14 +262,14 @@ export const ChannelsScreen: React.FC<ChannelsScreenProps> = (props) => {
   const headerBlock = (
     <>
         <View style={styles.header}>
-          <Text style={styles.title}>Channels</Text>
+          <Text style={styles.title}>{COMMUNITY_TAB_LABEL}</Text>
           <View style={styles.headerActions}>
             {/* Same search as Discover (#tags, c/channels, events). */}
             <TouchableOpacity
               style={styles.searchBtn}
               onPress={props.onOpenSearch}
               accessibilityRole="button"
-              accessibilityLabel="Search channels, #tags and events"
+              accessibilityLabel={`Search ${GROUP.many}, #tags and events`}
               testID="channels-search"
             >
               <Search size={18} color={c.accent} strokeWidth={2.5} />
@@ -331,7 +332,7 @@ export const ChannelsScreen: React.FC<ChannelsScreenProps> = (props) => {
         style={styles.miniSearch}
         onPress={props.onOpenSearch}
         accessibilityRole="button"
-        accessibilityLabel="Search channels, #tags and events"
+        accessibilityLabel={`Search ${GROUP.many}, #tags and events`}
         testID="channels-mini-search"
       >
         <Search size={15} color={c.accent} strokeWidth={2.5} />
@@ -499,10 +500,10 @@ const FeedView: React.FC<ChannelsScreenProps & { channels: Channel[]; collapse?:
         <View style={styles.emptyIcon}>
           <Users size={26} color={c.accent} strokeWidth={2} />
         </View>
-        <Text style={styles.emptyTitle}>Join a channel</Text>
-        <Text style={styles.emptyBody}>Channels are groups for your local scene. Posts from the ones you join show up here.</Text>
+        <Text style={styles.emptyTitle}>{`Join a ${GROUP.one}`}</Text>
+        <Text style={styles.emptyBody}>{`${GROUP.Many} are groups for your local scene. Posts from the ones you join show up here.`}</Text>
         <TouchableOpacity style={styles.emptyBtn} onPress={() => onChangeSegment('manage')} accessibilityRole="button">
-          <Text style={styles.emptyBtnText}>FIND CHANNELS</Text>
+          <Text style={styles.emptyBtnText}>{`FIND ${GROUP.Many.toUpperCase()}`}</Text>
         </TouchableOpacity>
       </View>
       </Animated.ScrollView>
@@ -525,7 +526,7 @@ const FeedView: React.FC<ChannelsScreenProps & { channels: Channel[]; collapse?:
           style={styles.channelChipAdd}
           onPress={() => onChangeSegment('manage')}
           accessibilityRole="button"
-          accessibilityLabel="Find more channels"
+          accessibilityLabel={`Find more ${GROUP.many}`}
           testID="channels-find-more"
         >
           <Plus size={18} color={c.accent} strokeWidth={2.5} />
@@ -566,7 +567,7 @@ const FeedView: React.FC<ChannelsScreenProps & { channels: Channel[]; collapse?:
               style={[styles.chipArrow, styles.chipArrowLeft]}
               onPress={() => nudgeChips(-1)}
               accessibilityRole="button"
-              accessibilityLabel="Scroll channels back"
+              accessibilityLabel={`Scroll ${GROUP.many} back`}
               testID="channel-chips-left"
             >
               <ChevronLeft size={16} color={c.accent} strokeWidth={2.75} />
@@ -577,7 +578,7 @@ const FeedView: React.FC<ChannelsScreenProps & { channels: Channel[]; collapse?:
               style={[styles.chipArrow, styles.chipArrowRight]}
               onPress={() => nudgeChips(1)}
               accessibilityRole="button"
-              accessibilityLabel="More channels"
+              accessibilityLabel={`More ${GROUP.many}`}
               testID="channel-chips-right"
             >
               <ChevronRight size={16} color={c.accent} strokeWidth={2.75} />
@@ -609,7 +610,7 @@ const FeedView: React.FC<ChannelsScreenProps & { channels: Channel[]; collapse?:
           ))}
         </View>
       ) : (
-        <Text style={styles.emptyText}>No posts yet in your channels.</Text>
+        <Text style={styles.emptyText}>{`No posts yet in your ${GROUP.many}.`}</Text>
       )}
     </Animated.ScrollView>
   );
@@ -658,7 +659,7 @@ const ManageView: React.FC<{
         testID="channels-create"
       >
         <Plus size={16} color={c.violet} strokeWidth={2.5} />
-        <Text style={styles.createChannelText}>Create a channel</Text>
+        <Text style={styles.createChannelText}>{`Create a ${GROUP.one}`}</Text>
       </TouchableOpacity>
       <CreateChannelSheet
         visible={creating}
@@ -677,7 +678,7 @@ const ManageView: React.FC<{
           ))}
         </View>
       ) : (
-        <Text style={styles.emptyText}>You haven’t joined any channels yet.</Text>
+        <Text style={styles.emptyText}>{`You haven’t joined any ${GROUP.many} yet.`}</Text>
       )}
       {/* Narrow Find channels by kind (scrolls sideways when the chips don't all fit). */}
       <ScrollView
@@ -732,7 +733,7 @@ const ManageView: React.FC<{
       ) : null}
       {forYou.length || trending.length ? null : (
         <Text style={styles.emptyText}>
-          {category === 'all' ? 'You’re in every channel around here.' : `No ${categoryLabel} channels to join yet.`}
+          {category === 'all' ? `You’re in every ${GROUP.one} around here.` : `No ${categoryLabel} ${GROUP.many} to join yet.`}
         </Text>
       )}
     </Animated.ScrollView>
@@ -940,11 +941,11 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
         style={styles.backBtn}
         onPress={() => onOpenChannel(null)}
         accessibilityRole="button"
-        accessibilityLabel="Back to Channels"
+        accessibilityLabel={`Back to ${COMMUNITY_TAB_LABEL}`}
         testID="channel-back"
       >
         <ChevronLeft size={20} color={c.text} strokeWidth={2.5} />
-        <Text style={styles.backText}>CHANNELS</Text>
+        <Text style={styles.backText}>{COMMUNITY_TAB_LABEL.toUpperCase()}</Text>
       </TouchableOpacity>
 
       <View style={styles.pageHeader}>
@@ -979,7 +980,7 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
         <View style={styles.claimBox} testID="channel-unclaimed">
           <View style={styles.claimHeader}>
             <Sparkles size={15} color={c.violet} strokeWidth={2.25} />
-            <Text style={styles.claimTitle}>Unclaimed channel</Text>
+            <Text style={styles.claimTitle}>{`Unclaimed ${GROUP.one}`}</Text>
           </View>
           <Text style={styles.claimBody}>
             This channel started on its own from what’s happening nearby. Claim it to set its rules and keep it tidy.
@@ -990,7 +991,7 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
             accessibilityRole="button"
             testID="channel-claim"
           >
-            <Text style={styles.claimBtnText}>CLAIM CHANNEL</Text>
+            <Text style={styles.claimBtnText}>{`CLAIM ${GROUP.One.toUpperCase()}`}</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -998,7 +999,7 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
         <View style={styles.ownerRow}>
           <BadgeCheck size={14} color={c.accent} strokeWidth={2.25} />
           <Text style={styles.ownerText}>
-            {sameHandle(channel.owner, myHandle) ? 'You moderate this channel' : `Moderated by ${channel.owner}`}
+            {sameHandle(channel.owner, myHandle) ? `You moderate this ${GROUP.one}` : `Moderated by ${channel.owner}`}
           </Text>
         </View>
       ) : null}
@@ -1020,7 +1021,7 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
         <View style={styles.gateBox} testID="channel-private-gate">
           <View style={styles.claimHeader}>
             <Lock size={15} color={c.violet} strokeWidth={2.25} />
-            <Text style={styles.claimTitle}>Private channel</Text>
+            <Text style={styles.claimTitle}>{`Private ${GROUP.one}`}</Text>
           </View>
           <Text style={styles.claimBody}>
             {channel.requested
@@ -1042,7 +1043,7 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
       ) : null}
 
       <Text style={[styles.sectionLabel, styles.sectionSpaced]}>
-        {channel.tags.length ? 'POINTS IN THIS CHANNEL' : 'POINTS AROUND HERE'}
+        {channel.tags.length ? `POINTS IN THIS ${GROUP.One.toUpperCase()}` : 'POINTS AROUND HERE'}
       </Text>
       {points.length ? (
         <View style={styles.list}>
@@ -1219,8 +1220,8 @@ const ChannelPage: React.FC<ChannelsScreenProps & { channel: Channel }> = ({
               {repliesPossible
                 ? 'Allow replies'
                 : channel.replies === 'questions'
-                  ? 'Replies are for Questions only in this channel'
-                  : 'Replies are off in this channel'}
+                  ? `Replies are for Questions only in this ${GROUP.one}`
+                  : `Replies are off in this ${GROUP.one}`}
             </Text>
           </TouchableOpacity>
           <View style={styles.composerActions}>
@@ -1406,7 +1407,7 @@ const PlacePage: React.FC<ChannelsScreenProps & { placeId: string }> = ({
           <Text style={styles.description}>
             {here.length
               ? `${here.length} ${here.length === 1 ? 'conversation' : 'conversations'} about this ${place.kind === 'block' ? 'block' : PLACE_KIND_LABEL[place.kind].toLowerCase()}.`
-              : 'No conversations here yet. Post about it from any channel: tap Add place and pick it.'}
+              : `No conversations here yet. Post about it from any ${GROUP.one}: tap Add place and pick it.`}
           </Text>
           <View style={styles.membershipRow}>
             <TouchableOpacity

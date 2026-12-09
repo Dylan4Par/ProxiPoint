@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL, type PolicySection } from './photoPolicy';
-import { APP_NAME, PRIVACY_EMAIL } from './brand';
+import { APP_NAME, GROUP, PRIVACY_EMAIL } from './brand';
 
 /**
  * Terms of Service, Privacy Policy and Community Guidelines: agreed to on account creation.
@@ -143,7 +143,7 @@ const PRIVACY: LegalDoc = {
       points: [
         'Account details: email address and password (we store only a scrambled hash of the password, never the password itself).',
         'Profile: name, @handle, photo, banner, bio, #interests and home city.',
-        'What you post: Points, posts, comments, reactions, recaps, photos, RSVPs and channel memberships.',
+        `What you post: Points, posts, comments, reactions, recaps, photos, RSVPs and ${GROUP.one} memberships.`,
         'Reports, blocks and messages you send to support.',
       ],
     },
@@ -178,7 +178,7 @@ const PRIVACY: LegalDoc = {
     {
       title: 'Who we share it with',
       points: [
-        'Other users see what you make public: your profile, posts, Points, reactions and anything in public channels. Private channels are visible only to approved members.',
+        `Other users see what you make public: your profile, posts, Points, reactions and anything in public ${GROUP.many}. Private ${GROUP.many} are visible only to approved members.`,
         `Service providers who run ${APP_NAME} for us, such as cloud hosting, storage, analytics, email and map providers, under contracts that limit how they use it.`,
         'Law enforcement or others when the law requires it, or to protect someone from serious harm.',
         'A buyer or successor if the business is sold or merged, under this policy.',
@@ -231,7 +231,7 @@ const GUIDELINES: LegalDoc = {
       points: [
         'No harassment, bullying, threats or intimidation.',
         'No hate speech or attacks based on race, ethnicity, national origin, religion, gender, gender identity, sexual orientation, disability, age or serious illness.',
-        'Disagree with ideas, not people. Keep it civil in replies and channels.',
+        `Disagree with ideas, not people. Keep it civil in replies and ${GROUP.many}.`,
       ],
     },
     {
@@ -271,7 +271,7 @@ const GUIDELINES: LegalDoc = {
       title: 'Play fair',
       points: [
         'Don’t use extra accounts, bots or coordinated likes to inflate Signal Score or reactions.',
-        'Channel moderators: apply your channel’s rules fairly and don’t use moderator tools to harass.',
+        `${GROUP.One} moderators: apply your ${GROUP.one}’s rules fairly and don’t use moderator tools to harass.`,
       ],
     },
     {

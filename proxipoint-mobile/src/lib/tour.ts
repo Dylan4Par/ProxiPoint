@@ -1,3 +1,4 @@
+import { FEATURES, GROUP } from './brand';
 /**
  * First-run tour of Explore Map. Shown once per phone, the first time the main app opens;
  * Settings → Help → App guide shows it again.
@@ -60,8 +61,8 @@ export const MAP_TOUR: TourStep[] = [
   },
   {
     id: 'channels',
-    label: 'COMMUNITY CHANNELS',
-    title: 'Join Local Channels',
+    label: FEATURES.sublinkDiscover ? 'COMMUNITY' : 'COMMUNITY CHANNELS',
+    title: `Join Local ${GROUP.Many}`,
     body: 'Connect with hyper-local groups, from running clubs and tech meetups to food truck trackers and town notices.',
     targets: ['nav-channels'],
   },

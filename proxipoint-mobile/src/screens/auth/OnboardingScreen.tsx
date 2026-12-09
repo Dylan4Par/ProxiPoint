@@ -23,7 +23,7 @@ import { cityLabel, type CityPlace } from '../../lib/places';
 import { AuthError as ApiError, handleAvailable } from '../../services/authApi';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
-import { APP_NAME } from '../../lib/brand';
+import { APP_NAME, GROUP } from '../../lib/brand';
 
 /**
  * New accounts land here once, before Discover: a name and @handle (required), a home area and
@@ -385,7 +385,7 @@ const InterestsStep: React.FC<{ selected: string[]; onToggle: (tag: string) => v
     <View>
       <AuthTitle
         title="What are you into?"
-        subtitle="We’ll point out nearby Points and channels that match. Pick a few, or skip."
+        subtitle={`We’ll point out nearby Points and ${GROUP.many} that match. Pick a few, or skip.`}
       />
       <View style={styles.chips}>
         {STARTER_INTERESTS.map((tag) => {

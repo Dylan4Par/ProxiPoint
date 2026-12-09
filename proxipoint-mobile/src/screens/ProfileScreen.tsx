@@ -21,6 +21,7 @@ import { BIO_CHAR_LIMIT, BIO_MAX_LINES, limitBio, type MyProfile } from '../lib/
 import { useFollowing } from '../lib/hostProfiles';
 import { useTheme, useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../components/common/KeyboardAwareScrollView';
+import { GROUP } from '../lib/brand';
 
 /**
  * Fills the parent edge to edge. Written out by hand because StyleSheet.absoluteFillObject
@@ -409,7 +410,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             />
           </View>
 
-          <Text style={[styles.sectionLabel, styles.sectionSpaced]}>MY CHANNELS</Text>
+          <Text style={[styles.sectionLabel, styles.sectionSpaced]}>{`MY ${GROUP.Many.toUpperCase()}`}</Text>
           <MyChannelsTile
             isPublic={profile.channelsPublic ?? false}
             onChangePublic={onChangeChannelsPublic}

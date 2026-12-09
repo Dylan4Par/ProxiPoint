@@ -11,7 +11,7 @@
  * memory on the phone (like My Drops).
  */
 import { formatPointWhen, pointStatus, publicWhere, shareUrl, type DroppedPoint } from './droppedPoint';
-import { APP_NAME } from './brand';
+import { APP_NAME, GROUP } from './brand';
 
 export type CampaignStatus = 'draft' | 'scheduled' | 'sent' | 'cancelled';
 
@@ -132,7 +132,7 @@ export function audienceSummary(campaign: Pick<Campaign, 'audience' | 'tags'>): 
   const a = campaign.audience;
   const parts: string[] = [];
   if (a.tagFollowers && campaign.tags.length) parts.push(`${campaign.tags[0]}${campaign.tags.length > 1 ? ' +' + (campaign.tags.length - 1) : ''} followers`);
-  if (a.channelIds.length) parts.push(a.channelIds.length === 1 ? '1 channel' : `${a.channelIds.length} channels`);
+  if (a.channelIds.length) parts.push(a.channelIds.length === 1 ? `1 ${GROUP.one}` : `${a.channelIds.length} ${GROUP.many}`);
   if (a.myFollowers) parts.push('My followers');
   const reminder = REMINDER_OPTIONS.find((o) => o.minutes === a.rsvpReminderMinutes);
   if (a.rsvpReminderMinutes != null) parts.push(`RSVP reminders ${reminder ? reminder.label : `${a.rsvpReminderMinutes} min before`}`);
@@ -172,7 +172,7 @@ export function validateCampaign(
   if (events.every((e) => new Date(e.endsAt).getTime() <= t)) return 'All of these Drops have ended. Add an upcoming one.';
   const a = input.audience;
   if (!a.tagFollowers && !a.myFollowers && a.channelIds.length === 0 && a.rsvpReminderMinutes == null) {
-    return 'Pick who to notify: #tag followers, your followers, a channel, or RSVP reminders.';
+    return `Pick who to notify: #tag followers, your followers, a ${GROUP.one}, or RSVP reminders.`;
   }
   if (a.tagFollowers && input.tags.length === 0) return 'Add a #tag, or turn off notifying #tag followers.';
   if (input.broadcastAt) {

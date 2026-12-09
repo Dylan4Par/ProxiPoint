@@ -2,6 +2,7 @@ import { isLiveNode } from './liveStatus';
 import { calculateDistanceMeters } from './locationFilter';
 import type { Channel } from './channels';
 import { formatDistanceIn, getUnits, type DistanceUnits } from './units';
+import { GROUP } from './brand';
 
 /**
  * The Discover feed: channels worth joining, what's happening near you now, and what's coming up.
@@ -133,7 +134,7 @@ export function recommendChannels(
       const pointsScore = Math.min(activeCount, town ? CITY_CHANNEL_POINT_CAP : activeCount) * 8;
       const score = matched.length * 30 + pointsScore + Math.log10(channel.memberCount + 1) * 2;
       const reason = town
-        ? 'Your town’s channel'
+        ? `Your town’s ${GROUP.one}`
         : matched.length
           ? `Matches ${matched.slice(0, 2).join(', ')}`
           : activeCount

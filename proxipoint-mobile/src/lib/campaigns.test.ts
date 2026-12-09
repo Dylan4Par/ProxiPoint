@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, beforeEach } from 'node:test';
+import { GROUP } from './brand';
 import {
   DEFAULT_AUDIENCE,
   announcementText,
@@ -120,7 +121,7 @@ test('payload uses the migration 009 column names', () => {
 test('audience and announcement text', () => {
   assert.equal(
     audienceSummary({ tags: ['#RunClub', '#5k'], audience: { ...DEFAULT_AUDIENCE, channelIds: ['x', 'y'] } }),
-    '#RunClub +1 followers · 2 channels · My followers · RSVP reminders 1 hour before',
+    `#RunClub +1 followers · 2 ${GROUP.many} · My followers · RSVP reminders 1 hour before`,
   );
   assert.equal(
     audienceSummary({ tags: [], audience: { tagFollowers: false, myFollowers: false, channelIds: [], rsvpReminderMinutes: null } }),

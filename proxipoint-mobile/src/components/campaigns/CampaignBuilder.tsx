@@ -35,6 +35,7 @@ import { geocodePlaces } from '../../services/placeGeocoder';
 import { useDiscoveryStore } from '../../stores/useDiscoveryStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { PlaceSuggestion } from '../../types/beacon';
+import { GROUP } from '../../lib/brand';
 
 export interface CampaignBuilderProps {
   visible: boolean;
@@ -586,7 +587,7 @@ export const CampaignBuilder: React.FC<CampaignBuilderProps> = ({
               testID="campaign-notify-followers"
             />
             <View style={styles.hairline} />
-            <Text style={styles.subLabel}>Post in channels</Text>
+            <Text style={styles.subLabel}>{`Post in ${GROUP.many}`}</Text>
             {postable.length ? (
               <View style={styles.pills}>
                 {postable.map((ch) => {
@@ -613,7 +614,7 @@ export const CampaignBuilder: React.FC<CampaignBuilderProps> = ({
                 })}
               </View>
             ) : (
-              <Text style={styles.noteInCard}>Join a channel you can post in to announce there.</Text>
+              <Text style={styles.noteInCard}>{`Join a ${GROUP.one} you can post in to announce there.`}</Text>
             )}
             <View style={styles.hairline} />
             <View style={styles.inlineRow}>

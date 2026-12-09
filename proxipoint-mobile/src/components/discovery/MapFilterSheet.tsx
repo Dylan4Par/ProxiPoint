@@ -14,6 +14,7 @@ import {
 } from '../../lib/mapFilters';
 import { kindInfo } from '../../lib/postKinds';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import { GROUP } from '../../lib/brand';
 
 /**
  * Explore Map's filters: WHEN for Points (quick presets or Calendar dates), and which channel
@@ -126,7 +127,7 @@ export const MapFilterSheet: React.FC<{
             );
           })}
         </View>
-        <Text style={styles.hint}>Bubbles come from channels you follow, while their pins last.</Text>
+        <Text style={styles.hint}>{`Bubbles come from ${GROUP.many} you follow, while their pins last.`}</Text>
         </>
         ) : (
           <Text style={[styles.hint, styles.spaced]}>Discover and Explore Map share this, so they always show the same times.</Text>
