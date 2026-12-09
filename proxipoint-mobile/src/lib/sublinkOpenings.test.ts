@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   DEFAULT_OPENING_FILTERS,
   activeFilterCount,
+  weekStrip,
   claimSpotLabel,
   dayLabel,
   feeLabel,
@@ -63,8 +64,7 @@ test('urgent: urgent subs within 24 hours, soonest first; later or other kinds g
     opening({ id: 'started', starts_at: at(17) }),
   ];
   assert.deepEqual(urgentOpenings(all, DEFAULT_OPENING_FILTERS, ERIE, NOW).map((o) => o.id), ['soon', 'late']);
-  const week = { ...DEFAULT_OPENING_FILTERS, timeWindow: '3days' as const };
-  assert.deepEqual(listOpenings(all, week, ERIE, NOW).map((o) => o.id), ['pickup', 'tomorrow-night']);
+  assert.deepEqual(listOpenings(all, DEFAULT_OPENING_FILTERS, ERIE, NOW).map((o) => o.id), ['pickup', 'tomorrow-night']);
 });
 
 test('filters: sport, gender, tier, distance and segment', () => {
@@ -73,7 +73,7 @@ test('filters: sport, gender, tier, distance and segment', () => {
     opening({ id: 'bb-m', sport: 'basketball', gender_needed: 'male', skill_tier: 'comp', opening_type: 'sub' }),
     opening({ id: 'far', opening_type: 'free_agent_roster', facility: { ...opening().facility, latitude: 39.6, longitude: -104.9 } }),
   ];
-  const f = { ...DEFAULT_OPENING_FILTERS, timeWindow: 'all' as const };
+  const f = DEFAULT_OPENING_FILTERS;
   assert.deepEqual(urgentOpenings(all, { ...f, gender: 'female' }, ERIE, NOW).map((o) => o.id), ['vb-f']);
   assert.deepEqual(listOpenings(all, { ...f, sport: 'basketball' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
   assert.deepEqual(listOpenings(all, { ...f, tier: 'comp' }, ERIE, NOW).map((o) => o.id), ['bb-m']);
@@ -126,8 +126,34 @@ test('share link is on sublink.team', () => {
   assert.equal(openingShareUrl('abc 1'), 'https://sublink.team/o/abc%201');
 });
 
-test('Filters button counts gender, tier and timeframe set away from the defaults', () => {
+test('Filters button counts gender and tier set away from the defaults', () => {
   assert.equal(activeFilterCount(DEFAULT_OPENING_FILTERS), 0);
   assert.equal(activeFilterCount({ ...DEFAULT_OPENING_FILTERS, sport: 'soccer', query: 'x' }), 0);
-  assert.equal(activeFilterCount({ ...DEFAULT_OPENING_FILTERS, gender: 'female', tier: 'comp', timeWindow: 'all' }), 3);
+  assert.equal(activeFilterCount({ ...DEFAULT_OPENING_FILTERS, gender: 'female', tier: 'comp', day: '2027-01-13' }), 2);
+});
+
+test('day strip: today and the next 6 days; picking one keeps only that night', () => {
+  const strip = weekStrip(NOW);
+  assert.equal(strip.length, 7);
+  assert.deepEqual(strip[0], { key: '2027-01-12', weekday: 'Tue', date: 12, isToday: true });
+  assert.deepEqual(strip.map((d) => d.weekday), ['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon']);
+  const all = [
+    opening({ id: 'tue', opening_type: 'sub', starts_at: at(19) }),
+    opening({ id: 'wed', opening_type: 'sub', starts_at: at(19, 0, 1) }),
+    opening({ id: 'thu', opening_type: 'pickup', starts_at: at(9, 0, 2) }),
+  ];
+  assert.deepEqual(listOpenings(all, { ...DEFAULT_OPENING_FILTERS, day: '2027-01-13' }, ERIE, NOW).map((o) => o.id), ['wed']);
+  assert.deepEqual(listOpenings(all, DEFAULT_OPENING_FILTERS, ERIE, NOW).map((o) => o.id), ['tue', 'wed', 'thu']);
+});
+
+test('urgent row follows the tab and the day: gone on League and Pickup, and on other days', () => {
+  const all = [opening({ id: 'u', opening_type: 'urgent_sub', starts_at: at(19) })];
+  const ids = (f: Partial<typeof DEFAULT_OPENING_FILTERS>) =>
+    urgentOpenings(all, { ...DEFAULT_OPENING_FILTERS, ...f }, ERIE, NOW).map((o) => o.id);
+  assert.deepEqual(ids({}), ['u']);
+  assert.deepEqual(ids({ segment: 'sub' }), ['u']);
+  assert.deepEqual(ids({ segment: 'league' }), []);
+  assert.deepEqual(ids({ segment: 'pickup' }), []);
+  assert.deepEqual(ids({ day: '2027-01-12' }), ['u']);
+  assert.deepEqual(ids({ day: '2027-01-13' }), []);
 });

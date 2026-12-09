@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, Map as MapIcon, MapPin, Search, Settings, SlidersHorizontal, X } from 'lucide-react-native';
+import { Check, ChevronDown, Map as MapIcon, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { SportIcon } from './SportIcon';
 import { BRAND_COLORS } from '../../lib/brand';
-import { DEFAULT_OPENING_FILTERS, GENDER_PILLS, SPORT_PILLS, TIER_PILLS, TIME_WINDOWS, activeFilterCount } from '../../lib/sublinkOpenings';
+import { DEFAULT_OPENING_FILTERS, GENDER_PILLS, SEGMENTS, SPORT_PILLS, TIER_PILLS, activeFilterCount, weekStrip } from '../../lib/sublinkOpenings';
 import { searchRanges, useUnits } from '../../lib/units';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { OpeningFilterState } from '../../types/sublink';
@@ -15,36 +15,38 @@ interface Props {
   /** "Your area", "Near me" or a city. */
   placeLabel: string;
   onPickLocation: () => void;
-  /** How many openings the filters show (Map (N), and the sheet's Show button). */
+  /** How many openings the filters show (the Map badge, and the sheet's Show button). */
   count: number;
   onOpenMap: () => void;
-  onOpenSettings: () => void;
+  /** For the day picker: which day is "today". */
+  now: number;
+  /** The search field under the filters, opened from the top bar's search button. */
+  searchOpen: boolean;
 }
 
+/** Shorter names under the sport circles, where the full one won't fit. */
+const SHORT_SPORT: Record<string, string> = { all: 'All', ultimate: 'Ultimate' };
+const FULL_WEEKDAY: Record<string, string> = {
+  Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday',
+};
+
 /**
- * SubLink Discover's header, three rows that fit 360–412 dp without overlapping:
- *   1. Area · distance (shrink and cut off with …) | Map (N) · Settings (fixed width).
- *      Under 400 dp it tightens (no pin icon, less padding) so 360 dp fits "Your area · Any distance".
- *   2. Search, full width
- *   3. Filters (gender, tier, timeframe in a bottom sheet, with a count of those set) | sport
- *      icon pills, scrolling sideways
+ * SubLink Discover's filters, top to bottom:
+ *   1. Sport circles with names, edge to edge, scrolling sideways
+ *   2. Tabs ALL · SUB SPOTS · LEAGUE · PICKUP, underlined
+ *   3. The next 7 days (today first); tap one to see only that day, tap it again for any day
+ *   4. Area ⌄ · distance ⌄ | Map (count) · Filters (gender and skill tier, with a count of those set)
+ * The top bar's search button opens a field under row 4 (it stays open while it has text).
  */
-export const TopFilterHeader: React.FC<Props> = ({
-  filters,
-  setFilters,
-  placeLabel,
-  onPickLocation,
-  count,
-  onOpenMap,
-  onOpenSettings,
-}) => {
+export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLabel, onPickLocation, count, onOpenMap, now, searchOpen }) => {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const units = useUnits();
   const ranges = searchRanges(units);
-  const compact = useWindowDimensions().width < 400;
   const [sheet, setSheet] = useState<'distance' | 'filters' | null>(null);
+  const showSearch = searchOpen || !!filters.query;
   const setCount = activeFilterCount(filters);
+  const days = weekStrip(now);
   const distanceLabel =
     filters.maxDistanceMeters == null
       ? 'Any distance'
@@ -52,115 +54,156 @@ export const TopFilterHeader: React.FC<Props> = ({
 
   return (
     <View>
-      {/* Row 1: area and distance on the left; Map (N) and Settings on the right */}
-      <View style={[styles.row1, compact && styles.row1Compact]}>
-        <View style={styles.row1Left}>
-          <TouchableOpacity
-            style={[styles.pill, styles.placePill, compact && styles.pillCompact]}
-            onPress={onPickLocation}
-            accessibilityRole="button"
-            accessibilityLabel={`Area: ${placeLabel}`}
-          >
-            {compact ? null : <MapPin size={14} color={styles.muted.color} />}
-            <Text style={styles.pillText} numberOfLines={1}>
-              {placeLabel}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.pill, styles.distancePill, compact && styles.pillCompact]}
-            onPress={() => setSheet('distance')}
-            accessibilityRole="button"
-            accessibilityLabel={`Distance: ${distanceLabel}`}
-          >
-            <Text style={styles.pillText} numberOfLines={1}>
-              {distanceLabel}
-            </Text>
-            <ChevronDown size={14} color={styles.muted.color} />
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity
-          style={[styles.mapPill, compact && styles.mapPillCompact]}
-          onPress={onOpenMap}
-          accessibilityRole="button"
-          accessibilityLabel={`Show ${count} on the map`}
-        >
-          <MapIcon size={15} color={BRAND_COLORS.navy} strokeWidth={2.4} />
-          <Text style={styles.mapText}>Map ({count > 99 ? '99+' : count})</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.gear, compact && styles.gearCompact]} onPress={onOpenSettings} accessibilityRole="button" accessibilityLabel="Settings">
-          <Settings size={20} color={styles.muted.color} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Row 2: search */}
-      <View style={styles.search}>
-        <Search size={18} color={styles.muted.color} />
-        <TextInput
-          value={filters.query}
-          onChangeText={(query) => setFilters({ query })}
-          placeholder="Search sports, facilities, leagues, or #tags"
-          placeholderTextColor={styles.faint.color}
-          style={styles.searchInput}
-          returnKeyType="search"
-          autoCorrect={false}
-          autoCapitalize="none"
-        />
-        {filters.query ? (
-          <TouchableOpacity onPress={() => setFilters({ query: '' })} accessibilityLabel="Clear search" hitSlop={8}>
-            <X size={18} color={styles.muted.color} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      {/* Row 3: Filters, then sport icon pills scrolling sideways */}
-      <View style={styles.row3}>
-        <TouchableOpacity
-          style={[styles.filtersPill, setCount > 0 && styles.filtersPillSet]}
-          onPress={() => setSheet('filters')}
-          accessibilityRole="button"
-          accessibilityLabel={setCount ? `Filters, ${setCount} set` : 'Filters'}
-        >
-          <SlidersHorizontal size={15} color={setCount ? BRAND_COLORS.navy : styles.body.color} strokeWidth={2.2} />
-          <Text style={[styles.filtersText, setCount > 0 && styles.filtersTextSet]}>Filters</Text>
-          {setCount > 0 ? (
-            <View style={styles.countBadge}>
-              <Text style={styles.countText}>{setCount}</Text>
-            </View>
-          ) : null}
-        </TouchableOpacity>
-        <View style={styles.divider} />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.sportScroll}
-          contentContainerStyle={styles.sportRow}
-        >
-          {SPORT_PILLS.map((p) => {
-            const on = filters.sport === p.id;
-            return (
-              <TouchableOpacity
-                key={p.id}
-                style={[p.id === 'all' ? styles.sportAll : styles.sportIcon, on && styles.sportOn]}
-                onPress={() => setFilters({ sport: p.id })}
-                accessibilityRole="button"
-                accessibilityLabel={p.id === 'all' ? 'All sports' : p.label}
-                accessibilityState={{ selected: on }}
-              >
+      {/* 1. Sports */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sportRow}>
+        {SPORT_PILLS.map((p) => {
+          const on = filters.sport === p.id;
+          const label = SHORT_SPORT[p.id] ?? p.label;
+          return (
+            <TouchableOpacity
+              key={p.id}
+              style={styles.sportItem}
+              onPress={() => setFilters({ sport: p.id })}
+              accessibilityRole="button"
+              accessibilityLabel={p.id === 'all' ? 'All sports' : p.label}
+              accessibilityState={{ selected: on }}
+            >
+              <View style={[styles.sportCircle, on && styles.sportCircleOn]}>
                 {p.id === 'all' ? (
-                  <Text style={[styles.sportAllText, on && styles.sportAllTextOn]}>All</Text>
+                  <Text style={[styles.allText, on && styles.allTextOn]}>ALL</Text>
                 ) : (
                   <SportIcon
                     sport={p.id}
-                    size={26}
+                    size={30}
                     color={on ? BRAND_COLORS.navy : styles.glyph.color}
                     cut={on ? BRAND_COLORS.lime : styles.glyphCut.color}
                   />
                 )}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+              </View>
+              <Text style={[styles.sportLabel, on && styles.sportLabelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* 2. Tabs */}
+      <View style={styles.tabs}>
+        {SEGMENTS.map((t) => {
+          const on = filters.segment === t.id;
+          return (
+            <TouchableOpacity
+              key={t.id}
+              style={styles.tab}
+              onPress={() => setFilters({ segment: t.id })}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+            >
+              <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
+                {t.label.toUpperCase()}
+              </Text>
+              <View style={[styles.underline, on && styles.underlineOn]} />
+            </TouchableOpacity>
+          );
+        })}
       </View>
+
+      {/* 3. Days */}
+      <View style={styles.days}>
+        {days.map((d) => {
+          const on = filters.day === d.key;
+          return (
+            <TouchableOpacity
+              key={d.key}
+              style={styles.day}
+              onPress={() => setFilters({ day: on ? null : d.key })}
+              accessibilityRole="button"
+              accessibilityLabel={`${d.isToday ? 'Today' : FULL_WEEKDAY[d.weekday]} the ${d.date}${on ? ', tap again for any day' : ''}`}
+              accessibilityState={{ selected: on }}
+            >
+              <Text style={[styles.weekday, d.isToday && styles.weekdayToday]}>{d.isToday ? 'TODAY' : d.weekday.toUpperCase()}</Text>
+              <View style={[styles.dateCircle, d.isToday && styles.dateToday, on && styles.dateOn]}>
+                <Text style={[styles.dateText, on && styles.dateTextOn]}>{d.date}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* 4. Area, distance | Map, Filters */}
+      <View style={styles.row4}>
+        <View style={styles.dropdowns}>
+          <TouchableOpacity
+            style={[styles.dropdown, styles.placeDrop]}
+            onPress={onPickLocation}
+            accessibilityRole="button"
+            accessibilityLabel={`Area: ${placeLabel}`}
+          >
+            <Text style={styles.placeText} numberOfLines={1}>
+              {placeLabel}
+            </Text>
+            <ChevronDown size={16} color={styles.body.color} strokeWidth={2.4} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.dropdown, styles.distanceDrop]}
+            onPress={() => setSheet('distance')}
+            accessibilityRole="button"
+            accessibilityLabel={`Distance: ${distanceLabel}`}
+          >
+            <Text style={styles.distanceText} numberOfLines={1}>
+              {distanceLabel}
+            </Text>
+            <ChevronDown size={15} color={styles.muted.color} />
+          </TouchableOpacity>
+        </View>
+        <TouchableOpacity
+          style={[styles.round, styles.mapRound]}
+          onPress={onOpenMap}
+          accessibilityRole="button"
+          accessibilityLabel={`Show ${count} on the map`}
+        >
+          <MapIcon size={18} color={BRAND_COLORS.navy} strokeWidth={2.4} />
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.round, setCount > 0 && styles.roundOn]}
+          onPress={() => setSheet('filters')}
+          accessibilityRole="button"
+          accessibilityLabel={setCount ? `Filters, ${setCount} set` : 'Filters'}
+        >
+          <SlidersHorizontal size={18} color={setCount ? BRAND_COLORS.navy : styles.body.color} strokeWidth={2.3} />
+          {setCount > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{setCount}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </View>
+
+      {showSearch ? (
+        <View style={styles.search}>
+          <Search size={18} color={styles.muted.color} />
+          <TextInput
+            value={filters.query}
+            onChangeText={(query) => setFilters({ query })}
+            placeholder="Search sports, facilities, leagues, or #tags"
+            placeholderTextColor={styles.faint.color}
+            style={styles.searchInput}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoFocus={!filters.query}
+          />
+          {filters.query ? (
+            <TouchableOpacity onPress={() => setFilters({ query: '' })} accessibilityLabel="Clear search" hitSlop={8}>
+              <X size={18} color={styles.muted.color} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Distance menu */}
       <Modal visible={sheet === 'distance'} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
@@ -188,7 +231,7 @@ export const TopFilterHeader: React.FC<Props> = ({
         </Pressable>
       </Modal>
 
-      {/* Filters bottom sheet: gender, skill tier, timeframe */}
+      {/* Filters bottom sheet: gender and skill tier */}
       <Modal visible={sheet === 'filters'} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={styles.sheetWrap}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setSheet(null)} accessibilityLabel="Close filters" />
@@ -197,13 +240,7 @@ export const TopFilterHeader: React.FC<Props> = ({
             <View style={styles.sheetHead}>
               <Text style={styles.sheetTitle}>Filters</Text>
               <TouchableOpacity
-                onPress={() =>
-                  setFilters({
-                    gender: DEFAULT_OPENING_FILTERS.gender,
-                    tier: DEFAULT_OPENING_FILTERS.tier,
-                    timeWindow: DEFAULT_OPENING_FILTERS.timeWindow,
-                  })
-                }
+                onPress={() => setFilters({ gender: DEFAULT_OPENING_FILTERS.gender, tier: DEFAULT_OPENING_FILTERS.tier })}
                 disabled={setCount === 0}
                 accessibilityRole="button"
               >
@@ -227,13 +264,6 @@ export const TopFilterHeader: React.FC<Props> = ({
                   on={filters.tier === p.id}
                   onPress={() => setFilters({ tier: p.id })}
                 />
-              ))}
-            </View>
-
-            <Text style={styles.groupLabel}>Timeframe</Text>
-            <View style={styles.choiceRow}>
-              {TIME_WINDOWS.map((w) => (
-                <Choice key={w.id} label={w.label} on={filters.timeWindow === w.id} onPress={() => setFilters({ timeWindow: w.id })} />
               ))}
             </View>
 
@@ -261,63 +291,105 @@ const Choice: React.FC<{ label: string; on: boolean; onPress: () => void }> = ({
   );
 };
 
-const PILL_H = 34;
-/** Row 3's round sport buttons, and the Filters pill beside them. */
-const SPORT_D = 42;
+/** The sport circles. */
+const SPORT_D = 54;
+/** Map and Filters buttons. */
+const ROUND = 38;
+const DATE_D = 36;
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     muted: { color: c.textMuted },
     faint: { color: c.textFaint },
     body: { color: c.textBody },
-    // Sport glyphs: solid shape, with seams cut out in the button's own color.
+    // Sport glyphs: solid shape, with seams cut out in the circle's own color.
     glyph: { color: c.textBody },
     glyphCut: { color: c.surface },
 
-    // Row 1
-    row1: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 6,
-      paddingHorizontal: 16,
-    },
-    row1Compact: { paddingHorizontal: 14 },
-    // Area + distance share what's left after Map and Settings, and cut off with … if tight.
-    row1Left: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-    pill: {
-      height: PILL_H,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 10,
-      borderRadius: 999,
-      backgroundColor: c.surface,
+    // 1. Sports
+    sportRow: { gap: 6, paddingHorizontal: 12, paddingTop: 4 },
+    sportItem: { width: 66, alignItems: 'center', gap: 5 },
+    sportCircle: {
+      width: SPORT_D,
+      height: SPORT_D,
+      borderRadius: SPORT_D / 2,
       borderWidth: 1,
       borderColor: c.border,
-      minWidth: 0,
-    },
-    pillCompact: { paddingHorizontal: 9, gap: 3 },
-    // When space runs out, the area name gives way before the distance.
-    placePill: { flexShrink: 2 },
-    distancePill: { flexShrink: 1 },
-    pillText: { flexShrink: 1, color: c.textBody, fontSize: 13, fontWeight: '700' },
-    mapPill: {
-      flexShrink: 0,
-      height: PILL_H,
-      flexDirection: 'row',
+      backgroundColor: c.surface,
       alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 11,
-      borderRadius: 999,
-      backgroundColor: BRAND_COLORS.lime,
+      justifyContent: 'center',
     },
-    mapPillCompact: { paddingHorizontal: 10, gap: 4 },
-    mapText: { color: BRAND_COLORS.navy, fontSize: 13, fontWeight: '900' },
-    gear: { flexShrink: 0, width: 34, height: PILL_H, alignItems: 'center', justifyContent: 'center' },
-    gearCompact: { width: 30 },
+    sportCircleOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    allText: { color: c.textBody, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+    allTextOn: { color: BRAND_COLORS.navy },
+    sportLabel: { maxWidth: 66, color: c.textMuted, fontSize: 11, fontWeight: '700' },
+    sportLabelOn: { color: c.text, fontWeight: '900' },
 
-    // Row 2
+    // 2. Tabs
+    tabs: { flexDirection: 'row', marginTop: 14, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: c.border },
+    tab: { flex: 1, alignItems: 'center', paddingTop: 6 },
+    tabText: { color: c.textMuted, fontSize: 13, fontWeight: '800', letterSpacing: 0.6, paddingBottom: 9 },
+    tabTextOn: { color: c.text, fontWeight: '900' },
+    underline: { alignSelf: 'stretch', marginHorizontal: 6, height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3, marginBottom: -1 },
+    underlineOn: { backgroundColor: c.accent },
+
+    // 3. Days
+    days: { flexDirection: 'row', paddingHorizontal: 10, marginTop: 12 },
+    day: { flex: 1, alignItems: 'center', gap: 5 },
+    weekday: { color: c.textMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
+    weekdayToday: { color: c.accent, fontWeight: '900' },
+    dateCircle: {
+      width: DATE_D,
+      height: DATE_D,
+      borderRadius: DATE_D / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    dateToday: { borderColor: c.accent },
+    dateOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    dateText: { color: c.text, fontSize: 16, fontWeight: '800' },
+    dateTextOn: { color: BRAND_COLORS.navy, fontWeight: '900' },
+
+    // 4. Area, distance, buttons
+    row4: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginTop: 14 },
+    dropdowns: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+    dropdown: { flexDirection: 'row', alignItems: 'center', gap: 3, minWidth: 0, height: ROUND },
+    // When space runs out, the area name gives way before the distance.
+    placeDrop: { flexShrink: 2 },
+    distanceDrop: { flexShrink: 1 },
+    placeText: { flexShrink: 1, color: c.text, fontSize: 15, fontWeight: '900' },
+    distanceText: { flexShrink: 1, color: c.textBody, fontSize: 14, fontWeight: '700' },
+    round: {
+      flexShrink: 0,
+      width: ROUND,
+      height: ROUND,
+      borderRadius: ROUND / 2,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    roundOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    mapRound: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    badge: {
+      position: 'absolute',
+      top: -5,
+      right: -6,
+      minWidth: 19,
+      height: 19,
+      paddingHorizontal: 4,
+      borderRadius: 10,
+      backgroundColor: BRAND_COLORS.navy,
+      borderWidth: 1.5,
+      borderColor: c.base,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { color: BRAND_COLORS.lime, fontSize: 10, fontWeight: '900' },
+
     search: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -332,61 +404,6 @@ const makeStyles = (c: ThemeColors) =>
       borderColor: c.border,
     },
     searchInput: { flex: 1, minWidth: 0, color: c.text, fontSize: 15, paddingVertical: 0 },
-
-    // Row 3
-    row3: { flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingLeft: 16 },
-    filtersPill: {
-      flexShrink: 0,
-      height: SPORT_D,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: c.borderStrong,
-      backgroundColor: c.surface,
-    },
-    filtersPillSet: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
-    filtersText: { color: c.textBody, fontSize: 13, fontWeight: '800' },
-    filtersTextSet: { color: BRAND_COLORS.navy },
-    countBadge: {
-      minWidth: 18,
-      height: 18,
-      paddingHorizontal: 5,
-      borderRadius: 9,
-      backgroundColor: BRAND_COLORS.navy,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    countText: { color: BRAND_COLORS.lime, fontSize: 11, fontWeight: '900' },
-    divider: { width: 1, height: 22, marginLeft: 8, backgroundColor: c.border },
-    sportScroll: { flex: 1 },
-    sportRow: { gap: 8, paddingLeft: 8, paddingRight: 16, alignItems: 'center' },
-    sportAll: {
-      height: SPORT_D,
-      minWidth: SPORT_D,
-      paddingHorizontal: 12,
-      alignItems: 'center',
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-      justifyContent: 'center',
-    },
-    sportIcon: {
-      width: SPORT_D,
-      height: SPORT_D,
-      borderRadius: SPORT_D / 2,
-      borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    sportOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
-    sportAllText: { color: c.textBody, fontSize: 13, fontWeight: '800' },
-    sportAllTextOn: { color: BRAND_COLORS.navy },
 
     // Distance menu
     centerBackdrop: { flex: 1, backgroundColor: 'rgba(1, 21, 48, 0.55)', justifyContent: 'center', padding: 32 },

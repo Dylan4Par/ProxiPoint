@@ -4,7 +4,6 @@ import type {
   KnownSport,
   OpeningFilterState,
   OpeningSegment,
-  OpeningTimeWindow,
   SkillTier,
   SportOpening,
 } from '../types/sublink';
@@ -20,18 +19,12 @@ const DAY = 24 * HOUR;
 export const DEFAULT_OPENING_FILTERS: OpeningFilterState = {
   query: '',
   maxDistanceMeters: null,
-  timeWindow: 'tonight',
+  day: null,
   sport: 'all',
   gender: 'any',
   tier: 'all',
   segment: 'all',
 };
-
-export const TIME_WINDOWS: Array<{ id: OpeningTimeWindow; label: string }> = [
-  { id: 'tonight', label: 'Tonight' },
-  { id: '3days', label: 'Next 3 Days' },
-  { id: 'all', label: 'All' },
-];
 
 export const SPORT_PILLS: Array<{ id: KnownSport | 'all'; label: string }> = [
   { id: 'all', label: 'All Sports' },
@@ -68,20 +61,32 @@ export const SEGMENTS: Array<{ id: OpeningSegment; label: string }> = [
   { id: 'pickup', label: 'Pickup' },
 ];
 
-/** How many of the Filters sheet's settings (gender, tier, timeframe) differ from the default. */
+/** How many of the Filters sheet's settings (gender, skill tier) differ from the default. */
 export function activeFilterCount(f: OpeningFilterState): number {
-  return (
-    Number(f.gender !== DEFAULT_OPENING_FILTERS.gender) +
-    Number(f.tier !== DEFAULT_OPENING_FILTERS.tier) +
-    Number(f.timeWindow !== DEFAULT_OPENING_FILTERS.timeWindow)
-  );
+  return Number(f.gender !== DEFAULT_OPENING_FILTERS.gender) + Number(f.tier !== DEFAULT_OPENING_FILTERS.tier);
 }
 
-const WINDOW_MS: Record<OpeningTimeWindow, number> = {
-  tonight: DAY,
-  '3days': 3 * DAY,
-  all: Number.POSITIVE_INFINITY,
-};
+/** A time's local date, "2027-01-12". */
+export function localDateKey(t: number | Date): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** On the picked day (local time), or any day when none is picked. */
+export function onDay(o: SportOpening, day: string | null): boolean {
+  return day == null || localDateKey(Date.parse(o.starts_at)) === day;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The day strip: today and the next 6 days, e.g. { key: '2027-01-12', weekday: 'Tue', date: 12, isToday: true }. */
+export function weekStrip(now: number): Array<{ key: string; weekday: string; date: number; isToday: boolean }> {
+  const today = new Date(now);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    return { key: localDateKey(d), weekday: WEEKDAYS[d.getDay()], date: d.getDate(), isToday: i === 0 };
+  });
+}
 
 export function spotsLeft(o: SportOpening): number {
   return Math.max(0, o.spots_total - o.spots_filled);
@@ -96,20 +101,13 @@ function stillShown(o: SportOpening): boolean {
   return o.status === 'open' || (o.status === 'filled' && !!o.claimed_by_me);
 }
 
-/** Still shown and not yet started. */
 export function isLive(o: SportOpening, now: number): boolean {
   return stillShown(o) && startMs(o) > now;
 }
 
-/** Urgent carousel: an urgent sub that kicks off within the next 24 hours. */
 export function isUrgent(o: SportOpening, now: number): boolean {
   const t = startMs(o);
   return o.opening_type === 'urgent_sub' && stillShown(o) && t > now && t - now <= DAY;
-}
-
-export function inTimeWindow(o: SportOpening, window: OpeningTimeWindow, now: number): boolean {
-  const t = startMs(o);
-  return t > now && t - now <= WINDOW_MS[window];
 }
 
 export function inSegment(o: SportOpening, segment: OpeningSegment): boolean {
@@ -155,8 +153,8 @@ export function matchesQuery(o: SportOpening, query: string): boolean {
 }
 
 /**
- * Everything but the segment and the time window: the urgent carousel shows tonight whatever
- * those say, and the list applies both on top.
+ * Everything but the tab and the day: the urgent carousel shows tonight whatever those say,
+ * and the list applies both on top.
  */
 export function matchesBaseFilters(
   o: SportOpening,
@@ -178,12 +176,19 @@ export function urgentOpenings(
   now: number,
 ): SportOpening[] {
   return all
-    .filter((o) => isUrgent(o, now) && (spotsLeft(o) > 0 || o.claimed_by_me) && matchesBaseFilters(o, f, center))
+    .filter(
+      (o) =>
+        isUrgent(o, now) &&
+        (spotsLeft(o) > 0 || o.claimed_by_me) &&
+        inSegment(o, f.segment) &&
+        onDay(o, f.day) &&
+        matchesBaseFilters(o, f, center),
+    )
     .sort((a, b) => startMs(a) - startMs(b));
 }
 
 /**
- * OPEN SUB SPOTS & PICKUP RUNS: every live opening in the time window and segment, soonest
+ * OPEN SUB SPOTS & PICKUP RUNS: every live opening on the picked day (or any day) and tab, soonest
  * first, then nearest. Urgent subs already in the carousel aren't repeated here.
  */
 export function listOpenings(
@@ -198,7 +203,7 @@ export function listOpenings(
         isLive(o, now) &&
         !isUrgent(o, now) &&
         inSegment(o, f.segment) &&
-        inTimeWindow(o, f.timeWindow, now) &&
+        onDay(o, f.day) &&
         matchesBaseFilters(o, f, center),
     )
     .sort((a, b) => {
