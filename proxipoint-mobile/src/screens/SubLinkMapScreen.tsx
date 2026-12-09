@@ -22,7 +22,8 @@ interface Props {
 
 /** How much of the card list shows: just its header, about one card, or the whole area. */
 type SheetMode = 'collapsed' | 'half' | 'full';
-const COLLAPSED = 64;
+/** Collapsed height until the header has been measured. */
+const COLLAPSED_GUESS = 54;
 
 /**
  * SubLink's Explore Map: the openings Discover shows (same filters), one pin per facility, and the
@@ -49,6 +50,8 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
   const fit = localFit && (!fitRequest || localFit.key > fitRequest.key) ? localFit : fitRequest;
   const [area, setArea] = useState(0);
   const [mode, setMode] = useState<SheetMode>('half');
+  // Collapsed shows exactly the header (grabber and title), so no card peeks out below it.
+  const [headH, setHeadH] = useState(COLLAPSED_GUESS);
   const listRef = useRef<FlatList<SportOpening>>(null);
 
   // Picked facilities that no longer have openings (filters changed) drop out; none left: all.
@@ -60,15 +63,15 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
 
   // Sheet heights for this area (the nav bar is below it, not over it).
   const heights: Record<SheetMode, number> = {
-    collapsed: COLLAPSED,
-    half: Math.max(COLLAPSED, Math.min(Math.round(area * 0.55), 300)),
-    full: Math.max(area - 24, COLLAPSED),
+    collapsed: headH,
+    half: Math.max(headH, Math.min(Math.round(area * 0.55), 300)),
+    full: Math.max(area - 24, headH),
   };
   const height = useRef(new Animated.Value(heights.half)).current;
   useEffect(() => {
     if (area > 0) Animated.spring(height, { toValue: heights[mode], useNativeDriver: false, bounciness: 2 }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, area]);
+  }, [mode, area, headH]);
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -141,7 +144,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
         </View>
 
         <Animated.View style={[styles.sheet, { height }]}>
-          <View {...pan.panHandlers}>
+          <View {...pan.panHandlers} onLayout={(e) => setHeadH(Math.ceil(e.nativeEvent.layout.height) + 1)}>
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setMode(mode === 'full' ? 'half' : mode === 'half' ? 'full' : 'half')}
@@ -164,6 +167,9 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
           </View>
           <FlatList
             ref={listRef}
+            // Lowered: the cards are hidden and out of reach, not just pushed off the bottom.
+            style={mode === 'collapsed' ? styles.hidden : undefined}
+            pointerEvents={mode === 'collapsed' ? 'none' : 'auto'}
             data={shown}
             keyExtractor={(o) => o.id}
             contentContainerStyle={styles.list}
@@ -232,4 +238,5 @@ const makeStyles = (c: ThemeColors) =>
     showAll: { color: c.accent, fontSize: 14, fontWeight: '800' },
     list: { paddingHorizontal: 16, paddingBottom: 16 },
     empty: { color: c.textMuted, fontSize: 14, paddingVertical: 12 },
+    hidden: { opacity: 0 },
   });
