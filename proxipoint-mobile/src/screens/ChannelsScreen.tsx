@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CampaignsView } from '../components/campaigns/CampaignsView';
 import type { CampaignBuilderProps } from '../components/campaigns/CampaignBuilder';
 import type { DroppedPoint } from '../lib/droppedPoint';
-import { BadgeCheck, Bell, Flame, Newspaper, Check, ChevronLeft, ChevronRight, CornerDownRight, Flag, Heart, ImagePlus, Lock, SmilePlus, Sparkles, MapPin, MessageCircle, Plus, Search, Send, ShieldCheck, Users, X } from 'lucide-react-native';
+import { BadgeCheck, Bell, Flame, Newspaper, Check, ChevronLeft, ChevronRight, CornerDownRight, Flag, Heart, ImagePlus, Lock, SmilePlus, Sparkles, MapPin, MessageCircle, Plus, Search, Send, Settings, ShieldCheck, Users, X } from 'lucide-react-native';
 import { PhotoRulesNote } from '../components/safety/PhotoRulesNote';
 import { ReportSheet, type ReportTarget } from '../components/safety/ReportSheet';
 import { pickRecapPhotos } from '../lib/profilePhotos';
@@ -81,7 +81,9 @@ import {
 } from '../lib/postReactions';
 import { POST_KINDS, defaultPinHours, kindInfo, pinChoices, type PostKind } from '../lib/postKinds';
 import { useTheme, useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
-import { COMMUNITY_TAB_LABEL, GROUP } from '../lib/brand';
+import { COMMUNITY_TAB_LABEL, FEATURES, GROUP } from '../lib/brand';
+import { CommunityFeed } from '../components/sublink/CommunityFeed';
+import { addSubLinkCommunitySamples } from '../lib/sublinkCommunitySamples';
 
 export type ChannelsSegment = 'feed' | 'alerts' | 'manage' | 'campaigns';
 
@@ -97,6 +99,8 @@ interface ChannelsScreenProps {
   unreadAlerts: number;
   /** Bell in the header: Profile → Notifications & Proximity Alerts. */
   onOpenAlerts?: () => void;
+  /** SubLink: the gear in the header (in place of the bell). */
+  onOpenSettings?: () => void;
   interestTags: string[];
   /** Show the Point on Explore Map with its details open. */
   onOpenPoint: (id: string) => void;
@@ -187,6 +191,17 @@ export const ChannelsScreen: React.FC<ChannelsScreenProps> = (props) => {
   const open = channelId ? channels.find((channel) => channel.id === channelId) ?? null : null;
   const joinedCount = channels.filter((channel) => channel.joined).length;
   const openPost = postId ? posts.find((post) => post.id === postId) ?? null : null;
+  // SubLink: the header's search box (filters the feed's communities and posts), and its own
+  // Create Community sheet (from the round + in the feed's community row).
+  const sublink = FEATURES.sublinkDiscover;
+  const narrowHeader = useWindowDimensions().width < 400;
+  const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
+  const comments = useVisibleComments();
+  const commentCounts = useMemo(() => countComments(comments), [comments]);
+  useEffect(() => {
+    if (sublink) addSubLinkCommunitySamples();
+  }, [sublink]);
 
   // Android back: post page → whatever it was opened from; place page → the same; channel page → the list.
   useEffect(() => {
@@ -263,32 +278,62 @@ export const ChannelsScreen: React.FC<ChannelsScreenProps> = (props) => {
     <>
         <View style={styles.header}>
           <Text style={styles.title}>{COMMUNITY_TAB_LABEL}</Text>
-          <View style={styles.headerActions}>
-            {/* Same search as Discover (#tags, c/channels, events). */}
-            <TouchableOpacity
-              style={styles.searchBtn}
-              onPress={props.onOpenSearch}
-              accessibilityRole="button"
-              accessibilityLabel={`Search ${GROUP.many}, #tags and events`}
-              testID="channels-search"
-            >
-              <Search size={18} color={c.accent} strokeWidth={2.5} />
-              <Text style={styles.searchBtnText}>Search</Text>
-            </TouchableOpacity>
-            {/* Bell: Notifications & Proximity Alerts (on Profile); the dot means unread alerts. */}
-            {props.onOpenAlerts ? (
+          {sublink ? (
+            <View style={[styles.headerActions, styles.headerActionsWide]}>
+              <View style={styles.searchBox}>
+                <Search size={17} color={c.textMuted} strokeWidth={2.4} />
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder={narrowHeader ? 'Search communities…' : 'Search communities & posts…'}
+                  placeholderTextColor={c.textMuted}
+                  style={styles.searchInput}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  accessibilityLabel="Search communities and posts"
+                  testID="channels-search"
+                />
+                {query ? (
+                  <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
+                    <X size={16} color={c.textMuted} />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              {props.onOpenSettings ? (
+                <TouchableOpacity style={styles.bellBtn} onPress={props.onOpenSettings} accessibilityRole="button" accessibilityLabel="Settings">
+                  <Settings size={19} color={c.text} strokeWidth={2.25} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.headerActions}>
+              {/* Same search as Discover (#tags, c/channels, events). */}
               <TouchableOpacity
-                style={styles.bellBtn}
-                onPress={props.onOpenAlerts}
+                style={styles.searchBtn}
+                onPress={props.onOpenSearch}
                 accessibilityRole="button"
-                accessibilityLabel={unreadAlerts > 0 ? `Notifications, ${unreadAlerts} unread` : 'Notifications'}
-                testID="channels-alerts"
+                accessibilityLabel={`Search ${GROUP.many}, #tags and events`}
+                testID="channels-search"
               >
-                <Bell size={18} color={c.text} strokeWidth={2.25} />
-                {unreadAlerts > 0 ? <View style={styles.bellDot} /> : null}
+                <Search size={18} color={c.accent} strokeWidth={2.5} />
+                <Text style={styles.searchBtnText}>Search</Text>
               </TouchableOpacity>
-            ) : null}
-          </View>
+              {/* Bell: Notifications & Proximity Alerts (on Profile); the dot means unread alerts. */}
+              {props.onOpenAlerts ? (
+                <TouchableOpacity
+                  style={styles.bellBtn}
+                  onPress={props.onOpenAlerts}
+                  accessibilityRole="button"
+                  accessibilityLabel={unreadAlerts > 0 ? `Notifications, ${unreadAlerts} unread` : 'Notifications'}
+                  testID="channels-alerts"
+                >
+                  <Bell size={18} color={c.text} strokeWidth={2.25} />
+                  {unreadAlerts > 0 ? <View style={styles.bellDot} /> : null}
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          )}
         </View>
         {/* Feed | My Channels: one bar split in two, the open one filled in. */}
         <View style={styles.segmentBar} accessibilityRole="tablist">
@@ -379,7 +424,34 @@ export const ChannelsScreen: React.FC<ChannelsScreenProps> = (props) => {
     <View style={[styles.container, styles.clipTop]} testID="channels-screen">
       {collapsible ? null : headerBlock}
 
-      {segment === 'feed' ? <FeedView {...props} channels={channels} collapse={collapse} /> : null}
+      {segment === 'feed' && sublink ? (
+        <CommunityFeed
+          channels={channels}
+          posts={posts}
+          commentCounts={commentCounts}
+          query={query}
+          myLocation={props.myLocation}
+          onOpenChannel={onOpenChannel}
+          onOpenPost={onOpenPost}
+          onShowOnMap={props.onShowPostOnMap}
+          onCreateCommunity={() => setCreating(true)}
+          onFindCommunities={() => onChangeSegment('manage')}
+          onRefresh={refreshFeed}
+          collapse={collapse}
+        />
+      ) : null}
+      {segment === 'feed' && !sublink ? <FeedView {...props} channels={channels} collapse={collapse} /> : null}
+      {sublink ? (
+        <CreateChannelSheet
+          visible={creating}
+          myHandle={props.myHandle}
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            onOpenChannel(id);
+          }}
+        />
+      ) : null}
       {segment === 'alerts' ? (
         <ActivityScreen
           embedded
@@ -2269,6 +2341,21 @@ const createStyles = (c: ThemeColors) =>
       paddingTop: 16,
       paddingBottom: 4,
     },
+    // SubLink: the header's search box, filling the room beside the title.
+    headerActionsWide: { flex: 1, marginLeft: 14 },
+    searchBox: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      height: 40,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+    },
+    searchInput: { flex: 1, minWidth: 0, color: c.text, fontSize: 14, paddingVertical: 0 },
     searchBtn: {
       flexDirection: 'row',
       alignItems: 'center',

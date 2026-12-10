@@ -130,6 +130,11 @@ export interface ChannelPost {
   endedReports?: number;
   /** Your answer to "Still happening?". */
   myAnswer?: 'yes' | 'over' | null;
+  /**
+   * SubLink: the opening this post is about (a sub spot, roster spot or pickup run). The feed shows
+   * it as "Sub needed" with a button to take the spot. Server later: channel_posts.opening_id.
+   */
+  openingId?: string | null;
 }
 
 /** Most photos on one post. */
@@ -493,6 +498,21 @@ function useStore<T>(read: () => T): T {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return value;
+}
+
+/**
+ * Adds sample communities and posts (SubLink's, see sublinkCommunitySamples.ts) that aren't there
+ * yet. Ones already there are left as they are.
+ */
+export function addSamples(more: { channels: Channel[]; posts: ChannelPost[] }) {
+  const haveChannels = new Set(channels.map((c) => c.id));
+  const havePosts = new Set(posts.map((p) => p.id));
+  const newChannels = more.channels.filter((c) => !haveChannels.has(c.id));
+  const newPosts = more.posts.filter((p) => !havePosts.has(p.id));
+  if (!newChannels.length && !newPosts.length) return;
+  channels = [...newChannels, ...channels];
+  posts = [...newPosts, ...posts];
+  changed();
 }
 
 export function getChannels(): Channel[] {
