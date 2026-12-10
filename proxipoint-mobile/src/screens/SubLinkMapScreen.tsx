@@ -182,8 +182,6 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
                 distance={distanceOf(item)}
                 claiming={!!claiming[item.id]}
                 onAction={() => openJoin(item)}
-                saved={!!saved[item.id]}
-                onToggleSave={() => toggleSave(item.id)}
                 onShare={() => onShare(item)}
                 onPress={() => showOnMap(item)}
                 selected={picked.length === 1 && item.facility.id === picked[0]}

@@ -137,8 +137,6 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
               distance={distanceOf(item)}
               claiming={!!claiming[item.id]}
               onAction={() => openJoin(item)}
-              saved={!!saved[item.id]}
-              onToggleSave={() => toggleSave(item.id)}
               onShare={() => onShare(item)}
             />
           </View>
