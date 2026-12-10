@@ -861,6 +861,7 @@ export const DiscoverScreen: React.FC = () => {
 
       {tab === 'channels' ? (
         <ChannelsScreen
+          onOpenSettings={() => openSettings()}
           myDrops={myDrops}
           onCreateCampaignPoints={createCampaignPoints}
           onAnnounceCampaign={announceCampaign}
