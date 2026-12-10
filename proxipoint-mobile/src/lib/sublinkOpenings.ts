@@ -545,22 +545,26 @@ export function cardBadge(o: SportOpening): { label: string; tone: CardBadgeTone
 }
 
 /**
- * The card's time chip: "Tonight · 8:45 PM", "Tomorrow · 6:30 PM", "Sat · 9:00 AM"; within two
- * hours "In 47m · 8:45 PM" (soon: shown in orange). A league roster shows when it starts:
- * "Starts Jan 12".
+ * The card's two-line time label: when (top) and the clock (bottom). "Tonight / 8:45 PM",
+ * "Tomorrow / 1:15 AM", "Tue 12/15 / 11:30 PM"; within two hours "In 1h 42m / 11:30 PM" (soon:
+ * shown in orange). A league roster shows its first game the same way.
  */
-export function timeChip(o: SportOpening, now: number): { text: string; soon: boolean } {
+export function timeChip(o: SportOpening, now: number): { top: string; bottom: string; soon: boolean } {
   const d = new Date(o.starts_at);
-  if (o.opening_type === 'free_agent_roster') {
-    return { text: `Starts ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}`, soon: false };
-  }
-  const clock = clockLabel(o.starts_at);
+  const bottom = clockLabel(o.starts_at);
   if (isUnderTwoHours(o, now)) {
-    return { text: `${startsIn(o.starts_at, now).replace('Starts in ', 'In ')} · ${clock}`, soon: true };
+    return { top: startsIn(o.starts_at, now).replace('Starts in ', 'In '), bottom, soon: true };
   }
   const day = dayLabel(o.starts_at, now);
   const word: Record<string, string> = { TONIGHT: 'Tonight', TODAY: 'Today', TMRW: 'Tomorrow' };
-  return { text: `${word[day] ?? day.charAt(0) + day.slice(1).toLowerCase()} · ${clock}`, soon: false };
+  return { top: word[day] ?? `${WEEKDAYS[d.getDay()]} ${d.getMonth() + 1}/${d.getDate()}`, bottom, soon: false };
+}
+
+/** The price on the card's photo: "FREE", "$10", "$65" (the join screen says fee or per player). */
+export function photoPrice(o: SportOpening): string {
+  if (!o.fee_cents) return 'FREE';
+  const dollars = o.fee_cents / 100;
+  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
 }
 
 /** The card's price chip: "FREE", "$10 fee", or per player for a league roster: "$65/player". */
@@ -571,8 +575,17 @@ export function feeChip(o: SportOpening): string {
   return o.opening_type === 'free_agent_roster' ? `${amount}/player` : `${amount} fee`;
 }
 
-/** The card's main button: "Claim (1)", "Join (6/12)", "Join Team"; then "You're in", "Filled"… */
-export function cardActionLabel(o: SportOpening): string {
+/**
+ * The card's main button: "Claim (1)", "Join (6/12)", "Join Team"; then "You're in", "Filled"….
+ * `short` (narrow phones): just "Claim" or "Join"; the join screen shows the spots.
+ */
+export function cardActionLabel(o: SportOpening, short = false): string {
+  if (short) {
+    const long = cardActionLabel(o);
+    if (long.startsWith('Claim')) return 'Claim';
+    if (long.startsWith('Join')) return 'Join';
+    return long;
+  }
   if (o.opening_type !== 'free_agent_roster') return listActionLabel(o);
   if (o.claimed_by_me) return "You're on it";
   return spotsLeft(o) === 0 ? 'Roster full' : 'Join Team';
