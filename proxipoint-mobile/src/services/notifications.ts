@@ -34,6 +34,18 @@ async function ensureNotificationHandler() {
   handlerReady = true;
 }
 
+/** True when the phone already lets the app show notifications (asks nothing). */
+export async function notificationsAllowed(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    const Notifications = await loadNotifications();
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 export async function requestNotificationPermissions(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   await ensureNotificationHandler();

@@ -1,0 +1,793 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AppState,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bell, BellRing, Check, CircleCheck, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
+import { useNavBarHeight } from '../components/discovery/BottomNavBar';
+import { SportBall } from '../components/sublink/SportBall';
+import { BRAND_COLORS } from '../lib/brand';
+import { pickCoverPhoto } from '../lib/coverPhoto';
+import type { MyProfile } from '../lib/myProfile';
+import {
+  ALERT_KIND_LABELS,
+  ALL_ALERT_KINDS,
+  TIER_CHOICES,
+  WEEK_PILLS,
+  WINDOW_PRESETS,
+  alertSummary,
+  nearestChoice,
+  radiusChoices,
+  radiusLabel,
+  rangeLabel,
+  sportChipLabel,
+  timeLabel,
+  windowLabel,
+  type PlayerSport,
+  type WindowDays,
+} from '../lib/playerPrefs';
+import { SPORT_PILLS, sportName } from '../lib/sublinkOpenings';
+import { useUnits } from '../lib/units';
+import { notificationsAllowed, requestNotificationPermissions } from '../services/notifications';
+import { usePlayerPrefsStore } from '../stores/usePlayerPrefsStore';
+import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
+import type { SkillTier } from '../types/sublink';
+
+interface Props {
+  profile: MyProfile;
+  /** "Erie, CO", shown after your handle. */
+  placeLabel: string;
+  /** From the server once players can be verified; the badge shows only when true. */
+  verifiedPlayer?: boolean;
+  unreadAlerts: number;
+  onOpenAlerts: () => void;
+  onOpenSettings: () => void;
+  onChangeAvatar: (uri: string) => void;
+  onChangeBio: (bio: string) => void;
+}
+
+/** Sports you can add (everything in the sport strip but "All"). */
+const ADDABLE = SPORT_PILLS.filter((p) => p.id !== 'all');
+const BIO_MAX = 160;
+
+/**
+ * SubLink's Profile: set up how captains and leagues reach you to fill their spots.
+ *   1. You: photo, name, @handle · place, a line about how you play, Public / Private,
+ *      and Verified Player once the server says so.
+ *   2. Sub & Game Alerts: the master switch, phone notification status, the days and times
+ *      you can play, which kinds of openings alert you, and how far you'll go, ending with one
+ *      sentence that says what you'll get.
+ *   3. Desired Sports & Skill: your sports with your level (and your own rating, like 3.5).
+ * Settings save as you tap (on the phone for now; the server takes them with migration 031).
+ */
+export const SubLinkProfileScreen: React.FC<Props> = ({
+  profile,
+  placeLabel,
+  verifiedPlayer = false,
+  unreadAlerts,
+  onOpenAlerts,
+  onOpenSettings,
+  onChangeAvatar,
+  onChangeBio,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  const navHeight = useNavBarHeight();
+  const units = useUnits();
+  const { prefs, load, update, toggleDay, toggleKind, removeWindow, addWindow, putSport, removeSport } = usePlayerPrefsStore();
+  const [sheet, setSheet] = useState<'window' | 'sport' | 'bio' | null>(null);
+  const [editingSport, setEditingSport] = useState<PlayerSport | null>(null);
+  const [pushOk, setPushOk] = useState<boolean | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Phone notification permission: check now and whenever the app comes back (from Settings).
+  useEffect(() => {
+    const check = () => void notificationsAllowed().then(setPushOk);
+    check();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => sub.remove();
+  }, []);
+
+  const turnOnPush = async () => {
+    const ok = await requestNotificationPermissions();
+    setPushOk(ok);
+    // Already said no once: only the phone's settings can turn it on.
+    if (!ok) void Linking.openSettings().catch(() => undefined);
+  };
+
+  const pickAvatar = async () => {
+    if (photoBusy) return;
+    setPhotoBusy(true);
+    try {
+      const photo = await pickCoverPhoto(); // square crop, shown as a circle
+      if (photo) onChangeAvatar(photo.uri);
+    } catch {
+      // The picker said no or failed: keep the current photo.
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const distance = (m: number) => radiusLabel(m, units);
+  const radii = radiusChoices(units);
+  const pickedRadius = nearestChoice(prefs.radiusM, radii);
+  const handle = profile.handle.replace(/^@/, '');
+  const initial = profile.displayName.trim().charAt(0).toUpperCase() || '?';
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.bar}>
+        <Text style={styles.barTitle} accessibilityRole="header">
+          Profile
+        </Text>
+        <TouchableOpacity
+          style={styles.barButton}
+          onPress={onOpenAlerts}
+          accessibilityRole="button"
+          accessibilityLabel={unreadAlerts ? `Alerts, ${unreadAlerts} unread` : 'Alerts'}
+        >
+          <Bell size={22} color={styles.ink2.color} />
+          {unreadAlerts > 0 ? (
+            <View style={styles.barBadge}>
+              <Text style={styles.barBadgeText}>{unreadAlerts > 9 ? '9+' : unreadAlerts}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.barButton} onPress={onOpenSettings} accessibilityRole="button" accessibilityLabel="Settings">
+          <Settings size={22} color={styles.ink2.color} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navHeight + 24 }]}>
+        {/* 1. You */}
+        <View style={styles.card}>
+          <View style={styles.visibility} accessibilityRole="radiogroup">
+            {[true, false].map((pub) => {
+              const on = prefs.isPublic === pub;
+              return (
+                <TouchableOpacity
+                  key={String(pub)}
+                  style={[styles.visOption, on && styles.visOptionOn]}
+                  onPress={() => update({ isPublic: pub })}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                >
+                  {pub ? <View style={[styles.dot, !on && styles.dotOff]} /> : null}
+                  <Text style={[styles.visText, on && styles.visTextOn]}>{pub ? 'Public Profile' : 'Private'}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.who}>
+            <TouchableOpacity onPress={() => void pickAvatar()} accessibilityRole="button" accessibilityLabel="Change your photo" disabled={photoBusy}>
+              {profile.avatarUri ? (
+                <Image source={{ uri: profile.avatarUri }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarEmpty]}>
+                  <Text style={styles.initial}>{initial}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <View style={styles.whoText}>
+              <Text style={styles.name} numberOfLines={1}>
+                {profile.displayName}
+              </Text>
+              <Text style={styles.handle} numberOfLines={1}>
+                {`@${handle}${placeLabel ? ` · ${placeLabel}` : ''}`}
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity onPress={() => setSheet('bio')} accessibilityRole="button" accessibilityLabel="Edit your line about how you play">
+            {profile.bio ? (
+              <Text style={styles.bio}>{profile.bio}</Text>
+            ) : (
+              <View style={styles.bioEmpty}>
+                <Pencil size={14} color={styles.muted.color} />
+                <Text style={styles.bioEmptyText}>Add a line about how you play, like "Intermediate setter, free most weeknights."</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          {verifiedPlayer ? (
+            <View style={styles.verified}>
+              <Check size={14} color={styles.accent.color} strokeWidth={3} />
+              <Text style={styles.verifiedText}>Verified Player</Text>
+            </View>
+          ) : null}
+          <Text style={styles.visNote}>
+            {prefs.isPublic
+              ? 'Captains and leagues can see your sports and levels when they look for players.'
+              : 'Only you see your sports and levels. Captains see your name when you take a spot.'}
+          </Text>
+        </View>
+
+        {/* 2. Sub & Game Alerts */}
+        <View style={styles.card}>
+          <View style={styles.headRow}>
+            <Text style={styles.cardTitle}>Sub & Game Alerts</Text>
+            <Text style={styles.switchLabel}>Notify me</Text>
+            <Switch
+              value={prefs.alertsOn}
+              onValueChange={(alertsOn) => update({ alertsOn })}
+              trackColor={{ false: styles.switchOff.color, true: BRAND_COLORS.lime }}
+              thumbColor="#FFFFFF"
+              accessibilityLabel="Notify me when a sub is needed"
+            />
+          </View>
+
+          {prefs.alertsOn && pushOk === false ? (
+            <View style={styles.pushRow}>
+              <BellRing size={18} color={BRAND_COLORS.urgent} />
+              <Text style={styles.pushText}>Notifications are off on this phone, so alerts can't reach you.</Text>
+              <TouchableOpacity style={styles.pushButton} onPress={() => void turnOnPush()} accessibilityRole="button">
+                <Text style={styles.pushButtonText}>Turn on</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          <View style={!prefs.alertsOn && styles.dimmed}>
+            <Text style={styles.label}>ALERT DAYS</Text>
+            <View style={styles.days}>
+              {WEEK_PILLS.map(([day, letter, name]) => {
+                const on = prefs.alertDays.includes(day);
+                return (
+                  <TouchableOpacity
+                    key={day}
+                    style={[styles.day, on && styles.dayOn]}
+                    onPress={() => toggleDay(day)}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={name}
+                    accessibilityState={{ checked: on }}
+                  >
+                    <Text style={[styles.dayText, on && styles.dayTextOn]}>{letter}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.label}>TIME PREFERENCES</Text>
+            <View style={styles.wrap}>
+              {prefs.windows.map((w) => {
+                const l = windowLabel(w);
+                return (
+                  <View key={w.id} style={styles.window}>
+                    <View>
+                      <Text style={styles.windowTitle}>{l.title}</Text>
+                      <Text style={styles.windowRange}>{l.range}</Text>
+                    </View>
+                    <TouchableOpacity onPress={() => removeWindow(w.id)} accessibilityRole="button" accessibilityLabel={`Remove ${l.title} ${l.range}`} hitSlop={10}>
+                      <X size={16} color={styles.muted.color} strokeWidth={2.4} />
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+              <TouchableOpacity style={styles.addChip} onPress={() => setSheet('window')} accessibilityRole="button">
+                <Plus size={16} color={styles.muted.color} strokeWidth={2.4} />
+                <Text style={styles.addText}>Add Window</Text>
+              </TouchableOpacity>
+            </View>
+            {prefs.windows.length === 0 ? <Text style={styles.hint}>No windows: any time on your days.</Text> : null}
+
+            <Text style={styles.label}>ALERT ME FOR</Text>
+            <View style={styles.wrap}>
+              {ALL_ALERT_KINDS.map((k) => {
+                const on = prefs.alertKinds.includes(k);
+                return (
+                  <TouchableOpacity
+                    key={k}
+                    style={[styles.pill, on && styles.pillOn]}
+                    onPress={() => toggleKind(k)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                  >
+                    {on ? <Check size={14} color={BRAND_COLORS.navy} strokeWidth={3} /> : null}
+                    <Text style={[styles.pillText, on && styles.pillTextOn]}>{ALERT_KIND_LABELS[k]}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.label}>HOW FAR I'LL GO</Text>
+            <View style={styles.radiusRow}>
+              {radii.map((m) => {
+                const on = pickedRadius === m;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    style={[styles.radius, on && styles.pillOn]}
+                    onPress={() => update({ radiusM: m })}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.pillText, on && styles.pillTextOn]}>{distance(m)}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.summary} accessibilityLiveRegion="polite">
+            <Bell size={16} color={styles.accent.color} />
+            <Text style={styles.summaryText}>{alertSummary(prefs, sportName, distance)}</Text>
+          </View>
+        </View>
+
+        {/* 3. Desired Sports & Skill */}
+        <View style={styles.card}>
+          <View style={styles.headRow}>
+            <Text style={styles.cardTitle}>Desired Sports & Skill</Text>
+            <TouchableOpacity
+              style={styles.headAdd}
+              onPress={() => {
+                setEditingSport(null);
+                setSheet('sport');
+              }}
+              accessibilityRole="button"
+            >
+              <Plus size={16} color={styles.accent.color} strokeWidth={2.6} />
+              <Text style={styles.headAddText}>Add Sport</Text>
+            </TouchableOpacity>
+          </View>
+          {prefs.sports.length === 0 ? (
+            <Text style={styles.hint}>Add the sports you play. Captains and leagues looking for your level will reach you.</Text>
+          ) : null}
+          <View style={[styles.wrap, { marginTop: 10 }]}>
+            {prefs.sports.map((s) => (
+              <TouchableOpacity
+                key={s.sport}
+                style={styles.sportChip}
+                onPress={() => {
+                  setEditingSport(s);
+                  setSheet('sport');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${sportChipLabel(s, sportName)}. Edit`}
+              >
+                <SportBall sport={s.sport} size={22} cut={styles.sportChip.backgroundColor as string} />
+                <Text style={styles.sportChipText}>{sportChipLabel(s, sportName)}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={styles.addChip}
+              onPress={() => {
+                setEditingSport(null);
+                setSheet('sport');
+              }}
+              accessibilityRole="button"
+            >
+              <Plus size={16} color={styles.muted.color} strokeWidth={2.4} />
+              <Text style={styles.addText}>Add Sport</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+
+      <WindowSheet visible={sheet === 'window'} onClose={() => setSheet(null)} onAdd={(w) => {
+          addWindow(w);
+          setSheet(null);
+        }} />
+      <SportSheet
+        visible={sheet === 'sport'}
+        editing={editingSport}
+        taken={prefs.sports.map((s) => s.sport)}
+        onClose={() => setSheet(null)}
+        onSave={(s) => {
+          putSport(s);
+          setSheet(null);
+        }}
+        onRemove={(sport) => {
+          removeSport(sport);
+          setSheet(null);
+        }}
+      />
+      <BioSheet
+        visible={sheet === 'bio'}
+        bio={profile.bio}
+        onClose={() => setSheet(null)}
+        onSave={(bio) => {
+          onChangeBio(bio);
+          setSheet(null);
+        }}
+      />
+    </View>
+  );
+};
+
+/** Bottom sheet frame shared by the three sheets. */
+const Sheet: React.FC<{ visible: boolean; title: string; onClose: () => void; children: React.ReactNode }> = ({ visible, title, onClose, children }) => {
+  const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.sheetWrap}>
+        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
+          <View style={styles.grabber} />
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
+              <X size={22} color={styles.muted.color} />
+            </TouchableOpacity>
+          </View>
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const DAY_CHOICES: Array<{ id: WindowDays; label: string }> = [
+  { id: 'weeknights', label: 'Weeknights' },
+  { id: 'weekends', label: 'Weekends' },
+  { id: 'every_day', label: 'Every day' },
+];
+const STEP = 30;
+
+/** Add a time window: a ready-made one, or your own days and hours (half-hour steps). */
+const WindowSheet: React.FC<{ visible: boolean; onClose: () => void; onAdd: (w: { days: WindowDays; start: number; end: number }) => void }> = ({
+  visible,
+  onClose,
+  onAdd,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  const [days, setDays] = useState<WindowDays>('weeknights');
+  const [start, setStart] = useState(18 * 60);
+  const [end, setEnd] = useState(21 * 60);
+  const stepper = (label: string, value: number, set: (v: number) => void, min: number, max: number) => (
+    <View style={styles.stepper}>
+      <Text style={styles.stepLabel}>{label}</Text>
+      <TouchableOpacity style={styles.stepButton} onPress={() => set(Math.max(min, value - STEP))} accessibilityLabel={`${label} earlier`} disabled={value <= min}>
+        <Minus size={18} color={styles.ink2.color} />
+      </TouchableOpacity>
+      <Text style={styles.stepValue}>{timeLabel(value)}</Text>
+      <TouchableOpacity style={styles.stepButton} onPress={() => set(Math.min(max, value + STEP))} accessibilityLabel={`${label} later`} disabled={value >= max}>
+        <Plus size={18} color={styles.ink2.color} />
+      </TouchableOpacity>
+    </View>
+  );
+  return (
+    <Sheet visible={visible} title="Add a time window" onClose={onClose}>
+      <Text style={styles.label}>QUICK PICKS</Text>
+      <View style={styles.wrap}>
+        {WINDOW_PRESETS.map((w) => {
+          const l = windowLabel(w);
+          return (
+            <TouchableOpacity key={`${w.days}${w.start}`} style={styles.preset} onPress={() => onAdd(w)} accessibilityRole="button">
+              <Text style={styles.windowTitle}>{l.title}</Text>
+              <Text style={styles.windowRange}>{l.range}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <Text style={styles.label}>YOUR OWN</Text>
+      <View style={styles.wrap}>
+        {DAY_CHOICES.map((d) => (
+          <TouchableOpacity key={d.id} style={[styles.pill, days === d.id && styles.pillOn]} onPress={() => setDays(d.id)} accessibilityRole="radio" accessibilityState={{ selected: days === d.id }}>
+            <Text style={[styles.pillText, days === d.id && styles.pillTextOn]}>{d.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {stepper('From', start, (v) => setStart(Math.min(v, end - STEP)), 0, 24 * 60 - STEP)}
+      {stepper('To', end, (v) => setEnd(Math.max(v, start + STEP)), STEP, 24 * 60)}
+      <TouchableOpacity style={styles.primary} onPress={() => onAdd({ days, start, end })} accessibilityRole="button">
+        <Text style={styles.primaryText}>{`Add ${windowLabel({ days, start, end }).title.toLowerCase()} ${rangeLabel(start, end)}`}</Text>
+      </TouchableOpacity>
+    </Sheet>
+  );
+};
+
+/** Add a sport (pick it, then your level), or change or remove one you have. */
+const SportSheet: React.FC<{
+  visible: boolean;
+  editing: PlayerSport | null;
+  taken: string[];
+  onClose: () => void;
+  onSave: (s: PlayerSport) => void;
+  onRemove: (sport: string) => void;
+}> = ({ visible, editing, taken, onClose, onSave, onRemove }) => {
+  const styles = useThemedStyles(makeStyles);
+  const [sport, setSport] = useState<string | null>(null);
+  const [tier, setTier] = useState<SkillTier>('rec');
+  const [rating, setRating] = useState('');
+  const [wasVisible, setWasVisible] = useState(false);
+  // Each time it opens: start from the sport being edited, or a blank pick.
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setSport(editing?.sport ?? null);
+      setTier(editing?.tier ?? 'rec');
+      setRating(editing?.rating ?? '');
+    }
+  }
+  const choices = ADDABLE.filter((p) => !taken.includes(p.id));
+  return (
+    <Sheet visible={visible} title={editing ? sportName(editing.sport) : sport ? `Add ${sportName(sport)}` : 'Add a sport'} onClose={onClose}>
+      {!sport ? (
+        <ScrollView style={{ maxHeight: 360 }}>
+          <View style={styles.sportGrid}>
+            {choices.map((p) => (
+              <TouchableOpacity key={p.id} style={styles.sportPick} onPress={() => setSport(p.id)} accessibilityRole="button" accessibilityLabel={p.label}>
+                <View style={styles.sportCircle}>
+                  <SportBall sport={p.id} size={32} cut={styles.sportCircle.backgroundColor as string} />
+                </View>
+                <Text style={styles.sportPickText} numberOfLines={1}>
+                  {p.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {choices.length === 0 ? <Text style={styles.hint}>You've added every sport.</Text> : null}
+        </ScrollView>
+      ) : (
+        <>
+          <Text style={styles.label}>YOUR LEVEL</Text>
+          <View style={styles.tiers}>
+            {TIER_CHOICES.map((t) => (
+              <TouchableOpacity
+                key={t.id}
+                style={[styles.tier, tier === t.id && styles.pillOn]}
+                onPress={() => setTier(t.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: tier === t.id }}
+              >
+                <Text style={[styles.pillText, tier === t.id && styles.pillTextOn]}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.label}>YOUR RATING (OPTIONAL)</Text>
+          <TextInput
+            value={rating}
+            onChangeText={(v) => setRating(v.slice(0, 12))}
+            placeholder={sport === 'pickleball' ? 'e.g. 3.5' : sport === 'volleyball' ? 'e.g. B/BB' : 'e.g. C league, 2.5'}
+            placeholderTextColor={styles.faint.color}
+            style={styles.input}
+            maxLength={12}
+            autoCapitalize="characters"
+            accessibilityLabel="Your rating"
+          />
+          <Text style={styles.hint}>Shown on your sport, like "Pickleball · 3.5". Alerts go by your level.</Text>
+          <TouchableOpacity
+            style={styles.primary}
+            onPress={() => onSave({ sport, tier, rating: rating.trim() || null })}
+            accessibilityRole="button"
+          >
+            <Text style={styles.primaryText}>{editing ? 'Save' : `Add ${sportName(sport)}`}</Text>
+          </TouchableOpacity>
+          {editing ? (
+            <TouchableOpacity style={styles.remove} onPress={() => onRemove(editing.sport)} accessibilityRole="button">
+              <Text style={styles.removeText}>{`Remove ${sportName(editing.sport)}`}</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.remove} onPress={() => setSport(null)} accessibilityRole="button">
+              <Text style={styles.backText}>Pick a different sport</Text>
+            </TouchableOpacity>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+};
+
+const BioSheet: React.FC<{ visible: boolean; bio: string; onClose: () => void; onSave: (bio: string) => void }> = ({ visible, bio, onClose, onSave }) => {
+  const styles = useThemedStyles(makeStyles);
+  const [text, setText] = useState(bio);
+  const [wasVisible, setWasVisible] = useState(false);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setText(bio);
+  }
+  return (
+    <Sheet visible={visible} title="How you play" onClose={onClose}>
+      <TextInput
+        value={text}
+        onChangeText={(v) => setText(v.slice(0, BIO_MAX))}
+        placeholder="Intermediate setter & 3.5 pickleball player. Always down for weeknight subs."
+        placeholderTextColor={styles.faint.color}
+        style={[styles.input, styles.bioInput]}
+        multiline
+        maxLength={BIO_MAX}
+        autoFocus
+        accessibilityLabel="A line about how you play"
+      />
+      <Text style={styles.count}>{`${text.length}/${BIO_MAX}`}</Text>
+      <TouchableOpacity style={styles.primary} onPress={() => onSave(text.trim())} accessibilityRole="button">
+        <CircleCheck size={18} color={BRAND_COLORS.navy} />
+        <Text style={styles.primaryText}>Save</Text>
+      </TouchableOpacity>
+    </Sheet>
+  );
+};
+
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    ink2: { color: c.textBody },
+    muted: { color: c.textMuted },
+    faint: { color: c.textFaint },
+    accent: { color: c.accent },
+    switchOff: { color: c.borderStrong },
+    screen: { flex: 1, backgroundColor: c.base },
+
+    bar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 16, paddingRight: 10, paddingTop: 6, paddingBottom: 8 },
+    barTitle: { flex: 1, color: c.text, fontSize: 22, fontWeight: '900' },
+    barButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+    barBadge: {
+      position: 'absolute',
+      top: 3,
+      right: 2,
+      minWidth: 17,
+      height: 17,
+      paddingHorizontal: 4,
+      borderRadius: 9,
+      backgroundColor: BRAND_COLORS.urgent,
+      borderWidth: 2,
+      borderColor: c.base,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    barBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+
+    content: { paddingHorizontal: 16, gap: 14 },
+    card: { borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, padding: 16 },
+    cardTitle: { flex: 1, color: c.text, fontSize: 18, fontWeight: '900' },
+    headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+
+    // You
+    visibility: { alignSelf: 'flex-end', flexDirection: 'row', padding: 3, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceDim },
+    visOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 9 },
+    visOptionOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong },
+    dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#22C55E' },
+    dotOff: { backgroundColor: c.textFaint },
+    visText: { color: c.textMuted, fontSize: 14, fontWeight: '700' },
+    visTextOn: { color: c.text, fontWeight: '800' },
+    who: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12 },
+    avatar: { width: 72, height: 72, borderRadius: 36 },
+    avatarEmpty: { backgroundColor: BRAND_COLORS.navy, alignItems: 'center', justifyContent: 'center' },
+    initial: { color: BRAND_COLORS.lime, fontSize: 28, fontWeight: '900' },
+    whoText: { flex: 1, minWidth: 0 },
+    name: { color: c.text, fontSize: 24, fontWeight: '900' },
+    handle: { marginTop: 2, color: c.textMuted, fontSize: 15 },
+    bio: { marginTop: 14, color: c.textBody, fontSize: 16, lineHeight: 23 },
+    bioEmpty: { flexDirection: 'row', gap: 8, marginTop: 14, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderStrong },
+    bioEmptyText: { flex: 1, color: c.textMuted, fontSize: 14, lineHeight: 20 },
+    verified: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 12, height: 30, borderRadius: 999, backgroundColor: c.accentFill },
+    verifiedText: { color: c.accent, fontSize: 14, fontWeight: '800' },
+    visNote: { marginTop: 12, color: c.textMuted, fontSize: 13, lineHeight: 18 },
+
+    // Alerts
+    switchLabel: { color: c.textBody, fontSize: 14, fontWeight: '700' },
+    pushRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: 'rgba(249, 115, 22, 0.1)' },
+    pushText: { flex: 1, color: c.text, fontSize: 13, lineHeight: 18 },
+    pushButton: { paddingHorizontal: 12, height: 32, borderRadius: 999, backgroundColor: BRAND_COLORS.urgent, justifyContent: 'center' },
+    pushButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+    dimmed: { opacity: 0.5 },
+    label: { marginTop: 18, marginBottom: 8, color: c.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1 },
+    days: { flexDirection: 'row', gap: 6 },
+    day: { flex: 1, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    dayOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    dayText: { color: c.textMuted, fontSize: 15, fontWeight: '800' },
+    dayTextOn: { color: BRAND_COLORS.navy, fontWeight: '900' },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    window: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingLeft: 14,
+      paddingRight: 10,
+      paddingVertical: 8,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderColor: c.accent,
+      backgroundColor: c.accentFill,
+    },
+    windowTitle: { color: c.textBody, fontSize: 13, fontWeight: '700' },
+    windowRange: { color: c.text, fontSize: 15, fontWeight: '900' },
+    addChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      minHeight: 44,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: c.borderStrong,
+    },
+    addText: { color: c.textMuted, fontSize: 14, fontWeight: '800' },
+    hint: { marginTop: 8, color: c.textMuted, fontSize: 13, lineHeight: 18 },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 36, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong },
+    pillOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    pillText: { color: c.textBody, fontSize: 14, fontWeight: '700' },
+    pillTextOn: { color: BRAND_COLORS.navy, fontWeight: '900' },
+    radiusRow: { flexDirection: 'row', gap: 8 },
+    radius: { flex: 1, height: 36, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    summary: { flexDirection: 'row', gap: 8, marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: c.surfaceDim },
+    summaryText: { flex: 1, color: c.textBody, fontSize: 14, lineHeight: 20 },
+
+    // Sports
+    headAdd: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    headAddText: { color: c.accent, fontSize: 15, fontWeight: '800' },
+    sportChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingLeft: 10,
+      paddingRight: 14,
+      minHeight: 44,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderColor: c.accent,
+      backgroundColor: c.surface,
+    },
+    sportChipText: { color: c.text, fontSize: 15, fontWeight: '800' },
+
+    // Sheets
+    sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+    sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+    sheet: { backgroundColor: c.sheet, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 8 },
+    grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.borderStrong, marginBottom: 10 },
+    sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+    sheetTitle: { color: c.text, fontSize: 18, fontWeight: '900' },
+    preset: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: c.borderStrong },
+    stepper: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+    stepLabel: { width: 48, color: c.textMuted, fontSize: 14, fontWeight: '800' },
+    stepButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    stepValue: { minWidth: 92, textAlign: 'center', color: c.text, fontSize: 17, fontWeight: '900' },
+    primary: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 18,
+      height: 50,
+      borderRadius: 999,
+      backgroundColor: BRAND_COLORS.lime,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 16,
+    },
+    primaryText: { color: BRAND_COLORS.navy, fontSize: 16, fontWeight: '900' },
+    remove: { alignItems: 'center', paddingVertical: 14 },
+    removeText: { color: c.red, fontSize: 15, fontWeight: '800' },
+    backText: { color: c.textMuted, fontSize: 15, fontWeight: '800' },
+    sportGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, paddingVertical: 8 },
+    sportPick: { width: '25%', alignItems: 'center', gap: 6 },
+    sportCircle: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sportPickText: { maxWidth: '92%', color: c.textBody, fontSize: 12, fontWeight: '700' },
+    tiers: { flexDirection: 'row', gap: 8 },
+    tier: { flex: 1, height: 40, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    input: {
+      height: 46,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+      color: c.text,
+      fontSize: 16,
+    },
+    bioInput: { height: 110, paddingTop: 12, textAlignVertical: 'top', marginTop: 8 },
+    count: { alignSelf: 'flex-end', marginTop: 6, color: c.textFaint, fontSize: 12 },
+  });

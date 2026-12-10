@@ -34,6 +34,7 @@ import { CalendarScreen } from './CalendarScreen';
 import { DiscoverFeedScreen } from './DiscoverFeedScreen';
 import { SubLinkDiscoverScreen } from './SubLinkDiscoverScreen';
 import { SubLinkMapScreen } from './SubLinkMapScreen';
+import { SubLinkProfileScreen } from './SubLinkProfileScreen';
 import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
@@ -935,7 +936,20 @@ export const DiscoverScreen: React.FC = () => {
         />
       ) : null}
 
-      {tab === 'profile' && profileView === 'main' ? (
+      {tab === 'profile' && profileView === 'main' && FEATURES.sublinkDiscover ? (
+        // SubLink: how captains and leagues reach you (alerts, days and times, sports and levels).
+        <SubLinkProfileScreen
+          profile={profile}
+          placeLabel={profile.homeCity ? [profile.homeCity.name, profile.homeCity.region].filter(Boolean).join(', ') : discoverLabel}
+          unreadAlerts={unread}
+          onOpenAlerts={() => setProfileView('alerts')}
+          onOpenSettings={() => openSettings()}
+          onChangeAvatar={(uri) => setProfile((current) => ({ ...current, avatarUri: uri }))}
+          onChangeBio={(bio) => setProfile((current) => ({ ...current, bio }))}
+        />
+      ) : null}
+
+      {tab === 'profile' && profileView === 'main' && !FEATURES.sublinkDiscover ? (
         <ProfileScreen
           focusRequest={profileFocus}
           profile={profile}
