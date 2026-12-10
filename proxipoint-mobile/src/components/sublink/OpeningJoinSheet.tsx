@@ -31,6 +31,7 @@ import {
   cardBadge,
   contactOptions,
   detailWhen,
+  directionsUrl,
   facilityLine,
   feeChip,
   leagueNight,
@@ -106,7 +107,7 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   };
 
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${o.facility.latitude},${o.facility.longitude}`;
+  const directions = directionsUrl(o.facility);
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>

@@ -529,6 +529,11 @@ export function contactOptions(
   return out;
 }
 
+/** Directions to the facility (opens Google Maps: the app when installed, else the browser). */
+export function directionsUrl(f: { latitude: number; longitude: number }): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}`;
+}
+
 /** The corner label on a card's photo. */
 export type CardBadgeTone = 'urgent' | 'league' | 'pickup';
 export function cardBadge(o: SportOpening): { label: string; tone: CardBadgeTone } {

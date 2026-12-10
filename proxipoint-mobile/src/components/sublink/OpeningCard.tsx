@@ -1,11 +1,11 @@
 import React from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Bookmark, MapPin, Share2 } from 'lucide-react-native';
+import { MapPin, Navigation, Share2 } from 'lucide-react-native';
 import { SportBall } from './SportBall';
 import { openingPhoto } from './sportPhotos';
 import { BRAND_COLORS } from '../../lib/brand';
-import { cardActionLabel, cardBadge, facilityLine, photoPrice, spotsLeft, sportTag, timeChip, type CardBadgeTone } from '../../lib/sublinkOpenings';
+import { cardActionLabel, cardBadge, directionsUrl, facilityLine, photoPrice, spotsLeft, sportTag, timeChip, type CardBadgeTone } from '../../lib/sublinkOpenings';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { SportOpening } from '../../types/sublink';
 
@@ -17,8 +17,6 @@ interface Props {
   claiming: boolean;
   /** Claim / Join: opens the join screen. */
   onAction: () => void;
-  saved: boolean;
-  onToggleSave: () => void;
   onShare: () => void;
   /** Tapping the card itself (the map uses it to show the spot). */
   onPress?: () => void;
@@ -32,7 +30,7 @@ interface Props {
  *   #Sport · division (✓ verified)                          📍 14 mi
  *   Title
  *   Facility · court
- *   [In 1h 42m / 11:30 PM]          [ Claim (1) ]  (🔖) (share)
+ *   [In 1h 42m / 11:30 PM]          [ Claim (1) ]  (directions) (share)
  * The photo is as tall as the text beside it. On phones under 400 dp the photo is narrower, the
  * round buttons smaller, and the main button drops its count ("Claim"); the join screen has it.
  */
@@ -42,8 +40,6 @@ export const OpeningCard: React.FC<Props> = ({
   distance,
   claiming,
   onAction,
-  saved,
-  onToggleSave,
   onShare,
   onPress,
   selected = false,
@@ -126,25 +122,19 @@ export const OpeningCard: React.FC<Props> = ({
             {claiming ? (
               <ActivityIndicator size="small" color={BRAND_COLORS.navy} />
             ) : (
-              <Text style={[styles.actionText, done && styles.actionDoneText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              <Text style={[styles.actionText, done && styles.actionDoneText]} numberOfLines={1}>
                 {cardActionLabel(opening, narrow)}
               </Text>
             )}
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.round, roundStyle, saved && styles.roundOn]}
-            onPress={onToggleSave}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? 'Saved. Tap to remove' : 'Save'}
-            accessibilityState={{ selected: saved }}
+            style={[styles.round, roundStyle]}
+            onPress={() => void Linking.openURL(directionsUrl(opening.facility)).catch(() => undefined)}
+            accessibilityRole="link"
+            accessibilityLabel={`Directions to ${opening.facility.name}`}
             hitSlop={4}
           >
-            <Bookmark
-              size={16}
-              color={saved ? styles.savedIcon.color : styles.body2.color}
-              fill={saved ? styles.savedIcon.color : 'transparent'}
-              strokeWidth={2.2}
-            />
+            <Navigation size={15} color={styles.body2.color} strokeWidth={2.3} />
           </TouchableOpacity>
           <TouchableOpacity style={[styles.round, roundStyle]} onPress={onShare} accessibilityRole="button" accessibilityLabel="Share" hitSlop={4}>
             <Share2 size={16} color={styles.body2.color} strokeWidth={2.2} />
@@ -185,7 +175,6 @@ const ACTION_H = 34;
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     body2: { color: c.textBody },
-    savedIcon: { color: c.accent },
     verified: { color: c.greenBright },
     card: {
       flexDirection: 'row',
@@ -256,7 +245,7 @@ const makeStyles = (c: ThemeColors) =>
       justifyContent: 'center',
     },
     actionDone: { backgroundColor: c.accentFill },
-    actionText: { color: BRAND_COLORS.navy, fontSize: 14, fontWeight: '900' },
+    actionText: { color: BRAND_COLORS.navy, fontSize: 14, fontWeight: '900', textAlign: 'center' },
     actionDoneText: { color: c.accent },
     round: {
       flexShrink: 0,
@@ -266,5 +255,4 @@ const makeStyles = (c: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    roundOn: { borderColor: c.accent, backgroundColor: c.accentFill },
   });

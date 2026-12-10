@@ -11,6 +11,7 @@ import {
   claimSpotLabel,
   contactOptions,
   detailWhen,
+  directionsUrl,
   leagueNight,
   levelLine,
   spotsLine,
@@ -311,4 +312,8 @@ test('join screen: contact the organizer, else SubLink support; league waiver, e
   assert.equal(waiverFor(plain), SUBLINK_WAIVER);
   const own = { version: 'wsc-2027', title: 'Westminster waiver', url: 'https://example.org/waiver' };
   assert.equal(waiverFor(opening({ waiver: own })), own);
+});
+
+test('directions open Google Maps to the facility', () => {
+  assert.equal(directionsUrl({ latitude: 40.0501, longitude: -105.0499 }), 'https://www.google.com/maps/dir/?api=1&destination=40.0501,-105.0499');
 });
