@@ -18,6 +18,7 @@ import {
   clusterPins,
   facilityGroups,
   feeChip,
+  photoPrice,
   timeChip,
   dayLabel,
   feeLabel,
@@ -216,11 +217,14 @@ test('photo cards: corner label, time chip, price chip and button per kind', () 
   assert.deepEqual(cardBadge(league), { label: 'NEW LEAGUE', tone: 'league' });
 
   // NOW is 5:30 PM on Tue Jan 12.
-  assert.deepEqual(timeChip(sub, NOW), { text: 'Tonight · 8:45 PM', soon: false });
-  assert.deepEqual(timeChip(opening({ starts_at: at(18, 15) }), NOW), { text: 'In 45m · 6:15 PM', soon: true });
-  assert.equal(timeChip(opening({ starts_at: at(18, 30, 1) }), NOW).text, 'Tomorrow · 6:30 PM');
-  assert.equal(timeChip(opening({ starts_at: at(9, 0, 4) }), NOW).text, 'Sat · 9:00 AM');
-  assert.deepEqual(timeChip(league, NOW), { text: 'Starts Feb 3', soon: false });
+  assert.deepEqual(timeChip(sub, NOW), { top: 'Tonight', bottom: '8:45 PM', soon: false });
+  assert.deepEqual(timeChip(opening({ starts_at: at(19, 12) }), NOW), { top: 'In 1h 42m', bottom: '7:12 PM', soon: true });
+  assert.deepEqual(timeChip(opening({ starts_at: at(18, 30, 1) }), NOW), { top: 'Tomorrow', bottom: '6:30 PM', soon: false });
+  assert.deepEqual(timeChip(opening({ starts_at: at(23, 30, 7) }), NOW), { top: 'Tue 1/19', bottom: '11:30 PM', soon: false });
+  assert.deepEqual(timeChip(league, NOW), { top: 'Wed 2/3', bottom: '7:00 PM', soon: false });
+  assert.equal(photoPrice(sub), 'FREE');
+  assert.equal(photoPrice(league), '$65');
+  assert.equal(photoPrice(opening({ fee_cents: 750 })), '$7.50');
 
   assert.equal(feeChip(sub), 'FREE');
   assert.equal(feeChip(opening({ fee_cents: 1000 })), '$10 fee');
@@ -230,6 +234,11 @@ test('photo cards: corner label, time chip, price chip and button per kind', () 
   assert.equal(cardActionLabel(league), 'Join Team');
   assert.equal(cardActionLabel({ ...league, claimed_by_me: true }), "You're on it");
   assert.equal(cardActionLabel({ ...league, spots_filled: 4 }), 'Roster full');
+  // Narrow phones: no counts.
+  assert.equal(cardActionLabel(sub, true), 'Claim');
+  assert.equal(cardActionLabel(league, true), 'Join');
+  assert.equal(cardActionLabel(opening({ opening_type: 'pickup', spots_total: 12, spots_filled: 6 }), true), 'Join');
+  assert.equal(cardActionLabel({ ...league, claimed_by_me: true }, true), "You're on it");
 });
 
 test('map pins group when they would overlap on screen, and split when zoomed in', () => {

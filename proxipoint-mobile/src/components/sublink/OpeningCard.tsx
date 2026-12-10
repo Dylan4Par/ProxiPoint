@@ -1,10 +1,11 @@
 import React from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { Bookmark, CalendarDays, Clock, MapPin, Share2, ShieldCheck } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
+import { Bookmark, MapPin, Share2 } from 'lucide-react-native';
 import { SportBall } from './SportBall';
 import { openingPhoto } from './sportPhotos';
 import { BRAND_COLORS } from '../../lib/brand';
-import { cardActionLabel, cardBadge, facilityLine, feeChip, spotsLeft, sportTag, timeChip, type CardBadgeTone } from '../../lib/sublinkOpenings';
+import { cardActionLabel, cardBadge, facilityLine, photoPrice, spotsLeft, sportTag, timeChip, type CardBadgeTone } from '../../lib/sublinkOpenings';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { SportOpening } from '../../types/sublink';
 
@@ -14,6 +15,7 @@ interface Props {
   /** "12 mi", or null when there's no location to measure from. */
   distance: string | null;
   claiming: boolean;
+  /** Claim / Join: opens the join screen. */
   onAction: () => void;
   saved: boolean;
   onToggleSave: () => void;
@@ -25,14 +27,14 @@ interface Props {
 }
 
 /**
- * An opening as a photo card, used on Discover and on the map's list:
- *   photo (with SUB SPOT / NEW LEAGUE / PICKUP in the corner) | #Sport · division      📍 12 mi
- *                                                              | Title
- *                                                              | Facility · court
- *                                                              | [🕘 Tonight · 8:45 PM] [FREE] [Verified]
- *                                                              | [ Claim (1) ]   [Save] [Share]
- * The photo is the poster's own when there is one, else the sport's stock photo, else the sport's
- * icon on navy. Save and Share show their words on wide screens and are round icons on phones.
+ * An opening as a compact photo card, used on Discover and on the map's list:
+ *   [photo: URGENT SUB / NEW LEAGUE / PICKUP top-left, price bottom-left]
+ *   #Sport · division (✓ verified)                          📍 14 mi
+ *   Title
+ *   Facility · court
+ *   [In 1h 42m / 11:30 PM]          [ Claim (1) ]  (🔖) (share)
+ * The photo is as tall as the text beside it. On phones under 400 dp the photo is narrower, the
+ * round buttons smaller, and the main button drops its count ("Claim"); the join screen has it.
  */
 export const OpeningCard: React.FC<Props> = ({
   opening,
@@ -47,15 +49,13 @@ export const OpeningCard: React.FC<Props> = ({
   selected = false,
 }) => {
   const styles = useThemedStyles(makeStyles);
-  const { width } = useWindowDimensions();
-  const wide = width >= 600;
+  const narrow = useWindowDimensions().width < 400;
   const photo = openingPhoto(opening);
   const badge = cardBadge(opening);
   const time = timeChip(opening, now);
   const done = !!opening.claimed_by_me || spotsLeft(opening) === 0;
-  const league = opening.opening_type === 'free_agent_roster';
-  const TimeIcon = league ? CalendarDays : Clock;
-  const actionLabel = cardActionLabel(opening);
+  const round = narrow ? 30 : 32;
+  const roundStyle = { width: round, height: round, borderRadius: round / 2 };
 
   return (
     <Pressable
@@ -65,18 +65,21 @@ export const OpeningCard: React.FC<Props> = ({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? `${opening.title}. Show on the map` : undefined}
     >
-      <View style={[styles.photo, { width: width < 400 ? 96 : 112 }]}>
+      <View style={[styles.photo, { width: narrow ? 80 : 96 }]}>
         {photo ? (
           <Image source={photo} style={styles.photoImage} resizeMode="cover" accessibilityIgnoresInvertColors />
         ) : (
           <View style={styles.noPhoto}>
-            <SportBall sport={opening.sport} size={52} cut={BRAND_COLORS.navy} />
+            <SportBall sport={opening.sport} size={44} cut={BRAND_COLORS.navy} />
           </View>
         )}
         <View style={[styles.badge, BADGE[badge.tone]]}>
           <Text style={[styles.badgeText, { color: BADGE_TEXT[badge.tone] }]} numberOfLines={1}>
             {badge.label}
           </Text>
+        </View>
+        <View style={styles.price}>
+          <Text style={styles.priceText}>{photoPrice(opening)}</Text>
         </View>
       </View>
 
@@ -85,6 +88,8 @@ export const OpeningCard: React.FC<Props> = ({
           <Text style={styles.tag} numberOfLines={1}>
             {sportTag(opening)}
           </Text>
+          {opening.facility.is_verified ? <VerifiedMark color={styles.verified.color} /> : null}
+          <View style={styles.spacer} />
           {distance ? (
             <View style={styles.distance}>
               <MapPin size={12} color={styles.distanceText.color} strokeWidth={2.4} />
@@ -100,45 +105,34 @@ export const OpeningCard: React.FC<Props> = ({
           {facilityLine(opening)}
         </Text>
 
-        <View style={styles.chips}>
-          <View style={[styles.chip, time.soon && styles.chipSoon]}>
-            <TimeIcon size={13} color={time.soon ? BRAND_COLORS.urgent : styles.chipText.color} strokeWidth={2.4} />
-            <Text style={[styles.chipText, time.soon && styles.chipTextSoon]} numberOfLines={1}>
-              {time.text}
+        <View style={styles.bottom}>
+          <View style={[styles.time, time.soon && styles.timeSoon]} accessibilityLabel={`${time.top}, ${time.bottom}`}>
+            <Text style={[styles.timeText, time.soon && styles.timeTextSoon]} numberOfLines={1}>
+              {time.top}
+            </Text>
+            <Text style={[styles.timeText, time.soon && styles.timeTextSoon]} numberOfLines={1}>
+              {time.bottom}
             </Text>
           </View>
-          <View style={[styles.chip, styles.feeChip]}>
-            <Text style={styles.feeText} numberOfLines={1}>
-              {feeChip(opening)}
-            </Text>
-          </View>
-          {opening.facility.is_verified ? (
-            <View style={styles.chip} accessibilityLabel="Verified league">
-              <ShieldCheck size={13} color={styles.muted.color} strokeWidth={2.2} />
-              <Text style={styles.verifiedText}>Verified</Text>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.buttons}>
           <TouchableOpacity
-            style={[styles.action, wide && styles.actionWide, done && styles.actionDone]}
+            style={[styles.action, done && styles.actionDone]}
             onPress={onAction}
-            disabled={done || claiming}
+            disabled={claiming}
             accessibilityRole="button"
-            accessibilityState={{ disabled: done || claiming, busy: claiming }}
+            accessibilityLabel={cardActionLabel(opening)}
+            accessibilityState={{ busy: claiming }}
             testID={`action-${opening.id}`}
           >
             {claiming ? (
               <ActivityIndicator size="small" color={BRAND_COLORS.navy} />
             ) : (
-              <Text style={[styles.actionText, done && styles.actionDoneText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                {actionLabel}
+              <Text style={[styles.actionText, done && styles.actionDoneText]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {cardActionLabel(opening, narrow)}
               </Text>
             )}
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.outline, wide && styles.outlineWide, saved && styles.outlineOn]}
+            style={[styles.round, roundStyle, saved && styles.roundOn]}
             onPress={onToggleSave}
             accessibilityRole="button"
             accessibilityLabel={saved ? 'Saved. Tap to remove' : 'Save'}
@@ -146,28 +140,33 @@ export const OpeningCard: React.FC<Props> = ({
             hitSlop={4}
           >
             <Bookmark
-              size={17}
+              size={16}
               color={saved ? styles.savedIcon.color : styles.body2.color}
               fill={saved ? styles.savedIcon.color : 'transparent'}
               strokeWidth={2.2}
             />
-            {wide ? <Text style={styles.outlineText}>{saved ? 'Saved' : 'Save'}</Text> : null}
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.outline, wide && styles.outlineWide]}
-            onPress={onShare}
-            accessibilityRole="button"
-            accessibilityLabel="Share"
-            hitSlop={4}
-          >
-            <Share2 size={17} color={styles.body2.color} strokeWidth={2.2} />
-            {wide ? <Text style={styles.outlineText}>Share</Text> : null}
+          <TouchableOpacity style={[styles.round, roundStyle]} onPress={onShare} accessibilityRole="button" accessibilityLabel="Share" hitSlop={4}>
+            <Share2 size={16} color={styles.body2.color} strokeWidth={2.2} />
           </TouchableOpacity>
         </View>
       </View>
     </Pressable>
   );
 };
+
+/** A filled green shield with a white check: the facility is verified. */
+const VerifiedMark: React.FC<{ color: string }> = ({ color }) => (
+  <View accessible accessibilityLabel="Verified" style={{ marginLeft: 4 }}>
+    <Svg width={16} height={16} viewBox="0 0 24 24">
+      <Path
+        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        fill={color}
+      />
+      <Path d="m9 12 2 2 4-4" stroke="#FFFFFF" strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  </View>
+);
 
 /** Corner label colors: subs orange, league navy with lime, pickup lime with navy. */
 const BADGE: Record<CardBadgeTone, { backgroundColor: string }> = {
@@ -181,18 +180,18 @@ const BADGE_TEXT: Record<CardBadgeTone, string> = {
   pickup: BRAND_COLORS.navy,
 };
 
-const BUTTON_H = 38;
+const ACTION_H = 34;
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
-    muted: { color: c.textMuted },
     body2: { color: c.textBody },
     savedIcon: { color: c.accent },
+    verified: { color: c.greenBright },
     card: {
       flexDirection: 'row',
-      gap: 12,
-      padding: 10,
-      borderRadius: 18,
+      gap: 10,
+      padding: 8,
+      borderRadius: 16,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.border,
@@ -202,26 +201,31 @@ const makeStyles = (c: ThemeColors) =>
       shadowOffset: { width: 0, height: 2 },
       elevation: 1,
     },
-    cardSelected: { borderColor: c.accent, borderWidth: 2, padding: 9 },
+    cardSelected: { borderColor: c.accent, borderWidth: 2, padding: 7 },
 
-    photo: { alignSelf: 'stretch', minHeight: 156, borderRadius: 12, overflow: 'hidden', backgroundColor: BRAND_COLORS.navy },
+    // As tall as the text beside it (no minimum), so there's no blank space under the buttons.
+    photo: { alignSelf: 'stretch', borderRadius: 12, overflow: 'hidden', backgroundColor: BRAND_COLORS.navy },
     photoImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
     noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    badge: {
+    badge: { position: 'absolute', top: 6, left: 6, maxWidth: '90%', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },
+    badgeText: { fontSize: 9.5, fontWeight: '900', letterSpacing: 0.4 },
+    price: {
       position: 'absolute',
-      top: 7,
-      left: 7,
-      maxWidth: '88%',
-      paddingHorizontal: 7,
-      paddingVertical: 3,
-      borderRadius: 999,
+      left: 6,
+      bottom: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+      backgroundColor: 'rgba(1, 21, 48, 0.72)',
     },
-    badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+    priceText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '900' },
 
     body: { flex: 1, minWidth: 0, paddingVertical: 2 },
-    row1: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    tag: { flex: 1, color: c.textMuted, fontSize: 13, fontWeight: '700' },
+    row1: { flexDirection: 'row', alignItems: 'center' },
+    tag: { flexShrink: 1, color: c.textMuted, fontSize: 12.5, fontWeight: '700' },
+    spacer: { flex: 1, minWidth: 6 },
     distance: {
+      flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 3,
@@ -229,59 +233,38 @@ const makeStyles = (c: ThemeColors) =>
       borderColor: c.border,
       borderRadius: 999,
       paddingHorizontal: 7,
-      paddingVertical: 2,
+      paddingVertical: 1,
     },
     distanceText: { color: c.textBody, fontSize: 12, fontWeight: '700' },
-    title: { marginTop: 4, color: c.text, fontSize: 17, fontWeight: '900', lineHeight: 22 },
-    facility: { marginTop: 2, color: c.textSecondary, fontSize: 14 },
+    title: { marginTop: 4, color: c.text, fontSize: 16, fontWeight: '900', lineHeight: 21 },
+    facility: { marginTop: 1, color: c.textSecondary, fontSize: 13 },
 
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-    chip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      height: 26,
-      paddingHorizontal: 8,
-      borderRadius: 8,
-      backgroundColor: c.surfaceDim,
-      borderWidth: 1,
-      borderColor: c.border,
-    },
-    chipSoon: { borderColor: BRAND_COLORS.urgent },
-    chipText: { color: c.textBody, fontSize: 12, fontWeight: '800' },
-    chipTextSoon: { color: BRAND_COLORS.urgent },
-    feeChip: { backgroundColor: c.accentFill, borderColor: c.accentFill },
-    feeText: { color: c.accent, fontSize: 12, fontWeight: '900' },
-    verifiedText: { color: c.textMuted, fontSize: 12, fontWeight: '700' },
-
-    buttons: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+    bottom: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+    time: { flexShrink: 0, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: c.surfaceDim },
+    timeSoon: { backgroundColor: 'rgba(249, 115, 22, 0.12)' },
+    timeText: { color: c.textBody, fontSize: 11.5, lineHeight: 15, fontWeight: '800' },
+    timeTextSoon: { color: BRAND_COLORS.urgent },
     action: {
-      flex: 1,
-      height: BUTTON_H,
-      paddingHorizontal: 10,
+      marginLeft: 'auto',
+      flexShrink: 1,
+      minWidth: 0,
+      height: ACTION_H,
+      paddingHorizontal: 12,
       borderRadius: 999,
       backgroundColor: BRAND_COLORS.lime, // lime CTA in both modes; navy text reads on it
       alignItems: 'center',
       justifyContent: 'center',
     },
-    // Wide screens: the button sizes to its words, and Save and Share get theirs.
-    actionWide: { flex: 0, minWidth: 108, paddingHorizontal: 18, marginRight: 'auto' },
     actionDone: { backgroundColor: c.accentFill },
-    actionText: { color: BRAND_COLORS.navy, fontSize: 15, fontWeight: '900' },
+    actionText: { color: BRAND_COLORS.navy, fontSize: 14, fontWeight: '900' },
     actionDoneText: { color: c.accent },
-    outline: {
-      width: BUTTON_H,
-      height: BUTTON_H,
-      borderRadius: BUTTON_H / 2,
+    round: {
+      flexShrink: 0,
       borderWidth: 1,
       borderColor: c.borderStrong,
       backgroundColor: c.surface,
-      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
     },
-    outlineWide: { width: undefined, paddingHorizontal: 14 },
-    outlineOn: { borderColor: c.accent, backgroundColor: c.accentFill },
-    outlineText: { color: c.text, fontSize: 14, fontWeight: '800' },
+    roundOn: { borderColor: c.accent, backgroundColor: c.accentFill },
   });
