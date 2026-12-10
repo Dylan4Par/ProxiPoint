@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { DiscoverAppHeader } from '../components/sublink/DiscoverAppHeader';
 import { OpeningCard } from '../components/sublink/OpeningCard';
+import { OpeningJoinSheet } from '../components/sublink/OpeningJoinSheet';
 import { TopFilterHeader } from '../components/sublink/TopFilterHeader';
 import { URGENT_CARD_WIDTH, UrgentSubCarouselCard } from '../components/sublink/UrgentSubCarouselCard';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
@@ -51,7 +52,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
 }) => {
   const styles = useThemedStyles(makeStyles);
   const navHeight = useNavBarHeight();
-  const { openings, loading, loadError, filters, claiming, saved, load, setFilters, toggleSave, now, urgent, list, onClaim, onShare, distanceOf } =
+  const { openings, loading, loadError, filters, claiming, saved, load, setFilters, toggleSave, now, urgent, list, onShare, distanceOf, joining, openJoin, closeJoin, join } =
     useOpeningsView(center);
   const [searchOpen, setSearchOpen] = useState(false);
   const showSearch = searchOpen || !!filters.query;
@@ -93,7 +94,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
               opening={item}
               now={now}
               claiming={!!claiming[item.id]}
-              onClaim={() => void onClaim(item)}
+              onClaim={() => openJoin(item)}
               onShare={() => onShare(item)}
             />
           )}
@@ -135,7 +136,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
               now={now}
               distance={distanceOf(item)}
               claiming={!!claiming[item.id]}
-              onAction={() => void onClaim(item)}
+              onAction={() => openJoin(item)}
               saved={!!saved[item.id]}
               onToggleSave={() => toggleSave(item.id)}
               onShare={() => onShare(item)}
@@ -151,6 +152,19 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         }
       />
 
+      {joining ? (
+        <OpeningJoinSheet
+          key={joining.id}
+          opening={joining}
+          now={now}
+          claiming={!!claiming[joining.id]}
+          saved={!!saved[joining.id]}
+          onToggleSave={() => toggleSave(joining.id)}
+          onShare={() => onShare(joining)}
+          onJoin={(waiverVersion) => join(joining, waiverVersion)}
+          onClose={closeJoin}
+        />
+      ) : null}
     </View>
   );
 };

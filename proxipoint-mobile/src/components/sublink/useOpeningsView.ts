@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Share } from 'react-native';
 import { distanceMeters, listOpenings, openingShareText, openingShareUrl, urgentOpenings } from '../../lib/sublinkOpenings';
 import { formatDistanceIn, useUnits } from '../../lib/units';
-import { claimErrorMessage } from '../../services/sublinkApi';
 import { useOpeningsStore } from '../../stores/useOpeningsStore';
-import type { SportOpening } from '../../types/sublink';
+import type { ClaimErrorCode, SportOpening } from '../../types/sublink';
 
 /**
  * What Discover and the map both show: the openings near `center` that pass Discover's filters
  * (urgent ones first, then the rest), a clock that ticks every 30 seconds, and the card actions
- * (claim, save, share). Loads for the area when it moves; saved openings load once.
+ * (save, share, and the join screen: Claim / Join opens it, its button takes the spot). Loads for the area when it moves; saved openings load once.
  */
 export function useOpeningsView(center: { latitude: number; longitude: number }) {
   const units = useUnits();
@@ -34,10 +33,13 @@ export function useOpeningsView(center: { latitude: number; longitude: number })
   const list = useMemo(() => listOpenings(openings, filters, center, now), [openings, filters, center, now]);
   const all = useMemo(() => [...urgent, ...list], [urgent, list]);
 
-  const onClaim = async (o: SportOpening) => {
-    const error = await claim(o.id);
-    if (error) Alert.alert('Spot not claimed', claimErrorMessage(error));
-  };
+  // The join screen (OpeningJoinSheet): which opening it shows, kept live as claims change.
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const joining = joiningId ? openings.find((o) => o.id === joiningId) ?? null : null;
+  const openJoin = (o: SportOpening) => setJoiningId(o.id);
+  const closeJoin = () => setJoiningId(null);
+  /** Take the spot, having accepted this waiver version. Resolves to null, or why not. */
+  const join = (o: SportOpening, waiverVersion: string): Promise<ClaimErrorCode | null> => claim(o.id, waiverVersion);
 
   const onShare = (o: SportOpening) => {
     void Share.share({ message: openingShareText(o, now), url: openingShareUrl(o.id), title: o.title });
@@ -45,5 +47,5 @@ export function useOpeningsView(center: { latitude: number; longitude: number })
 
   const distanceOf = (o: SportOpening) => formatDistanceIn(distanceMeters(center, o.facility), units);
 
-  return { ...store, now, urgent, list, all, onClaim, onShare, distanceOf };
+  return { ...store, now, urgent, list, all, onShare, distanceOf, joining, openJoin, closeJoin, join };
 }

@@ -46,7 +46,8 @@ export async function fetchOpenings(near: { latitude: number; longitude: number 
  * counts spots, so two people tapping at once can't both get the last one. Returns the opening as
  * it now stands.
  */
-export async function claimOpening(id: string, token: string | null): Promise<SportOpening> {
+/** Take a spot, recording which waiver version the player accepted (`waiver_version`). */
+export async function claimOpening(id: string, waiverVersion: string, token: string | null): Promise<SportOpening> {
   if (USES_SAMPLE_DATA) {
     await wait(600);
     sample ??= sampleOpenings();
@@ -64,7 +65,7 @@ export async function claimOpening(id: string, token: string | null): Promise<Sp
     response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: '{}',
+      body: JSON.stringify({ waiver_version: waiverVersion }),
     });
   } catch {
     throw new ClaimError('network');
@@ -83,6 +84,8 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return 'That game has already started.';
     case 'own_opening':
       return "That's your own post.";
+    case 'waiver_changed':
+      return 'The waiver was just updated. Read it again and accept to join.';
     case 'not_signed_in':
       return 'Sign in to claim a spot.';
     case 'network':

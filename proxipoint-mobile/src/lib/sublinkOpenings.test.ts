@@ -9,6 +9,12 @@ import {
   cardActionLabel,
   cardBadge,
   claimSpotLabel,
+  contactOptions,
+  detailWhen,
+  leagueNight,
+  levelLine,
+  spotsLine,
+  submitLabel,
   clusterPins,
   facilityGroups,
   feeChip,
@@ -26,6 +32,7 @@ import {
   urgentOpenings,
   withClaim,
 } from './sublinkOpenings';
+import { SUBLINK_WAIVER, waiverFor } from './sublinkWaiver';
 import type { SportOpening } from '../types/sublink';
 
 // A Tuesday afternoon, local time.
@@ -245,4 +252,54 @@ test('map pins group when they would overlap on screen, and split when zoomed in
   assert.deepEqual(near.map((c) => c.key), ['erie1', 'erie2', 'boulder']);
   // Before the map reports its view: no grouping.
   assert.equal(clusterPins(groups, null, size).length, 3);
+});
+
+test('join screen: date, league night, spots, level, button words', () => {
+  const sub = opening({ opening_type: 'sub', starts_at: at(20, 45), gender_needed: 'female', skill_tier: 'intermediate', division: 'Co-Ed Rec' });
+  assert.equal(detailWhen(sub), 'Tue, Jan 12 · 8:45 PM');
+  assert.equal(spotsLine(sub), '1 spot open · female');
+  assert.equal(levelLine(sub), 'Intermediate · Co-Ed Rec');
+  assert.equal(submitLabel(sub), 'Claim Spot');
+  assert.equal(leagueNight(sub), null);
+
+  const run = opening({ opening_type: 'pickup', spots_total: 12, spots_filled: 6, gender_needed: 'any' });
+  assert.equal(spotsLine(run), '6 of 12 spots open');
+  assert.equal(submitLabel(run), 'Join Run');
+  assert.equal(spotsLine({ ...run, spots_filled: 12 }), 'Full');
+
+  const league = opening({
+    opening_type: 'free_agent_roster',
+    spots_total: 3,
+    gender_needed: 'any',
+    league: { id: 'l1', league_name: 'Westminster Winter Soccer', season: 'Winter 2027', day_of_week: 2, start_time: '19:15', division: 'Co-Ed', skill_tier: 'rec', facility_id: 'f1' } as SportOpening['league'],
+  });
+  assert.equal(leagueNight(league), 'Tuesdays at 7:15 PM · Winter 2027');
+  assert.equal(spotsLine(league), '3 roster spots open');
+  assert.equal(submitLabel(league), 'Join Team');
+});
+
+test('join screen: contact the organizer, else SubLink support; league waiver, else ours', () => {
+  const plain = opening({ id: 'o9', title: 'Need a Keeper' });
+  const fallback = contactOptions(plain, 'support@sublink.team');
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].kind, 'support');
+  assert.match(fallback[0].url, /^mailto:support@sublink\.team\?subject=Question%20about%20an%20opening%3A%20Need%20a%20Keeper&body=/);
+  assert.match(decodeURIComponent(fallback[0].url), /sublink\.team\/o\/o9/);
+
+  const withDesk = contactOptions(
+    opening({ contact: { name: 'Rec Desk', phone: '(303) 555-0100', email: 'rec@example.org', url: 'https://example.org/leagues' } }),
+    'support@sublink.team',
+  );
+  assert.deepEqual(withDesk.map((x) => [x.kind, x.label]), [
+    ['phone', 'Call Rec Desk'],
+    ['email', 'Email Rec Desk'],
+    ['web', 'Rec Desk website'],
+  ]);
+  assert.equal(withDesk[0].url, 'tel:3035550100');
+  // Only web links open as websites.
+  assert.equal(contactOptions(opening({ contact: { url: 'javascript:alert(1)' } }), 'x@y.z')[0].kind, 'support');
+
+  assert.equal(waiverFor(plain), SUBLINK_WAIVER);
+  const own = { version: 'wsc-2027', title: 'Westminster waiver', url: 'https://example.org/waiver' };
+  assert.equal(waiverFor(opening({ waiver: own })), own);
 });
