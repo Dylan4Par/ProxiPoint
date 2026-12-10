@@ -1,0 +1,432 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Camera, Map as MapLibreMap, Marker, type StyleSpecification } from '@maplibre/maplibre-react-native';
+import {
+  Bookmark,
+  CalendarDays,
+  Check,
+  CircleCheck,
+  ExternalLink,
+  Globe,
+  LifeBuoy,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Navigation,
+  Phone,
+  Share2,
+  Shirt,
+  ShieldCheck,
+  Ticket,
+  Trophy,
+  Users,
+  X,
+} from 'lucide-react-native';
+import { SportBall } from './SportBall';
+import { BRAND_COLORS, SUPPORT_EMAIL } from '../../lib/brand';
+import { MAP_ATTRIBUTION, MAP_STYLES } from '../../lib/mapTileUrls';
+import { resolveMapMode, useMapStyle } from '../../lib/mapStyle';
+import {
+  cardBadge,
+  contactOptions,
+  detailWhen,
+  facilityLine,
+  feeChip,
+  leagueNight,
+  levelLine,
+  spotsLeft,
+  spotsLine,
+  sportTag,
+  submitLabel,
+  type CardBadgeTone,
+} from '../../lib/sublinkOpenings';
+import { waiverFor } from '../../lib/sublinkWaiver';
+import { claimErrorMessage } from '../../services/sublinkApi';
+import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
+import type { ClaimErrorCode, SportOpening } from '../../types/sublink';
+
+interface Props {
+  opening: SportOpening;
+  now: number;
+  claiming: boolean;
+  saved: boolean;
+  onToggleSave: () => void;
+  onShare: () => void;
+  /** Take the spot having accepted this waiver version; resolves to null or why not. */
+  onJoin: (waiverVersion: string) => Promise<ClaimErrorCode | null>;
+  onClose: () => void;
+}
+
+const RING: Record<CardBadgeTone, string> = { urgent: BRAND_COLORS.urgent, pickup: BRAND_COLORS.lime, league: BRAND_COLORS.navy };
+const BADGE_TEXT: Record<CardBadgeTone, string> = { urgent: '#FFFFFF', league: BRAND_COLORS.lime, pickup: BRAND_COLORS.navy };
+const CONTACT_ICON = { phone: Phone, email: Mail, web: Globe, support: LifeBuoy } as const;
+/** The locked map's zoom: a few streets around the spot. */
+const MAP_ZOOM = 14.5;
+const MAP_H = 210;
+
+/**
+ * The join screen, opened by a card's Claim / Join button (Discover, the urgent row and the map):
+ *   - a map locked on the spot (it can't be moved), with Directions
+ *   - the opening: when, where, spots, level, price, league, team, notes
+ *   - Save, Share and Contact (the organizer's public contact, else SubLink support)
+ *   - the waiver (the league's own, else SubLink's), with "I've read and agree"
+ *   - the button to take the spot, which works only once the waiver is accepted; the claim
+ *     records the waiver version. Once in, it says so and offers Done.
+ */
+export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, saved, onToggleSave, onShare, onJoin, onClose }) => {
+  const styles = useThemedStyles(makeStyles);
+  const { mode: appMode } = useTheme();
+  const mapMode = resolveMapMode(useMapStyle(), appMode);
+  const insets = useSafeAreaInsets();
+  const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState<ClaimErrorCode | null>(null);
+  const [showContact, setShowContact] = useState(false);
+
+  const badge = cardBadge(o);
+  const waiver = waiverFor(o);
+  const contacts = contactOptions(o, SUPPORT_EMAIL);
+  const night = leagueNight(o);
+  const inAlready = !!o.claimed_by_me;
+  const full = !inAlready && spotsLeft(o) === 0;
+  const started = !inAlready && Date.parse(o.starts_at) <= now;
+  const canSubmit = agreed && !claiming && !full && !started;
+  const place = [o.facility.address, o.facility.city].filter(Boolean).join(', ');
+  const center: [number, number] = [o.facility.longitude, o.facility.latitude];
+
+  const submit = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    const why = await onJoin(waiver.version);
+    if (why) {
+      setError(why);
+      // A changed waiver has to be read and accepted again.
+      if (why === 'waiver_changed') setAgreed(false);
+    }
+  };
+
+  const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${o.facility.latitude},${o.facility.longitude}`;
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.screen}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          {/* Map, locked on the spot: no panning or zooming. */}
+          <View style={[styles.map, { height: MAP_H + insets.top }]}>
+            <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <MapLibreMap
+                style={StyleSheet.absoluteFill}
+                mapStyle={MAP_STYLES[mapMode] as string | StyleSpecification}
+                touchRotate={false}
+                touchPitch={false}
+                attribution={false}
+                logo={false}
+                compass={false}
+                scaleBar={false}
+              >
+                <Camera initialViewState={{ center, zoom: MAP_ZOOM }} />
+                <Marker id="join-spot" lngLat={center} anchor="center">
+                  <View style={[styles.pin, { borderColor: RING[badge.tone] }]}>
+                    <SportBall sport={o.sport} size={30} cut={styles.pin.backgroundColor as string} />
+                  </View>
+                </Marker>
+              </MapLibreMap>
+            </View>
+            <TouchableOpacity
+              style={[styles.close, { top: insets.top + 10 }]}
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              hitSlop={8}
+            >
+              <X size={20} color={styles.ink.color} strokeWidth={2.6} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.directions} onPress={() => open(directions)} accessibilityRole="link" accessibilityLabel={`Directions to ${o.facility.name}`}>
+              <Navigation size={14} color={BRAND_COLORS.navy} strokeWidth={2.6} />
+              <Text style={styles.directionsText}>Directions</Text>
+            </TouchableOpacity>
+            <Text style={styles.credit} pointerEvents="none">
+              {MAP_ATTRIBUTION}
+            </Text>
+          </View>
+
+          <View style={styles.body}>
+            <View style={styles.badgeRow}>
+              <View style={[styles.badge, { backgroundColor: RING[badge.tone] }]}>
+                <Text style={[styles.badgeText, { color: BADGE_TEXT[badge.tone] }]}>{badge.label}</Text>
+              </View>
+              <Text style={styles.tag} numberOfLines={1}>
+                {sportTag(o)}
+              </Text>
+            </View>
+            <Text style={styles.title} accessibilityRole="header">
+              {o.title}
+            </Text>
+            <Text style={styles.facility}>{facilityLine(o)}</Text>
+
+            {/* Save · Share · Contact */}
+            <View style={styles.actions}>
+              <TouchableOpacity style={[styles.action, saved && styles.actionOn]} onPress={onToggleSave} accessibilityRole="button" accessibilityState={{ selected: saved }}>
+                <Bookmark size={17} color={saved ? styles.accent.color : styles.body2.color} fill={saved ? styles.accent.color : 'transparent'} strokeWidth={2.2} />
+                <Text style={styles.actionText}>{saved ? 'Saved' : 'Save'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.action} onPress={onShare} accessibilityRole="button">
+                <Share2 size={17} color={styles.body2.color} strokeWidth={2.2} />
+                <Text style={styles.actionText}>Share</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.action, showContact && styles.actionOn]}
+                onPress={() => (contacts.length === 1 && contacts[0].kind !== 'support' ? open(contacts[0].url) : setShowContact(!showContact))}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showContact }}
+              >
+                <MessageCircle size={17} color={styles.body2.color} strokeWidth={2.2} />
+                <Text style={styles.actionText}>Contact</Text>
+              </TouchableOpacity>
+            </View>
+            {showContact ? (
+              <View style={styles.contactBox}>
+                {contacts[0].kind === 'support' ? (
+                  <Text style={styles.contactNote}>This organizer hasn't added a contact. SubLink support can pass your question along.</Text>
+                ) : null}
+                {contacts.map((c) => {
+                  const Icon = CONTACT_ICON[c.kind];
+                  return (
+                    <TouchableOpacity key={c.kind} style={styles.contactRow} onPress={() => open(c.url)} accessibilityRole="link">
+                      <Icon size={17} color={styles.accent.color} strokeWidth={2.3} />
+                      <Text style={styles.contactText}>{c.label}</Text>
+                      <ExternalLink size={14} color={styles.muted.color} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {/* The details */}
+            <View style={styles.info}>
+              <Row icon={CalendarDays} text={detailWhen(o)} sub={night} />
+              <Row icon={MapPin} text={facilityLine(o)} sub={place || null} badge={o.facility.is_verified ? 'Verified' : null} />
+              <Row icon={Users} text={spotsLine(o)} />
+              <Row icon={Trophy} text={levelLine(o)} sub={o.league ? o.league.league_name : null} />
+              <Row icon={Ticket} text={feeChip(o) === 'FREE' ? 'Free' : feeChip(o)} />
+              {o.team_name || o.captain_handle ? (
+                <Row icon={Shirt} text={o.team_name ?? 'Team'} sub={o.captain_handle ? `Posted by @${o.captain_handle.replace(/^@/, '')}` : null} last />
+              ) : null}
+            </View>
+            {o.notes ? (
+              <>
+                <Text style={styles.section}>FROM THE ORGANIZER</Text>
+                <Text style={styles.notes}>{o.notes}</Text>
+              </>
+            ) : null}
+
+            {/* Waiver */}
+            <Text style={styles.section}>WAIVER</Text>
+            <View style={styles.waiver}>
+              <Text style={styles.waiverTitle}>{waiver.title}</Text>
+              {waiver.text ? (
+                <ScrollView style={styles.waiverScroll} nestedScrollEnabled>
+                  <Text style={styles.waiverText}>{waiver.text}</Text>
+                </ScrollView>
+              ) : null}
+              {waiver.url ? (
+                <TouchableOpacity style={styles.waiverLink} onPress={() => open(waiver.url!)} accessibilityRole="link">
+                  <Text style={styles.waiverLinkText}>Read the full waiver</Text>
+                  <ExternalLink size={14} color={styles.accent.color} />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {inAlready ? null : (
+              <Pressable
+                style={styles.agreeRow}
+                onPress={() => setAgreed(!agreed)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: agreed }}
+                hitSlop={6}
+              >
+                <View style={[styles.box, agreed && styles.boxOn]}>{agreed ? <Check size={16} color={BRAND_COLORS.navy} strokeWidth={3.2} /> : null}</View>
+                <Text style={styles.agreeText}>I've read the waiver and agree to it.</Text>
+              </Pressable>
+            )}
+          </View>
+        </ScrollView>
+
+        {/* Fixed at the bottom: the button that takes the spot */}
+        <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {claimErrorMessage(error)}
+            </Text>
+          ) : null}
+          {inAlready ? (
+            <>
+              <View style={styles.inRow} accessibilityLiveRegion="polite">
+                <CircleCheck size={20} color={styles.accent.color} strokeWidth={2.4} />
+                <Text style={styles.inText}>{`You're in. See you ${detailWhen(o).replace(' · ', ' at ')}.`}</Text>
+              </View>
+              <TouchableOpacity style={styles.submit} onPress={onClose} accessibilityRole="button">
+                <Text style={styles.submitText}>Done</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <TouchableOpacity
+              style={[styles.submit, !canSubmit && styles.submitOff]}
+              onPress={() => void submit()}
+              disabled={!canSubmit}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSubmit, busy: claiming }}
+              accessibilityHint={agreed ? undefined : 'Accept the waiver first'}
+            >
+              {claiming ? (
+                <ActivityIndicator color={BRAND_COLORS.navy} />
+              ) : (
+                <Text style={[styles.submitText, !canSubmit && styles.submitTextOff]}>
+                  {full ? 'Full' : started ? 'Already started' : agreed ? submitLabel(o) : `Accept the waiver to ${submitLabel(o).toLowerCase()}`}
+                </Text>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const Row: React.FC<{
+  icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+  text: string;
+  sub?: string | null;
+  badge?: string | null;
+  last?: boolean;
+}> = ({ icon: Icon, text, sub, badge, last }) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={[styles.row, last && styles.rowLast]}>
+      <Icon size={18} color={styles.muted.color} strokeWidth={2.2} />
+      <View style={styles.rowText}>
+        <Text style={styles.rowMain}>{text}</Text>
+        {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
+      </View>
+      {badge ? (
+        <View style={styles.verified}>
+          <ShieldCheck size={13} color={styles.muted.color} strokeWidth={2.2} />
+          <Text style={styles.verifiedText}>{badge}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    ink: { color: c.text },
+    muted: { color: c.textMuted },
+    body2: { color: c.textBody },
+    accent: { color: c.accent },
+    screen: { flex: 1, backgroundColor: c.base },
+
+    map: { backgroundColor: c.surfaceDim, overflow: 'hidden' },
+    pin: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      borderWidth: 4,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOpacity: 0.25,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 4,
+    },
+    close: {
+      position: 'absolute',
+      left: 12,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOpacity: 0.2,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 3,
+    },
+    directions: {
+      position: 'absolute',
+      left: 12,
+      bottom: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      backgroundColor: BRAND_COLORS.lime,
+    },
+    directionsText: { color: BRAND_COLORS.navy, fontSize: 13, fontWeight: '900' },
+    credit: { position: 'absolute', right: 6, bottom: 4, fontSize: 9, color: c.textMuted },
+
+    body: { paddingHorizontal: 16, paddingTop: 14 },
+    badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+    badgeText: { fontSize: 10, fontWeight: '900', letterSpacing: 0.5 },
+    tag: { flex: 1, color: c.textMuted, fontSize: 13, fontWeight: '700' },
+    title: { marginTop: 8, color: c.text, fontSize: 22, fontWeight: '900', lineHeight: 28 },
+    facility: { marginTop: 2, color: c.textSecondary, fontSize: 15 },
+
+    actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
+    action: {
+      flex: 1,
+      height: 42,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    actionOn: { borderColor: c.accent, backgroundColor: c.accentFill },
+    actionText: { color: c.text, fontSize: 14, fontWeight: '800' },
+    contactBox: { marginTop: 8, padding: 12, gap: 4, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+    contactNote: { color: c.textMuted, fontSize: 13, marginBottom: 4 },
+    contactRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+    contactText: { flex: 1, color: c.text, fontSize: 15, fontWeight: '700' },
+
+    info: { marginTop: 16, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, paddingHorizontal: 14 },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    rowLast: { borderBottomWidth: 0 },
+    rowText: { flex: 1, minWidth: 0 },
+    rowMain: { color: c.text, fontSize: 15, fontWeight: '700' },
+    rowSub: { marginTop: 2, color: c.textSecondary, fontSize: 13 },
+    verified: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, height: 22, borderRadius: 7, backgroundColor: c.surfaceDim },
+    verifiedText: { color: c.textMuted, fontSize: 11, fontWeight: '700' },
+
+    section: { marginTop: 20, marginBottom: 8, color: c.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
+    notes: { color: c.textBody, fontSize: 15, lineHeight: 21 },
+    waiver: { borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, padding: 14 },
+    waiverTitle: { color: c.text, fontSize: 15, fontWeight: '900' },
+    waiverScroll: { maxHeight: 180, marginTop: 8 },
+    waiverText: { color: c.textBody, fontSize: 14, lineHeight: 20 },
+    waiverLink: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+    waiverLinkText: { color: c.accent, fontSize: 14, fontWeight: '800' },
+    agreeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingVertical: 4 },
+    box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+    boxOn: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    agreeText: { flex: 1, color: c.text, fontSize: 15, fontWeight: '700' },
+
+    footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.base, gap: 10 },
+    error: { color: BRAND_COLORS.urgent, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+    inRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+    inText: { color: c.text, fontSize: 15, fontWeight: '800', flexShrink: 1 },
+    submit: { height: 52, borderRadius: 999, backgroundColor: BRAND_COLORS.lime, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    submitOff: { backgroundColor: c.surfaceDim, borderWidth: 1, borderColor: c.border },
+    submitText: { color: BRAND_COLORS.navy, fontSize: 17, fontWeight: '900' },
+    submitTextOff: { color: c.textMuted, fontSize: 15, fontWeight: '800' },
+  });

@@ -3,6 +3,7 @@ import { Animated, FlatList, PanResponder, StyleSheet, Text, TouchableOpacity, V
 import { List } from 'lucide-react-native';
 import { DiscoveryMapCanvas } from '../components/discovery/DiscoveryMapCanvas';
 import { OpeningCard } from '../components/sublink/OpeningCard';
+import { OpeningJoinSheet } from '../components/sublink/OpeningJoinSheet';
 import { OpeningMapPins } from '../components/sublink/OpeningMapPins';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
 import { BRAND_COLORS } from '../lib/brand';
@@ -34,7 +35,7 @@ const COLLAPSED_GUESS = 54;
  */
 export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, onShowList }) => {
   const styles = useThemedStyles(makeStyles);
-  const { claiming, saved, toggleSave, now, all, onClaim, onShare, distanceOf } = useOpeningsView(center);
+  const { claiming, saved, toggleSave, now, all, onShare, distanceOf, joining, openJoin, closeJoin, join } = useOpeningsView(center);
   const groups = useMemo(() => facilityGroups(all), [all]);
   // What the map shows, so pins that would overlap share one (worked out again as it zooms).
   const [view, setView] = useState<{ bounds: [number, number, number, number]; width: number; height: number } | null>(null);
@@ -180,7 +181,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
                 now={now}
                 distance={distanceOf(item)}
                 claiming={!!claiming[item.id]}
-                onAction={() => void onClaim(item)}
+                onAction={() => openJoin(item)}
                 saved={!!saved[item.id]}
                 onToggleSave={() => toggleSave(item.id)}
                 onShare={() => onShare(item)}
@@ -192,6 +193,19 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
           />
         </Animated.View>
       </View>
+      {joining ? (
+        <OpeningJoinSheet
+          key={joining.id}
+          opening={joining}
+          now={now}
+          claiming={!!claiming[joining.id]}
+          saved={!!saved[joining.id]}
+          onToggleSave={() => toggleSave(joining.id)}
+          onShare={() => onShare(joining)}
+          onJoin={(waiverVersion) => join(joining, waiverVersion)}
+          onClose={closeJoin}
+        />
+      ) : null}
     </View>
   );
 };

@@ -78,6 +78,26 @@ export interface LeagueSchedule {
   source_url?: string | null;
 }
 
+/** A waiver players accept before they join. A league or rec center can attach its own. */
+export interface Waiver {
+  /** Changes whenever the wording changes; the claim records which version was accepted. */
+  version: string;
+  title: string;
+  /** Plain text, shown in the join screen. */
+  text?: string | null;
+  /** The full document, when it lives on the league's site. */
+  url?: string | null;
+}
+
+/** The organizer's public contact (a league office or rec desk, not a person's own number). */
+export interface OpeningContact {
+  /** e.g. "Westminster Rec Desk" */
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  url?: string | null;
+}
+
 /** One opening: a sub spot, a roster spot or a pickup run. */
 export interface SportOpening {
   id: string;
@@ -106,6 +126,11 @@ export interface SportOpening {
   claimed_by_me?: boolean;
   /** The poster's own photo for the card; when missing, the sport's stock photo is used. */
   photo_url?: string | null;
+  /** Extra details from the poster, shown when joining. */
+  notes?: string | null;
+  /** The league's own waiver; when missing, SubLink's standard waiver is used. */
+  waiver?: Waiver | null;
+  contact?: OpeningContact | null;
   created_at: string;
 }
 
@@ -138,4 +163,5 @@ export interface ClaimResponse {
 }
 
 /** Why a claim didn't go through. */
-export type ClaimErrorCode = 'filled' | 'started' | 'own_opening' | 'not_signed_in' | 'network' | 'unknown';
+/** waiver_changed: the waiver was updated after you read it (the server checks the version). */
+export type ClaimErrorCode = 'filled' | 'started' | 'own_opening' | 'waiver_changed' | 'not_signed_in' | 'network' | 'unknown';

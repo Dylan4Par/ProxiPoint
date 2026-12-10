@@ -464,6 +464,71 @@ export function clusterPins(
   return out.map(({ x: _x, y: _y, ...c }) => ({ ...c, key: c.facilityIds.join('+') }));
 }
 
+const WEEKDAY_LONG = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+
+/** "Tue, Jan 12 · 8:45 PM": the full date, for the join screen. */
+export function detailWhen(o: SportOpening): string {
+  const d = new Date(o.starts_at);
+  return `${WEEKDAYS[d.getDay()]}, ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()} · ${clockLabel(o.starts_at)}`;
+}
+
+/** A league's regular night: "Tuesdays at 7:15 PM · Winter 2027", or null. */
+export function leagueNight(o: SportOpening): string | null {
+  const l = o.league;
+  if (!l) return null;
+  const [h, m] = l.start_time.split(':').map(Number);
+  const clock = `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${WEEKDAY_LONG[l.day_of_week] ?? 'Weekly'} at ${clock}${l.season ? ` · ${l.season}` : ''}`;
+}
+
+/** "1 spot open · female", "6 of 12 spots open", "3 roster spots open", "Full". */
+export function spotsLine(o: SportOpening): string {
+  const left = spotsLeft(o);
+  if (left === 0) return 'Full';
+  const who = o.gender_needed === 'any' ? '' : ` · ${o.gender_needed}`;
+  if (o.opening_type === 'pickup') return `${left} of ${o.spots_total} spots open${who}`;
+  const what = o.opening_type === 'free_agent_roster' ? 'roster spot' : 'spot';
+  return `${left} ${what}${left === 1 ? '' : 's'} open${who}`;
+}
+
+/** "Intermediate · Co-Ed Rec" */
+export function levelLine(o: SportOpening): string {
+  const tier = TIER_PILLS.find((t) => t.id === o.skill_tier)?.label ?? o.skill_tier;
+  return o.division ? `${tier} · ${o.division}` : tier;
+}
+
+/** The join screen's main button: "Claim Spot", "Join Team" or "Join Run". */
+export function submitLabel(o: SportOpening): string {
+  if (o.opening_type === 'free_agent_roster') return 'Join Team';
+  if (o.opening_type === 'pickup') return 'Join Run';
+  return 'Claim Spot';
+}
+
+/**
+ * Ways to reach the organizer, from the opening's public contact (a league office or rec desk).
+ * With none, SubLink support is the way, with the opening named in the email.
+ */
+export function contactOptions(
+  o: SportOpening,
+  supportEmail: string,
+): Array<{ kind: 'phone' | 'email' | 'web' | 'support'; label: string; url: string }> {
+  const c = o.contact;
+  const out: Array<{ kind: 'phone' | 'email' | 'web' | 'support'; label: string; url: string }> = [];
+  const who = c?.name ? ` ${c.name}` : '';
+  if (c?.phone) out.push({ kind: 'phone', label: `Call${who || ' the organizer'}`, url: `tel:${c.phone.replace(/[^0-9+]/g, '')}` });
+  if (c?.email) {
+    const subject = encodeURIComponent(`Question about: ${o.title}`);
+    out.push({ kind: 'email', label: `Email${who || ' the organizer'}`, url: `mailto:${c.email}?subject=${subject}` });
+  }
+  if (c?.url && /^https?:\/\//i.test(c.url)) out.push({ kind: 'web', label: `${c.name ? `${c.name} website` : 'Organizer website'}`, url: c.url });
+  if (out.length === 0) {
+    const subject = encodeURIComponent(`Question about an opening: ${o.title}`);
+    const body = encodeURIComponent(`Opening: ${o.title}\n${openingShareUrl(o.id)}\n\nMy question:\n`);
+    out.push({ kind: 'support', label: 'Email SubLink support', url: `mailto:${supportEmail}?subject=${subject}&body=${body}` });
+  }
+  return out;
+}
+
 /** The corner label on a card's photo. */
 export type CardBadgeTone = 'urgent' | 'league' | 'pickup';
 export function cardBadge(o: SportOpening): { label: string; tone: CardBadgeTone } {
