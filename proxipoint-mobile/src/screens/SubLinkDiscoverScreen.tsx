@@ -8,7 +8,6 @@ import { URGENT_CARD_WIDTH, UrgentSubCarouselCard } from '../components/sublink/
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { localDateKey } from '../lib/sublinkOpenings';
-import { USES_SAMPLE_DATA } from '../services/sublinkApi';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { OpeningSegment } from '../types/sublink';
 
@@ -75,7 +74,6 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         searchOpen={showSearch}
       />
 
-      {USES_SAMPLE_DATA ? <Text style={styles.sampleNote}>Sample openings for now. Live posts arrive with SubLink's server.</Text> : null}
       {loadError ? <Text style={styles.error}>Couldn't load openings. Pull down to try again.</Text> : null}
 
       {/* URGENT SUBS NEEDED (TONIGHT) */}
@@ -144,7 +142,9 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         ListEmptyComponent={
           loading ? null : (
             <Text style={[styles.empty, styles.listItem]}>
-              Nothing open for these filters. Try another day, another tab, or Any distance.
+              {openings.length === 0 && !loadError
+                ? 'No openings posted near you yet. When captains and leagues post subs, roster spots and pickup runs, they show up here.'
+                : 'Nothing open for these filters. Try another day, another tab, or Any distance.'}
             </Text>
           )
         }
@@ -171,7 +171,6 @@ const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.base },
     content: { paddingTop: 4 },
-    sampleNote: { marginHorizontal: 16, marginTop: 10, color: c.textFaint, fontSize: 12 },
     error: { marginHorizontal: 16, marginTop: 8, color: c.red, fontSize: 13 },
     section: {
       marginTop: 22,

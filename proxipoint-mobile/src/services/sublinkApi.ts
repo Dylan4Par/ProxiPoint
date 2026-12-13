@@ -1,18 +1,13 @@
-import { sampleOpenings } from '../lib/sampleOpenings';
-import { withClaim } from '../lib/sublinkOpenings';
 import type { ClaimErrorCode, ClaimResponse, OpeningsResponse, SportOpening } from '../types/sublink';
 
 /**
- * SubLink's API: /api/v1/sublink/...
+ * SubLink's API: /api/v1/sublink/... (contract in overwatchcore-ingest docs/sublink-mvp.md).
  *
- * The backend for these isn't built yet. Until it is, the app runs on sample data
- * (src/lib/sampleOpenings.ts). Set EXPO_PUBLIC_SUBLINK_SAMPLE_DATA=false in .env.local to use the
- * real endpoints once they're deployed.
+ * Until the server has the openings endpoint, it answers 404; the app then shows no openings
+ * (Discover says none are posted yet) rather than an error.
  */
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.callsignsolutions.com';
-
-export const USES_SAMPLE_DATA = process.env.EXPO_PUBLIC_SUBLINK_SAMPLE_DATA !== 'false';
 
 export class ClaimError extends Error {
   code: ClaimErrorCode;
@@ -23,19 +18,12 @@ export class ClaimError extends Error {
   }
 }
 
-// Sample mode keeps its own copy so claims stick until the app restarts.
-let sample: SportOpening[] | null = null;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** GET /api/v1/sublink/openings: open sub spots, roster spots and pickup runs near a point. */
 export async function fetchOpenings(near: { latitude: number; longitude: number }, token: string | null): Promise<SportOpening[]> {
-  if (USES_SAMPLE_DATA) {
-    sample ??= sampleOpenings();
-    await wait(250);
-    return sample;
-  }
   const url = `${API_URL}/api/v1/sublink/openings?lat=${near.latitude}&lng=${near.longitude}`;
   const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  // Not deployed yet: nothing to show, which isn't an error for the player.
+  if (response.status === 404) return [];
   if (!response.ok) throw new Error(`openings: ${response.status}`);
   const body = (await response.json()) as OpeningsResponse;
   return body.openings ?? [];
@@ -48,17 +36,6 @@ export async function fetchOpenings(near: { latitude: number; longitude: number 
  */
 /** Take a spot, recording which waiver version the player accepted (`waiver_version`). */
 export async function claimOpening(id: string, waiverVersion: string, token: string | null): Promise<SportOpening> {
-  if (USES_SAMPLE_DATA) {
-    await wait(600);
-    sample ??= sampleOpenings();
-    const i = sample.findIndex((o) => o.id === id);
-    if (i < 0) throw new ClaimError('unknown');
-    const o = sample[i];
-    if (o.spots_filled >= o.spots_total) throw new ClaimError('filled');
-    if (Date.parse(o.starts_at) <= Date.now()) throw new ClaimError('started');
-    sample[i] = withClaim(o);
-    return sample[i];
-  }
   if (!token) throw new ClaimError('not_signed_in');
   let response: Response;
   try {

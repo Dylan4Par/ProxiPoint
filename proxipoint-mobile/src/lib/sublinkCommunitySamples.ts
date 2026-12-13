@@ -3,9 +3,8 @@ import { sampleReactions } from './postReactions';
 
 /**
  * SubLink's sample communities and posts (until the server has communities): a pool league with a
- * tournament going on, trivia night, a run club and a rec soccer group, plus a pickup call in the
- * existing Dink Crew. Posts with `openingId` point at the sample openings (sampleOpenings.ts), so
- * "Claim Sub Spot" opens the real join screen. Added once, when SubLink starts.
+ * tournament going on, trivia night, a run club and a rec soccer group. Added once, when SubLink
+ * starts. Sub calls (posts with `openingId`) come from real openings once the server posts them.
  */
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -51,17 +50,6 @@ const CHANNELS: Channel[] = [
 
 const POSTS: ChannelPost[] = [
   {
-    id: 'sl-p1',
-    channelId: 'wsc-soccer',
-    author: '@keeperkev',
-    body: "Our keeper's out tonight. Need one sub for the 10:15 game, gloves in the team bag. Claim it below and you're on the roster.",
-    createdAt: minutesAgo(12),
-    upvotes: 9,
-    voted: false,
-    reactions: sampleReactions('sl-p1', 9),
-    openingId: 'sample-2',
-  },
-  {
     id: 'sl-p2',
     channelId: 'fr-pool',
     author: '@dsmpoolleague',
@@ -90,17 +78,6 @@ const POSTS: ChannelPost[] = [
     confirmations: 18,
   },
   {
-    id: 'sl-p4',
-    channelId: 'dink-crew',
-    author: '@dinkcrew',
-    body: 'Thursday night dink run is on. Six spots left, all levels, paddles to borrow. Join below so we know how many courts to hold.',
-    createdAt: minutesAgo(48),
-    upvotes: 14,
-    voted: false,
-    reactions: sampleReactions('sl-p4', 14),
-    openingId: 'sample-5',
-  },
-  {
     id: 'sl-p5',
     channelId: 'erie-runners',
     author: '@erierunclub',
@@ -110,17 +87,6 @@ const POSTS: ChannelPost[] = [
     voted: false,
     reactions: sampleReactions('sl-p5', 22),
     kind: 'chat',
-  },
-  {
-    id: 'sl-p6',
-    channelId: 'wsc-soccer',
-    author: '@netgains',
-    body: 'Winter indoor league starts in two weeks and we have roster spots open for intermediate players. $65 for the season.',
-    createdAt: minutesAgo(180),
-    upvotes: 11,
-    voted: false,
-    reactions: sampleReactions('sl-p6', 11),
-    openingId: 'sample-7',
   },
 ];
 

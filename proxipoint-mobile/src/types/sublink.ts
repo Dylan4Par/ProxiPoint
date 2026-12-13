@@ -2,7 +2,6 @@
  * SubLink's data, as the API sends it (`/api/v1/sublink/...`). Field names are the API's
  * (snake_case) so responses can be used as they come.
  *
- * Until those endpoints exist, src/lib/sampleOpenings.ts fills the same shapes.
  */
 
 /** What kind of opening a post is. */
