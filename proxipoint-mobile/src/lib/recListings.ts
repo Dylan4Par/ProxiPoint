@@ -59,11 +59,13 @@ export function leagueWhere(l: LeagueSignup): string {
   return l.facility?.name ?? l.city ?? 'Location on the city’s page';
 }
 
-/** True when the league plays on the picked day: that weekday, within its season. */
+/**
+ * True when the league plays on the picked day's night of the week, and its season hasn't ended by
+ * then. A season that starts later still counts: you sign up before it starts.
+ */
 export function leaguePlaysOn(l: LeagueSignup, day: string | null): boolean {
   if (day == null) return true;
   if (parseDateKey(day).getDay() !== l.day_of_week) return false;
-  if (l.starts_on && day < l.starts_on) return false;
   if (l.ends_on && day > l.ends_on) return false;
   return true;
 }
