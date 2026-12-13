@@ -64,14 +64,19 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   const recDistance = (f: Facility | null) => (f ? formatDistanceIn(distanceMeters(center, f), units) : null);
   // Rec departments' leagues (League tab) and open play (Pickup tab): signed up for on the city's page.
   const shownLeagues = useMemo(
-    () => (filters.segment === 'league' ? visibleLeagues(leagues, filters, center) : []),
+    () => (filters.segment === 'league' || filters.segment === 'all' ? visibleLeagues(leagues, filters, center) : []),
     [leagues, filters, center],
   );
   const shownPickups = useMemo(
-    () => (filters.segment === 'pickup' ? visibleRecPickups(recPickups, filters, center, now) : []),
+    () => (filters.segment === 'pickup' || filters.segment === 'all' ? visibleRecPickups(recPickups, filters, center, now) : []),
     [recPickups, filters, center, now],
   );
-  const [recShown, setRecShown] = useState(REC_PAGE);
+  // How many of each list show before "Show more" (All shows a few of each).
+  const page = filters.segment === 'all' ? 5 : REC_PAGE;
+  const [leaguesShown, setLeaguesShown] = useState<number | null>(null);
+  const [pickupsShown, setPickupsShown] = useState<number | null>(null);
+  const leagueLimit = leaguesShown ?? page;
+  const pickupLimit = pickupsShown ?? page;
   const [searchOpen, setSearchOpen] = useState(false);
   const showSearch = searchOpen || !!filters.query;
 
@@ -120,37 +125,12 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         <Text style={styles.empty}>{loading ? 'Looking for subs needed tonight…' : 'No urgent subs needed nearby right now.'}</Text>
       )}
 
-      {filters.segment === 'league' && shownLeagues.length ? (
-        <>
-          <Text style={styles.section}>LEAGUE SIGNUPS</Text>
-          <Text style={styles.sectionNote}>From city rec departments. Sign up on the city's site.</Text>
-          {shownLeagues.slice(0, recShown).map((l) => (
-            <View key={l.id} style={[styles.listItem, styles.recItem]}>
-              <RecListingCard
-                sport={l.sport}
-                badge={leagueBadge(l)}
-                tone="league"
-                tag={leagueTag(l)}
-                title={l.league_name}
-                where={[leagueWhere(l), seasonDates(l)].filter(Boolean).join(' · ')}
-                timeTop={WEEKDAY_SHORT[l.day_of_week] ?? ''}
-                timeBottom={clock24(l.start_time)}
-                price={leagueFee(l).replace(/ (per team|free agent)$/, '')}
-                distance={recDistance(l.facility)}
-                url={l.source_url}
-                actionLabel="Sign up"
-                facility={l.facility}
-              />
-            </View>
-          ))}
-        </>
-      ) : null}
-
-      {filters.segment === 'pickup' && shownPickups.length ? (
+      {/* Rec centers' open play (Pickup and All tabs): the city's page has the details. */}
+      {shownPickups.length ? (
         <>
           <Text style={styles.section}>REC CENTER OPEN PLAY</Text>
           <Text style={styles.sectionNote}>Drop-in sessions run by city rec centers. Check the city's page before you go.</Text>
-          {shownPickups.slice(0, recShown).map((p) => (
+          {shownPickups.slice(0, pickupLimit).map((p) => (
             <View key={p.id} style={[styles.listItem, styles.recItem]}>
               <RecListingCard
                 sport={p.sport}
@@ -169,17 +149,37 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
               />
             </View>
           ))}
+          <ShowMore total={shownPickups.length} limit={pickupLimit} onMore={() => setPickupsShown(pickupLimit + REC_PAGE)} styles={styles} />
         </>
       ) : null}
 
-      {(() => {
-        const total = filters.segment === 'league' ? shownLeagues.length : filters.segment === 'pickup' ? shownPickups.length : 0;
-        return total > recShown ? (
-          <TouchableOpacity style={styles.more} onPress={() => setRecShown(recShown + REC_PAGE)} accessibilityRole="button">
-            <Text style={styles.moreText}>Show {Math.min(REC_PAGE, total - recShown)} more of {total - recShown}</Text>
-          </TouchableOpacity>
-        ) : null;
-      })()}
+      {/* Rec departments' leagues (League and All tabs): signed up for on the city's page. */}
+      {shownLeagues.length ? (
+        <>
+          <Text style={styles.section}>LEAGUE SIGNUPS</Text>
+          <Text style={styles.sectionNote}>From city rec departments. Sign up on the city's site.</Text>
+          {shownLeagues.slice(0, leagueLimit).map((l) => (
+            <View key={l.id} style={[styles.listItem, styles.recItem]}>
+              <RecListingCard
+                sport={l.sport}
+                badge={leagueBadge(l)}
+                tone="league"
+                tag={leagueTag(l)}
+                title={l.league_name}
+                where={[leagueWhere(l), seasonDates(l)].filter(Boolean).join(' · ')}
+                timeTop={WEEKDAY_SHORT[l.day_of_week] ?? ''}
+                timeBottom={clock24(l.start_time)}
+                price={leagueFee(l).replace(/ (per team|free agent)$/, '')}
+                distance={recDistance(l.facility)}
+                url={l.source_url}
+                actionLabel="Sign up"
+                facility={l.facility}
+              />
+            </View>
+          ))}
+          <ShowMore total={shownLeagues.length} limit={leagueLimit} onMore={() => setLeaguesShown(leagueLimit + REC_PAGE)} styles={styles} />
+        </>
+      ) : null}
 
       <Text style={styles.section}>{LIST_TITLE[filters.segment]}</Text>
     </View>
@@ -226,7 +226,9 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
                 ? 'No free-agent rosters posted near you yet.'
                 : filters.segment === 'pickup' && shownPickups.length
                   ? 'No pickup runs posted near you yet.'
-                  : openings.length === 0 && !loadError
+                  : filters.segment === 'all' && (shownLeagues.length || shownPickups.length)
+                    ? 'No sub spots or pickup runs posted near you yet.'
+                    : openings.length === 0 && !loadError
                     ? 'No openings posted near you yet. When captains and leagues post subs, roster spots and pickup runs, they show up here.'
                     : 'Nothing open for these filters. Try another day, another tab, or Any distance.'}
             </Text>
@@ -250,6 +252,16 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
     </View>
   );
 };
+
+/** "Show 15 more of 22" under a rec list, when there are more. */
+const ShowMore: React.FC<{ total: number; limit: number; onMore: () => void; styles: ReturnType<typeof makeStyles> }> = ({ total, limit, onMore, styles }) =>
+  total > limit ? (
+    <TouchableOpacity style={styles.more} onPress={onMore} accessibilityRole="button">
+      <Text style={styles.moreText}>
+        Show {Math.min(REC_PAGE, total - limit)} more of {total - limit}
+      </Text>
+    </TouchableOpacity>
+  ) : null;
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({

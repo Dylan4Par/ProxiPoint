@@ -44,12 +44,12 @@ test('labels', () => {
   assert.equal(leagueFee(league({ fee_cents: null })), '');
 });
 
-test('a league plays on its weekday within its season', () => {
+test('a picked day matches a league by its night, until its season ends', () => {
   const l = league({});
   assert.ok(leaguePlaysOn(l, null));
   assert.ok(leaguePlaysOn(l, '2027-03-16')); // a Tuesday, first night
   assert.ok(!leaguePlaysOn(l, '2027-03-17')); // Wednesday
-  assert.ok(!leaguePlaysOn(l, '2027-03-09')); // Tuesday before the season
+  assert.ok(leaguePlaysOn(l, '2027-01-05')); // a Tuesday before the season: signups are open
   assert.ok(!leaguePlaysOn(l, '2027-05-18')); // Tuesday after it
 });
 
