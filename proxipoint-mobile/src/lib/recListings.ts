@@ -1,0 +1,128 @@
+import { distanceMeters, localDateKey, parseDateKey, sportName } from './sublinkOpenings';
+import type { LeagueSignup, OpeningFilterState, RecPickup } from '../types/sublink';
+
+/**
+ * Rec-department listings on Discover: league signups (League tab) and open play (Pickup tab).
+ * They come from the weekly rec-site pull and link to the city's own page; they're filtered by
+ * Discover's sport, day, level, distance and search, but never claimed in SubLink.
+ */
+
+const WEEKDAY_PLURAL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "18:30" -> "6:30 PM" */
+export function clock24(t: string): string {
+  const [h, m] = t.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return t;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** "Tuesdays · 6:00 PM" */
+export function leagueNightLine(l: LeagueSignup): string {
+  return `${WEEKDAY_PLURAL[l.day_of_week] ?? ''} · ${clock24(l.start_time)}`;
+}
+
+/** "Mar 16 – May 11", "Starts Mar 16", or "" with no dates. */
+export function seasonDates(l: LeagueSignup): string {
+  const fmt = (key: string) => {
+    const d = parseDateKey(key);
+    return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  };
+  if (l.starts_on && l.ends_on && l.ends_on !== l.starts_on) return `${fmt(l.starts_on)} – ${fmt(l.ends_on)}`;
+  if (l.starts_on) return `Starts ${fmt(l.starts_on)}`;
+  return '';
+}
+
+/** "$500 per team", "$80 free agent", "Free", or "" when the site lists no fee. */
+export function leagueFee(l: LeagueSignup): string {
+  if (l.fee_cents == null) return '';
+  if (l.fee_cents === 0) return 'Free';
+  const dollars = l.fee_cents / 100;
+  const amount = `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
+  if (l.entry === 'team') return `${amount} per team`;
+  if (l.entry === 'free_agent') return `${amount} free agent`;
+  return amount;
+}
+
+/** The card's top-left badge. */
+export function leagueBadge(l: LeagueSignup): string {
+  return l.entry === 'free_agent' ? 'FREE AGENTS' : 'LEAGUE';
+}
+
+/** "#Softball · Men's Rec" */
+export function leagueTag(l: LeagueSignup): string {
+  return `#${sportName(l.sport).replace(/\s+/g, '')}${l.division ? ` · ${l.division}` : ''}`;
+}
+
+/** Facility (or city) line. */
+export function leagueWhere(l: LeagueSignup): string {
+  return l.facility?.name ?? l.city ?? 'Location on the city’s page';
+}
+
+/** True when the league plays on the picked day: that weekday, within its season. */
+export function leaguePlaysOn(l: LeagueSignup, day: string | null): boolean {
+  if (day == null) return true;
+  if (parseDateKey(day).getDay() !== l.day_of_week) return false;
+  if (l.starts_on && day < l.starts_on) return false;
+  if (l.ends_on && day > l.ends_on) return false;
+  return true;
+}
+
+function matchesWords(parts: Array<string | null | undefined>, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).map((w) => w.replace(/^#+/, '')).filter(Boolean);
+  if (!words.length) return true;
+  const hay = parts.filter(Boolean).join(' ').toLowerCase().replace(/#/g, '');
+  return words.every((w) => hay.includes(w));
+}
+
+/** Gender filter: a co-ed league suits anyone; Men's/Women's match male/female. */
+function genderOk(l: LeagueSignup, f: OpeningFilterState): boolean {
+  if (f.gender === 'any' || !l.gender || l.gender === 'coed') return true;
+  return (f.gender === 'male' && l.gender === 'men') || (f.gender === 'female' && l.gender === 'women');
+}
+
+/** League signups for Discover's League tab, nearest first, with the filters applied. */
+export function visibleLeagues(
+  all: LeagueSignup[],
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+): LeagueSignup[] {
+  const dist = (l: LeagueSignup) => (l.facility && center ? distanceMeters(center, l.facility) : null);
+  return all
+    .filter((l) => {
+      if (f.sport !== 'all' && l.sport !== f.sport) return false;
+      if (f.tier !== 'all' && l.skill_tier !== f.tier) return false;
+      if (!genderOk(l, f)) return false;
+      if (!leaguePlaysOn(l, f.day)) return false;
+      if (f.maxDistanceMeters != null) {
+        const d = dist(l);
+        if (d == null || d > f.maxDistanceMeters) return false;
+      }
+      return matchesWords([l.sport, sportName(l.sport), l.league_name, l.division, l.season, l.facility?.name, l.city], f.query);
+    })
+    .sort((a, b) => {
+      const da = dist(a);
+      const db = dist(b);
+      if (da != null && db != null && Math.abs(da - db) > 500) return da - db;
+      if ((da == null) !== (db == null)) return da == null ? 1 : -1;
+      return (a.starts_on ?? '9999').localeCompare(b.starts_on ?? '9999') || a.league_name.localeCompare(b.league_name);
+    });
+}
+
+/** Open play for Discover's Pickup tab: upcoming, soonest first, with the filters applied. */
+export function visibleRecPickups(
+  all: RecPickup[],
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+  now: number,
+): RecPickup[] {
+  return all
+    .filter((p) => {
+      if (Date.parse(p.ends_at) <= now) return false;
+      if (f.sport !== 'all' && p.sport !== f.sport) return false;
+      if (f.day != null && localDateKey(Date.parse(p.starts_at)) !== f.day) return false;
+      if (f.maxDistanceMeters != null && center && distanceMeters(center, p.facility) > f.maxDistanceMeters) return false;
+      return matchesWords([p.sport, sportName(p.sport), p.title, p.facility.name, p.facility.city], f.query);
+    })
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+}

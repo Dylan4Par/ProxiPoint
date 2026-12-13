@@ -1,4 +1,13 @@
-import type { ClaimErrorCode, ClaimResponse, OpeningsResponse, SportOpening } from '../types/sublink';
+import type {
+  ClaimErrorCode,
+  ClaimResponse,
+  LeagueSignup,
+  LeaguesResponse,
+  OpeningsResponse,
+  RecPickup,
+  RecPickupsResponse,
+  SportOpening,
+} from '../types/sublink';
 
 /**
  * SubLink's API: /api/v1/sublink/... (contract in overwatchcore-ingest docs/sublink-mvp.md).
@@ -27,6 +36,32 @@ export async function fetchOpenings(near: { latitude: number; longitude: number 
   if (!response.ok) throw new Error(`openings: ${response.status}`);
   const body = (await response.json()) as OpeningsResponse;
   return body.openings ?? [];
+}
+
+/** How far the rec listings are fetched: Discover's distance filter narrows them on the phone. */
+const REC_RADIUS_M = 200_000;
+
+/**
+ * GET /api/v1/sublink/leagues: rec-department league signups near a point (the League tab).
+ * A server without the endpoint yet (404) means none, like the openings.
+ */
+export async function fetchLeagueSignups(near: { latitude: number; longitude: number }): Promise<LeagueSignup[]> {
+  const url = `${API_URL}/api/v1/sublink/leagues?lat=${near.latitude}&lng=${near.longitude}&radius_m=${REC_RADIUS_M}`;
+  const response = await fetch(url);
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error(`leagues: ${response.status}`);
+  const body = (await response.json()) as LeaguesResponse;
+  return body.leagues ?? [];
+}
+
+/** GET /api/v1/sublink/rec-pickups: rec centers' open play and drop-ins near a point (the Pickup tab). */
+export async function fetchRecPickups(near: { latitude: number; longitude: number }): Promise<RecPickup[]> {
+  const url = `${API_URL}/api/v1/sublink/rec-pickups?lat=${near.latitude}&lng=${near.longitude}&radius_m=${REC_RADIUS_M}`;
+  const response = await fetch(url);
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error(`rec pickups: ${response.status}`);
+  const body = (await response.json()) as RecPickupsResponse;
+  return body.pickups ?? [];
 }
 
 /**

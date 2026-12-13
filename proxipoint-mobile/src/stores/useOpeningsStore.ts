@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { claimOpening, ClaimError, fetchOpenings } from '../services/sublinkApi';
+import { claimOpening, ClaimError, fetchLeagueSignups, fetchOpenings, fetchRecPickups } from '../services/sublinkApi';
 import { DEFAULT_OPENING_FILTERS, withClaim } from '../lib/sublinkOpenings';
 import { useAuthStore } from './useAuthStore';
-import type { ClaimErrorCode, OpeningFilterState, SportOpening } from '../types/sublink';
+import type { ClaimErrorCode, LeagueSignup, OpeningFilterState, RecPickup, SportOpening } from '../types/sublink';
 
 /**
  * SubLink openings and Discover's filters. Separate from useDiscoveryStore (ProxiPoint's Points),
@@ -11,6 +11,9 @@ import type { ClaimErrorCode, OpeningFilterState, SportOpening } from '../types/
  */
 interface OpeningsState {
   openings: SportOpening[];
+  /** Rec-department league signups (League tab) and open play (Pickup tab), from the weekly pull. */
+  leagues: LeagueSignup[];
+  recPickups: RecPickup[];
   loading: boolean;
   loadError: string | null;
   filters: OpeningFilterState;
@@ -40,6 +43,8 @@ async function tokenOrNull(): Promise<string | null> {
 
 export const useOpeningsStore = create<OpeningsState>((set, get) => ({
   openings: [],
+  leagues: [],
+  recPickups: [],
   loading: false,
   loadError: null,
   filters: DEFAULT_OPENING_FILTERS,
@@ -69,10 +74,19 @@ export const useOpeningsStore = create<OpeningsState>((set, get) => ({
 
   load: async (near) => {
     set({ loading: true, loadError: null });
+    // The rec listings load alongside; if they fail, the openings still show (and vice versa).
+    const rec = Promise.allSettled([fetchLeagueSignups(near), fetchRecPickups(near)]).then(([leagues, pickups]) => {
+      set({
+        ...(leagues.status === 'fulfilled' ? { leagues: leagues.value } : {}),
+        ...(pickups.status === 'fulfilled' ? { recPickups: pickups.value } : {}),
+      });
+    });
     try {
       const openings = await fetchOpenings(near, await tokenOrNull());
+      await rec;
       set({ openings, loading: false });
     } catch (error) {
+      await rec;
       set({ loading: false, loadError: error instanceof Error ? error.message : 'Could not load openings' });
     }
   },
