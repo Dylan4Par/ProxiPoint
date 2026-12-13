@@ -164,3 +164,58 @@ export interface ClaimResponse {
 /** Why a claim didn't go through. */
 /** waiver_changed: the waiver was updated after you read it (the server checks the version). */
 export type ClaimErrorCode = 'filled' | 'started' | 'own_opening' | 'waiver_changed' | 'not_signed_in' | 'network' | 'unknown';
+
+/**
+ * A rec department's league, as the weekly rec-site pull lists it (GET /api/v1/sublink/leagues).
+ * People sign up on the city's own page (`source_url`); it's never claimed in SubLink.
+ * One row is one division on one night: a league with two nights comes as two.
+ */
+export interface LeagueSignup {
+  id: string;
+  league_name: string;
+  /** e.g. "Spring 2027" */
+  season: string;
+  sport: SportSlug;
+  /** e.g. "Men's Rec", "Co-Ed Intermediate · Free Agents" */
+  division: string;
+  skill_tier: SkillTier;
+  /** 0 = Sunday … 6 = Saturday */
+  day_of_week: number;
+  /** Local time, "18:30" */
+  start_time: string;
+  /** "2027-03-16" */
+  starts_on: string | null;
+  ends_on: string | null;
+  /** Registration fee in cents, as listed; null when the site shows none. */
+  fee_cents: number | null;
+  entry: 'team' | 'free_agent' | 'individual' | null;
+  gender: 'coed' | 'men' | 'women' | null;
+  city: string | null;
+  source_url: string | null;
+  /** Where it plays; null when the city didn't say. */
+  facility: Facility | null;
+  distance_m: number | null;
+}
+
+/** A rec center's open play or drop-in session (GET /api/v1/sublink/rec-pickups). */
+export interface RecPickup {
+  id: string;
+  title: string;
+  sport: SportSlug;
+  /** ISO 8601 with offset */
+  starts_at: string;
+  ends_at: string;
+  source_url: string | null;
+  facility: Facility;
+  distance_m: number | null;
+}
+
+/** GET /api/v1/sublink/leagues */
+export interface LeaguesResponse {
+  leagues: LeagueSignup[];
+}
+
+/** GET /api/v1/sublink/rec-pickups */
+export interface RecPickupsResponse {
+  pickups: RecPickup[];
+}
