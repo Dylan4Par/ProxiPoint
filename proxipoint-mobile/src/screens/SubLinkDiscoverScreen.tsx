@@ -3,13 +3,13 @@ import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import { DiscoverAppHeader } from '../components/sublink/DiscoverAppHeader';
 import { OpeningCard } from '../components/sublink/OpeningCard';
 import { OpeningJoinSheet } from '../components/sublink/OpeningJoinSheet';
-import { RecListingCard } from '../components/sublink/RecListingCard';
+import { LeagueCard, PickupCard } from '../components/sublink/recCards';
 import { TopFilterHeader } from '../components/sublink/TopFilterHeader';
 import { URGENT_CARD_WIDTH, UrgentSubCarouselCard } from '../components/sublink/UrgentSubCarouselCard';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
-import { clock24, leagueBadge, leagueFee, leagueTag, leagueWhere, seasonDates, visibleLeagues, visibleRecPickups } from '../lib/recListings';
-import { clockLabel, dayLabel, distanceMeters, localDateKey, sportName } from '../lib/sublinkOpenings';
+import { recForTab } from '../lib/recListings';
+import { distanceMeters, localDateKey } from '../lib/sublinkOpenings';
 import { formatDistanceIn, useUnits } from '../lib/units';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { Facility, OpeningSegment } from '../types/sublink';
@@ -31,7 +31,6 @@ interface Props {
 
 /** Rec listings shown before "Show more". */
 const REC_PAGE = 15;
-const WEEKDAY_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 /** The list's heading for each tab. */
 const LIST_TITLE: Record<OpeningSegment, string> = {
@@ -62,14 +61,10 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
     useOpeningsView(center);
   const units = useUnits();
   const recDistance = (f: Facility | null) => (f ? formatDistanceIn(distanceMeters(center, f), units) : null);
-  // Rec departments' leagues (League tab) and open play (Pickup tab): signed up for on the city's page.
-  const shownLeagues = useMemo(
-    () => (filters.segment === 'league' || filters.segment === 'all' ? visibleLeagues(leagues, filters, center) : []),
-    [leagues, filters, center],
-  );
-  const shownPickups = useMemo(
-    () => (filters.segment === 'pickup' || filters.segment === 'all' ? visibleRecPickups(recPickups, filters, center, now) : []),
-    [recPickups, filters, center, now],
+  // Rec departments' open play (Pickup, All) and leagues (League, All): signed up for on the city's page.
+  const { leagues: shownLeagues, pickups: shownPickups } = useMemo(
+    () => recForTab(leagues, recPickups, filters, center, now),
+    [leagues, recPickups, filters, center, now],
   );
   // How many of each list show before "Show more" (All shows a few of each).
   const page = filters.segment === 'all' ? 5 : REC_PAGE;
@@ -80,7 +75,9 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const showSearch = searchOpen || !!filters.query;
 
-  const mapCount = urgent.length + list.length;
+  // The map shows the openings and the rec listings that have a place.
+  const recPlaces = [...shownPickups.map((p) => p.facility), ...shownLeagues.flatMap((l) => (l.facility ? [l.facility] : []))];
+  const mapCount = urgent.length + list.length + recPlaces.length;
   // The urgent row is for tonight's subs: only on All and Sub Spots, and only for today (or any day).
   const showUrgent =
     (filters.segment === 'all' || filters.segment === 'sub') && (filters.day == null || filters.day === localDateKey(now));
@@ -93,7 +90,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         placeLabel={placeLabel}
         onPickLocation={onPickLocation}
         count={mapCount}
-        onOpenMap={() => onOpenMap([...urgent, ...list].map((o) => o.facility))}
+        onOpenMap={() => onOpenMap([...[...urgent, ...list].map((o) => o.facility), ...recPlaces])}
         now={now}
         searchOpen={showSearch}
       />
@@ -132,21 +129,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
           <Text style={styles.sectionNote}>Drop-in sessions run by city rec centers. Check the city's page before you go.</Text>
           {shownPickups.slice(0, pickupLimit).map((p) => (
             <View key={p.id} style={[styles.listItem, styles.recItem]}>
-              <RecListingCard
-                sport={p.sport}
-                badge="OPEN PLAY"
-                tone="pickup"
-                tag={`#${sportName(p.sport).replace(/\s+/g, '')}`}
-                title={p.title}
-                where={p.facility.name}
-                timeTop={dayLabel(p.starts_at, now)}
-                timeBottom={clockLabel(p.starts_at)}
-                price=""
-                distance={recDistance(p.facility)}
-                url={p.source_url}
-                actionLabel="Details"
-                facility={p.facility}
-              />
+              <PickupCard pickup={p} now={now} distance={recDistance(p.facility)} />
             </View>
           ))}
           <ShowMore total={shownPickups.length} limit={pickupLimit} onMore={() => setPickupsShown(pickupLimit + REC_PAGE)} styles={styles} />
@@ -160,21 +143,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
           <Text style={styles.sectionNote}>From city rec departments. Sign up on the city's site.</Text>
           {shownLeagues.slice(0, leagueLimit).map((l) => (
             <View key={l.id} style={[styles.listItem, styles.recItem]}>
-              <RecListingCard
-                sport={l.sport}
-                badge={leagueBadge(l)}
-                tone="league"
-                tag={leagueTag(l)}
-                title={l.league_name}
-                where={[leagueWhere(l), seasonDates(l)].filter(Boolean).join(' · ')}
-                timeTop={WEEKDAY_SHORT[l.day_of_week] ?? ''}
-                timeBottom={clock24(l.start_time)}
-                price={leagueFee(l).replace(/ (per team|free agent)$/, '')}
-                distance={recDistance(l.facility)}
-                url={l.source_url}
-                actionLabel="Sign up"
-                facility={l.facility}
-              />
+              <LeagueCard league={l} distance={recDistance(l.facility)} />
             </View>
           ))}
           <ShowMore total={shownLeagues.length} limit={leagueLimit} onMore={() => setLeaguesShown(leagueLimit + REC_PAGE)} styles={styles} />

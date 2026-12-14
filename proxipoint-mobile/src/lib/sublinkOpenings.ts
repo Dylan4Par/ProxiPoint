@@ -393,14 +393,28 @@ export function isUnderTwoHours(o: SportOpening, now: number): boolean {
  * The map's pins: one per facility, with its openings in list order. The pin's color follows the
  * most pressing one there: a sub (orange), else a pickup run (lime), else a league roster (navy).
  */
-export function facilityGroups(
-  openings: SportOpening[],
-): Array<{ facility: SportOpening['facility']; openings: SportOpening[]; tone: CardBadgeTone }> {
-  const byId = new Map<string, { facility: SportOpening['facility']; openings: SportOpening[]; tone: CardBadgeTone }>();
+/**
+ * Anything with a sport at a place can be a map pin: openings, and the rec departments' league
+ * signups and open play. `pinTone` sets its pin color; an opening's comes from its card badge.
+ */
+export interface MapPinItem {
+  id: string;
+  sport: string;
+  title: string;
+  facility: SportOpening['facility'];
+  pinTone?: CardBadgeTone;
+}
+
+const toneOf = (o: MapPinItem): CardBadgeTone => o.pinTone ?? cardBadge(o as SportOpening).tone;
+
+export function facilityGroups<T extends MapPinItem = SportOpening>(
+  openings: T[],
+): Array<{ facility: SportOpening['facility']; openings: T[]; tone: CardBadgeTone }> {
+  const byId = new Map<string, { facility: SportOpening['facility']; openings: T[]; tone: CardBadgeTone }>();
   for (const o of openings) {
-    const g = byId.get(o.facility.id) ?? { facility: o.facility, openings: [], tone: 'league' as CardBadgeTone };
+    const g = byId.get(o.facility.id) ?? { facility: o.facility, openings: [] as T[], tone: 'league' as CardBadgeTone };
     g.openings.push(o);
-    const t = cardBadge(o).tone;
+    const t = toneOf(o);
     if (t === 'urgent' || (t === 'pickup' && g.tone === 'league')) g.tone = t;
     byId.set(o.facility.id, g);
   }
@@ -408,13 +422,13 @@ export function facilityGroups(
 }
 
 /** A map pin after grouping: one or more facilities close enough on screen to share it. */
-export interface PinCluster {
+export interface PinCluster<T extends MapPinItem = SportOpening> {
   /** Stable while the same facilities are in it. */
   key: string;
   latitude: number;
   longitude: number;
   facilityIds: string[];
-  openings: SportOpening[];
+  openings: T[];
   /** Each sport once, in list order: the pin shows them in turn. */
   sports: string[];
   tone: CardBadgeTone;
@@ -425,12 +439,12 @@ export interface PinCluster {
  * ([west, south, east, north]) and `size` its size in screen points; pins closer than `radius`
  * points join the first pin they're near (it keeps its spot). With no bounds yet, nothing groups.
  */
-export function clusterPins(
-  groups: ReturnType<typeof facilityGroups>,
+export function clusterPins<T extends MapPinItem = SportOpening>(
+  groups: Array<{ facility: SportOpening['facility']; openings: T[]; tone: CardBadgeTone }>,
   bounds: [number, number, number, number] | null,
   size: { width: number; height: number },
   radius = 46,
-): PinCluster[] {
+): Array<PinCluster<T>> {
   const toXY = (lat: number, lng: number) =>
     bounds && bounds[2] !== bounds[0] && bounds[3] !== bounds[1]
       ? {
@@ -438,7 +452,7 @@ export function clusterPins(
           y: ((bounds[3] - lat) / (bounds[3] - bounds[1])) * size.height,
         }
       : null;
-  const out: Array<PinCluster & { x: number | null; y: number | null }> = [];
+  const out: Array<PinCluster<T> & { x: number | null; y: number | null }> = [];
   for (const g of groups) {
     const p = toXY(g.facility.latitude, g.facility.longitude);
     const near = p ? out.find((c) => c.x != null && c.y != null && Math.hypot(c.x - p.x, c.y - p.y) < radius) : undefined;

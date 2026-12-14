@@ -6,8 +6,11 @@ import { OpeningCard } from '../components/sublink/OpeningCard';
 import { OpeningJoinSheet } from '../components/sublink/OpeningJoinSheet';
 import { OpeningMapPins } from '../components/sublink/OpeningMapPins';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
+import { LeagueCard, PickupCard } from '../components/sublink/recCards';
 import { BRAND_COLORS } from '../lib/brand';
-import { clusterPins, facilityGroups, type PinCluster } from '../lib/sublinkOpenings';
+import { isRecMapItem, recForTab, recMapItems, type RecMapItem } from '../lib/recListings';
+import { clusterPins, distanceMeters, facilityGroups, type MapPinItem, type PinCluster } from '../lib/sublinkOpenings';
+import { formatDistanceIn, useUnits } from '../lib/units';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SportOpening } from '../types/sublink';
 
@@ -35,8 +38,17 @@ const COLLAPSED_GUESS = 54;
  */
 export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, onShowList }) => {
   const styles = useThemedStyles(makeStyles);
-  const { claiming, saved, toggleSave, now, all, onShare, distanceOf, joining, openJoin, closeJoin, join } = useOpeningsView(center);
-  const groups = useMemo(() => facilityGroups(all), [all]);
+  const { claiming, saved, toggleSave, now, all: openings, leagues, recPickups, filters, onShare, distanceOf, joining, openJoin, closeJoin, join } =
+    useOpeningsView(center);
+  const units = useUnits();
+  // The openings plus the rec departments' open play and leagues Discover shows (same tab and
+  // filters), each at its place. Rec cards link out to the city's page; they're never claimed.
+  const rec = useMemo(() => {
+    const { leagues: l, pickups: p } = recForTab(leagues, recPickups, filters, center, now);
+    return recMapItems(l, p);
+  }, [leagues, recPickups, filters, center, now]);
+  const all = useMemo<Array<SportOpening | RecMapItem>>(() => [...openings, ...rec], [openings, rec]);
+  const groups = useMemo(() => facilityGroups<MapPinItem & (SportOpening | RecMapItem)>(all), [all]);
   // What the map shows, so pins that would overlap share one (worked out again as it zooms).
   const [view, setView] = useState<{ bounds: [number, number, number, number]; width: number; height: number } | null>(null);
   const clusters = useMemo(
@@ -53,7 +65,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
   const [mode, setMode] = useState<SheetMode>('half');
   // Collapsed shows exactly the header (grabber and title), so no card peeks out below it.
   const [headH, setHeadH] = useState(COLLAPSED_GUESS);
-  const listRef = useRef<FlatList<SportOpening>>(null);
+  const listRef = useRef<FlatList<SportOpening | RecMapItem>>(null);
 
   // Picked facilities that no longer have openings (filters changed) drop out; none left: all.
   const pickedGroups = groups.filter((g) => picked.includes(g.facility.id));
@@ -88,7 +100,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
     }),
   ).current;
 
-  const pickPin = (c: PinCluster) => {
+  const pickPin = (c: PinCluster<MapPinItem>) => {
     setPicked(c.facilityIds);
     if (mode === 'collapsed') setMode('half');
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -99,7 +111,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
     }
   };
 
-  const showOnMap = (o: SportOpening) => {
+  const showOnMap = (o: SportOpening | RecMapItem) => {
     setPicked([o.facility.id]);
     setFocus({ latitude: o.facility.latitude, longitude: o.facility.longitude, key: Date.now() });
     if (mode === 'full') setMode('half');
@@ -108,10 +120,10 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
   const title = pickedGroups.length === 1
     ? pickedGroups[0].facility.name
     : pickedGroups.length > 1
-      ? `${shown.length} openings at ${pickedGroups.length} places`
+      ? `${shown.length} at ${pickedGroups.length} places`
       : all.length === 1
-      ? '1 opening'
-      : `${all.length} openings`;
+      ? '1 on the map'
+      : `${all.length} on the map`;
 
   return (
     <View style={styles.screen}>
@@ -119,7 +131,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
         <View style={styles.barText}>
           <Text style={styles.barTitle}>Explore Map</Text>
           <Text style={styles.barSub} numberOfLines={1}>
-            {`${all.length === 1 ? '1 opening' : `${all.length} openings`} · ${placeLabel} · Discover's filters`}
+            {`${all.length} on the map · ${placeLabel} · Discover's filters`}
           </Text>
         </View>
         <TouchableOpacity style={styles.listButton} onPress={onShowList} accessibilityRole="button" accessibilityLabel="Show the list on Discover">
@@ -175,7 +187,25 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
             keyExtractor={(o) => o.id}
             contentContainerStyle={styles.list}
             ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-            renderItem={({ item }) => (
+            renderItem={({ item }) =>
+              isRecMapItem(item) ? (
+                item.kind === 'league' ? (
+                  <LeagueCard
+                    league={item.league}
+                    distance={formatDistanceIn(distanceMeters(center, item.facility), units)}
+                    onPress={() => showOnMap(item)}
+                    selected={picked.length === 1 && item.facility.id === picked[0]}
+                  />
+                ) : (
+                  <PickupCard
+                    pickup={item.pickup}
+                    now={now}
+                    distance={formatDistanceIn(distanceMeters(center, item.facility), units)}
+                    onPress={() => showOnMap(item)}
+                    selected={picked.length === 1 && item.facility.id === picked[0]}
+                  />
+                )
+              ) : (
               <OpeningCard
                 opening={item}
                 now={now}

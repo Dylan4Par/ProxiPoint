@@ -3,7 +3,7 @@ import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { Marker } from '@maplibre/maplibre-react-native';
 import { SportBall } from './SportBall';
 import { BRAND_COLORS } from '../../lib/brand';
-import type { CardBadgeTone, PinCluster } from '../../lib/sublinkOpenings';
+import type { CardBadgeTone, MapPinItem, PinCluster } from '../../lib/sublinkOpenings';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 
 /** Pin ring color: subs orange, pickup lime, league navy (the same as the cards' corner labels). */
@@ -23,10 +23,10 @@ const CYCLE_MS = 1000;
  * With Reduce Motion on, pins hold on their first sport.
  */
 export const OpeningMapPins: React.FC<{
-  clusters: PinCluster[];
+  clusters: Array<PinCluster<MapPinItem>>;
   /** Facilities picked (from a pin or a card); the pin holding them is drawn picked. */
   pickedFacilityIds: string[];
-  onPress: (cluster: PinCluster) => void;
+  onPress: (cluster: PinCluster<MapPinItem>) => void;
 }> = ({ clusters, pickedFacilityIds, onPress }) => {
   const styles = useThemedStyles(makeStyles);
   const [tick, setTick] = useState(0);
@@ -52,7 +52,7 @@ export const OpeningMapPins: React.FC<{
     return () => clearInterval(timer);
   }, [still, anyCycling]);
 
-  const isPicked = (c: PinCluster) => pickedFacilityIds.length > 0 && pickedFacilityIds.every((id) => c.facilityIds.includes(id));
+  const isPicked = (c: PinCluster<MapPinItem>) => pickedFacilityIds.length > 0 && pickedFacilityIds.every((id) => c.facilityIds.includes(id));
   // The picked pin last, so it sits above its neighbours.
   const ordered = [...clusters].sort((a, b) => Number(isPicked(a)) - Number(isPicked(b)));
 

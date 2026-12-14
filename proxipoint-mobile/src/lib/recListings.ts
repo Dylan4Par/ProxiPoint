@@ -1,5 +1,5 @@
 import { distanceMeters, localDateKey, parseDateKey, sportName } from './sublinkOpenings';
-import type { LeagueSignup, OpeningFilterState, RecPickup } from '../types/sublink';
+import type { Facility, LeagueSignup, OpeningFilterState, RecPickup } from '../types/sublink';
 
 /**
  * Rec-department listings on Discover: league signups (League tab) and open play (Pickup tab).
@@ -127,4 +127,42 @@ export function visibleRecPickups(
       return matchesWords([p.sport, sportName(p.sport), p.title, p.facility.name, p.facility.city], f.query);
     })
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+}
+
+/** The rec listings a Discover tab shows: open play on Pickup and All, leagues on League and All. */
+export function recForTab(
+  leagues: LeagueSignup[],
+  pickups: RecPickup[],
+  f: OpeningFilterState,
+  center: { latitude: number; longitude: number } | null,
+  now: number,
+): { leagues: LeagueSignup[]; pickups: RecPickup[] } {
+  return {
+    leagues: f.segment === 'league' || f.segment === 'all' ? visibleLeagues(leagues, f, center) : [],
+    pickups: f.segment === 'pickup' || f.segment === 'all' ? visibleRecPickups(pickups, f, center, now) : [],
+  };
+}
+
+/** A rec listing as a map pin (and the map's list): leagues navy, open play lime, like their cards. */
+export type RecMapItem =
+  | { kind: 'league'; id: string; sport: string; title: string; facility: Facility; pinTone: 'league'; league: LeagueSignup }
+  | { kind: 'pickup'; id: string; sport: string; title: string; facility: Facility; pinTone: 'pickup'; pickup: RecPickup };
+
+/** Map items for the listings that have a place (a league without a venue can't be pinned). */
+export function recMapItems(leagues: LeagueSignup[], pickups: RecPickup[]): RecMapItem[] {
+  const out: RecMapItem[] = [];
+  for (const p of pickups) {
+    out.push({ kind: 'pickup', id: `pickup-${p.id}`, sport: p.sport, title: p.title, facility: p.facility, pinTone: 'pickup', pickup: p });
+  }
+  for (const l of leagues) {
+    if (l.facility) {
+      out.push({ kind: 'league', id: `league-${l.id}`, sport: l.sport, title: l.league_name, facility: l.facility, pinTone: 'league', league: l });
+    }
+  }
+  return out;
+}
+
+/** True for a rec listing on the map (an opening has no `kind`). */
+export function isRecMapItem(x: object): x is RecMapItem {
+  return 'kind' in x && ((x as RecMapItem).kind === 'league' || (x as RecMapItem).kind === 'pickup');
 }
