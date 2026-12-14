@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Linking, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ExternalLink, MapPin, Navigation } from 'lucide-react-native';
 import { SportBall } from './SportBall';
 import { openingPhoto } from './sportPhotos';
@@ -30,20 +30,23 @@ interface Props {
   url: string | null;
   actionLabel: string;
   facility: Facility | null;
+  /** On the map: tapping the card shows its spot, and the shown one is outlined. */
+  onPress?: () => void;
+  selected?: boolean;
 }
 
 /**
  * A rec department's listing (a league signup or an open play session), shaped like the opening
  * cards. Its button opens the city's own page: these are signed up for there, not claimed here.
  */
-export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility }) => {
+export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility, onPress, selected }) => {
   const styles = useThemedStyles(makeStyles);
   const narrow = useWindowDimensions().width < 400;
   const photo = openingPhoto({ sport, photo_url: null });
   const open = (u: string) => void Linking.openURL(u).catch(() => undefined);
 
   return (
-    <View style={styles.card}>
+    <Pressable style={[styles.card, selected && styles.cardSelected]} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
       <View style={[styles.photo, { width: narrow ? 80 : 96 }]}>
         {photo ? (
           <Image source={photo} style={styles.photoImage} resizeMode="cover" accessibilityIgnoresInvertColors />
@@ -118,7 +121,7 @@ export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title
           ) : null}
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 };
 
@@ -139,6 +142,7 @@ const makeStyles = (c: ThemeColors) =>
       shadowOffset: { width: 0, height: 2 },
       elevation: 1,
     },
+    cardSelected: { borderColor: c.accent, borderWidth: 2, padding: 7 },
     photo: { alignSelf: 'stretch', borderRadius: 12, overflow: 'hidden', backgroundColor: BRAND_COLORS.navy },
     photoImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
     noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },

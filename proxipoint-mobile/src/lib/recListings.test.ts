@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_OPENING_FILTERS } from './sublinkOpenings';
-import { clock24, leagueFee, leagueNightLine, leaguePlaysOn, seasonDates, visibleLeagues, visibleRecPickups } from './recListings';
+import { clock24, isRecMapItem, leagueFee, leagueNightLine, leaguePlaysOn, recForTab, recMapItems, seasonDates, visibleLeagues, visibleRecPickups } from './recListings';
 import type { LeagueSignup, RecPickup } from '../types/sublink';
 
 const erie = { latitude: 40.05, longitude: -105.05 };
@@ -91,4 +91,31 @@ test('visibleRecPickups: upcoming, on the day, soonest first', () => {
   assert.deepEqual(visibleRecPickups([later, past, soon], { ...f, sport: 'pickleball' }, erie, now).map((x) => x.id), ['later']);
   assert.deepEqual(visibleRecPickups([later, past, soon], { ...f, day: '2027-01-06' }, erie, now).map((x) => x.id), ['soon']);
   assert.deepEqual(visibleRecPickups([later, soon], { ...f, maxDistanceMeters: 5_000 }, aurora, now), []);
+});
+
+test('recForTab and recMapItems: what the map pins', () => {
+  const l = league({});
+  const nowhere = league({ id: 'nowhere', facility: null });
+  const p: RecPickup = {
+    id: 'p1',
+    title: 'Volleyball Drop-In',
+    sport: 'volleyball',
+    starts_at: '2027-01-06T10:00:00-07:00',
+    ends_at: '2027-01-06T12:00:00-07:00',
+    source_url: null,
+    facility: { id: 'v9', name: 'Bob Burger Rec Center', latitude: erie.latitude, longitude: erie.longitude, is_verified: true },
+    distance_m: null,
+  };
+  const now = Date.parse('2027-01-05T12:00:00-07:00');
+  const f = DEFAULT_OPENING_FILTERS;
+  const all = recForTab([l, nowhere], [p], f, erie, now);
+  assert.equal(all.leagues.length, 2);
+  assert.equal(all.pickups.length, 1);
+  assert.deepEqual(recForTab([l], [p], { ...f, segment: 'league' }, erie, now).pickups, []);
+  assert.deepEqual(recForTab([l], [p], { ...f, segment: 'subs' }, erie, now), { leagues: [], pickups: [] });
+  const items = recMapItems(all.leagues, all.pickups);
+  // The league without a venue can't be pinned.
+  assert.deepEqual(items.map((i) => [i.kind, i.id, i.pinTone]), [['pickup', 'pickup-p1', 'pickup'], ['league', 'league-l1', 'league']]);
+  assert.ok(isRecMapItem(items[0]));
+  assert.ok(!isRecMapItem({ id: 'o1', sport: 'soccer' }));
 });
