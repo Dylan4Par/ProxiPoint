@@ -69,15 +69,19 @@ export async function fetchRecPickups(near: { latitude: number; longitude: numbe
  * counts spots, so two people tapping at once can't both get the last one. Returns the opening as
  * it now stands.
  */
-/** Take a spot, recording which waiver version the player accepted (`waiver_version`). */
-export async function claimOpening(id: string, waiverVersion: string, token: string | null): Promise<SportOpening> {
+/**
+ * Take a spot. `acceptWaivers` is the waiver versions ticked in the join screen (SubLink's if it
+ * wasn't accepted before, and the opening's league waiver if it has one); the server records them
+ * and checks nothing is missing (`waiver_required`) or out of date (`waiver_changed`).
+ */
+export async function claimOpening(id: string, acceptWaivers: string[], token: string | null): Promise<SportOpening> {
   if (!token) throw new ClaimError('not_signed_in');
   let response: Response;
   try {
     response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ waiver_version: waiverVersion }),
+      body: JSON.stringify({ accept_waivers: acceptWaivers }),
     });
   } catch {
     throw new ClaimError('network');
@@ -98,11 +102,29 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return "That's your own post.";
     case 'waiver_changed':
       return 'The waiver was just updated. Read it again and accept to join.';
+    case 'waiver_required':
+      return 'Accept the waiver to join.';
     case 'not_signed_in':
       return 'Sign in to claim a spot.';
     case 'network':
       return "Couldn't reach SubLink. Check your connection and try again.";
     default:
       return "Couldn't claim that spot. Try again.";
+  }
+}
+
+/**
+ * GET /api/v1/sublink/me/waivers: the waiver versions this account has accepted (in the app or on
+ * sublink.team). Null when signed out or unreachable.
+ */
+export async function fetchMyWaivers(token: string | null): Promise<string[] | null> {
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/sublink/me/waivers`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { accepted?: { version: string }[] };
+    return (body.accepted ?? []).map((a) => a.version);
+  } catch {
+    return null;
   }
 }

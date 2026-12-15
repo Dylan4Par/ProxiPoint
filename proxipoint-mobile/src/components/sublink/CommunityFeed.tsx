@@ -243,7 +243,7 @@ export const CommunityFeed: React.FC<Props> = ({
           saved={!!saved[joining.id]}
           onToggleSave={() => toggleSave(joining.id)}
           onShare={() => onShare(joining)}
-          onJoin={(waiverVersion) => join(joining, waiverVersion)}
+          onJoin={(acceptWaivers) => join(joining, acceptWaivers)}
           onClose={closeJoin}
         />
       ) : null}

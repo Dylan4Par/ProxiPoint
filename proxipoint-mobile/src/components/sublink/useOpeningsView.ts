@@ -39,7 +39,7 @@ export function useOpeningsView(center: { latitude: number; longitude: number })
   const openJoin = (o: SportOpening) => setJoiningId(o.id);
   const closeJoin = () => setJoiningId(null);
   /** Take the spot, having accepted this waiver version. Resolves to null, or why not. */
-  const join = (o: SportOpening, waiverVersion: string): Promise<ClaimErrorCode | null> => claim(o.id, waiverVersion);
+  const join = (o: SportOpening, acceptWaivers: string[]): Promise<ClaimErrorCode | null> => claim(o.id, acceptWaivers);
 
   const onShare = (o: SportOpening) => {
     void Share.share({ message: openingShareText(o, now), url: openingShareUrl(o.id), title: o.title });

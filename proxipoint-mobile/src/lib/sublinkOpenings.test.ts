@@ -34,7 +34,7 @@ import {
   urgentOpenings,
   withClaim,
 } from './sublinkOpenings';
-import { SUBLINK_WAIVER, waiverFor } from './sublinkWaiver';
+import { mergeVersions, SUBLINK_WAIVER, waiversToAccept } from './sublinkWaiver';
 import type { SportOpening } from '../types/sublink';
 
 // A Tuesday afternoon, local time.
@@ -288,7 +288,7 @@ test('join screen: date, league night, spots, level, button words', () => {
   assert.equal(submitLabel(league), 'Join Team');
 });
 
-test('join screen: contact the organizer, else SubLink support; league waiver, else ours', () => {
+test('join screen: contact the organizer, else SubLink support', () => {
   const plain = opening({ id: 'o9', title: 'Need a Keeper' });
   const fallback = contactOptions(plain, 'support@sublink.team');
   assert.equal(fallback.length, 1);
@@ -308,10 +308,24 @@ test('join screen: contact the organizer, else SubLink support; league waiver, e
   assert.equal(withDesk[0].url, 'tel:3035550100');
   // Only web links open as websites.
   assert.equal(contactOptions(opening({ contact: { url: 'javascript:alert(1)' } }), 'x@y.z')[0].kind, 'support');
+});
 
-  assert.equal(waiverFor(plain), SUBLINK_WAIVER);
+test("SubLink's waiver is asked for once per account; a league's own waiver when the opening has one", () => {
+  const plain = opening();
   const own = { version: 'wsc-2027', title: 'Westminster waiver', url: 'https://example.org/waiver' };
-  assert.equal(waiverFor(opening({ waiver: own })), own);
+  // Never accepted: SubLink's, plus the league's if there is one.
+  assert.deepEqual(waiversToAccept(plain, []), [SUBLINK_WAIVER]);
+  assert.deepEqual(waiversToAccept(opening({ waiver: own }), []), [SUBLINK_WAIVER, own]);
+  // Accepted before (in the app or on sublink.team): only the league's.
+  assert.deepEqual(waiversToAccept(plain, [SUBLINK_WAIVER.version]), []);
+  assert.deepEqual(waiversToAccept(opening({ waiver: own }), [SUBLINK_WAIVER.version, 'wsc-2027']), [own]);
+  // An older SubLink version doesn't count: the new wording has to be accepted.
+  assert.deepEqual(waiversToAccept(plain, ['sublink-standard-2027-01-draft']), [SUBLINK_WAIVER]);
+  assert.ok(SUBLINK_WAIVER.text?.includes('misconduct'));
+});
+
+test('accepted waiver lists merge without repeats', () => {
+  assert.deepEqual(mergeVersions(['a', 'b'], ['b', 'c', '', 'a']), ['a', 'b', 'c']);
 });
 
 test('directions open Google Maps to the facility', () => {
