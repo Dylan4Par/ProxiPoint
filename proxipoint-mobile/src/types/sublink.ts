@@ -162,8 +162,19 @@ export interface ClaimResponse {
 }
 
 /** Why a claim didn't go through. */
-/** waiver_changed: the waiver was updated after you read it (the server checks the version). */
-export type ClaimErrorCode = 'filled' | 'started' | 'own_opening' | 'waiver_changed' | 'not_signed_in' | 'network' | 'unknown';
+/**
+ * waiver_changed: a waiver was updated after you read it (the server checks the version).
+ * waiver_required: a waiver this opening needs wasn't accepted.
+ */
+export type ClaimErrorCode =
+  | 'filled'
+  | 'started'
+  | 'own_opening'
+  | 'waiver_changed'
+  | 'waiver_required'
+  | 'not_signed_in'
+  | 'network'
+  | 'unknown';
 
 /**
  * A rec department's league, as the weekly rec-site pull lists it (GET /api/v1/sublink/leagues).

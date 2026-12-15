@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { useWaiverStore } from './useWaiverStore';
 import { claimOpening, ClaimError, fetchLeagueSignups, fetchOpenings, fetchRecPickups } from '../services/sublinkApi';
 import { DEFAULT_OPENING_FILTERS, withClaim } from '../lib/sublinkOpenings';
 import { useAuthStore } from './useAuthStore';
@@ -23,7 +24,7 @@ interface OpeningsState {
   setFilters: (patch: Partial<OpeningFilterState>) => void;
   resetFilters: () => void;
   /** Take a spot. Shows as taken at once; undone if the server says no. Resolves to null or why not. */
-  claim: (id: string, waiverVersion: string) => Promise<ClaimErrorCode | null>;
+  claim: (id: string, acceptWaivers: string[]) => Promise<ClaimErrorCode | null>;
   /** Openings you saved (the card's Save button). Kept on this phone for now. */
   saved: Record<string, true>;
   loadSaved: () => Promise<void>;
@@ -94,7 +95,7 @@ export const useOpeningsStore = create<OpeningsState>((set, get) => ({
   setFilters: (patch) => set({ filters: { ...get().filters, ...patch } }),
   resetFilters: () => set({ filters: DEFAULT_OPENING_FILTERS }),
 
-  claim: async (id, waiverVersion) => {
+  claim: async (id, acceptWaivers) => {
     const before = get().openings.find((o) => o.id === id);
     if (!before || get().claiming[id]) return null;
     // Optimistic: the card shows the spot taken right away.
@@ -108,8 +109,9 @@ export const useOpeningsStore = create<OpeningsState>((set, get) => ({
         return { claiming, openings: openings(s.openings) };
       });
     try {
-      const updated = await claimOpening(id, waiverVersion, await tokenOrNull());
+      const updated = await claimOpening(id, acceptWaivers, await tokenOrNull());
       done((list) => list.map((o) => (o.id === id ? updated : o)));
+      useWaiverStore.getState().add(acceptWaivers);
       return null;
     } catch (error) {
       // Put it back as it was.

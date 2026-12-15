@@ -230,7 +230,7 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
           saved={!!saved[joining.id]}
           onToggleSave={() => toggleSave(joining.id)}
           onShare={() => onShare(joining)}
-          onJoin={(waiverVersion) => join(joining, waiverVersion)}
+          onJoin={(acceptWaivers) => join(joining, acceptWaivers)}
           onClose={closeJoin}
         />
       ) : null}

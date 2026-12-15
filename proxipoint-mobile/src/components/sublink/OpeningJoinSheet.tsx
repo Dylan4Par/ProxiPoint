@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Map as MapLibreMap, Marker, type StyleSpecification } from '@maplibre/maplibre-react-native';
@@ -42,7 +42,8 @@ import {
   submitLabel,
   type CardBadgeTone,
 } from '../../lib/sublinkOpenings';
-import { waiverFor } from '../../lib/sublinkWaiver';
+import { SUBLINK_WAIVER, waiversToAccept } from '../../lib/sublinkWaiver';
+import { useWaiverStore } from '../../stores/useWaiverStore';
 import { claimErrorMessage } from '../../services/sublinkApi';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { ClaimErrorCode, SportOpening } from '../../types/sublink';
@@ -54,8 +55,8 @@ interface Props {
   saved: boolean;
   onToggleSave: () => void;
   onShare: () => void;
-  /** Take the spot having accepted this waiver version; resolves to null or why not. */
-  onJoin: (waiverVersion: string) => Promise<ClaimErrorCode | null>;
+  /** Take the spot, having accepted these waiver versions; resolves to null or why not. */
+  onJoin: (acceptWaivers: string[]) => Promise<ClaimErrorCode | null>;
   onClose: () => void;
 }
 
@@ -71,21 +72,31 @@ const MAP_H = 210;
  *   - a map locked on the spot (it can't be moved), with Directions
  *   - the opening: when, where, spots, level, price, league, team, notes
  *   - Save, Share and Contact (the organizer's public contact, else SubLink support)
- *   - the waiver (the league's own, else SubLink's), with "I've read and agree"
- *   - the button to take the spot, which works only once the waiver is accepted; the claim
- *     records the waiver version. Once in, it says so and offers Done.
+ *   - the waivers still to accept, each with "I've read and agree": SubLink's waiver once per
+ *     account (again only when its version changes), and the league's own waiver if the opening
+ *     has one. Nothing to accept: a line saying SubLink's waiver is already accepted.
+ *   - the button to take the spot, which works only once every waiver shown is accepted; the
+ *     claim sends the versions accepted. Once in, it says so and offers Done.
  */
 export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, saved, onToggleSave, onShare, onJoin, onClose }) => {
   const styles = useThemedStyles(makeStyles);
   const { mode: appMode } = useTheme();
   const mapMode = resolveMapMode(useMapStyle(), appMode);
   const insets = useSafeAreaInsets();
-  const [agreed, setAgreed] = useState(false);
+  const accepted = useWaiverStore((st) => st.accepted);
+  const refreshWaivers = useWaiverStore((st) => st.refresh);
+  const [agreedTo, setAgreedTo] = useState<string[]>([]);
   const [error, setError] = useState<ClaimErrorCode | null>(null);
   const [showContact, setShowContact] = useState(false);
 
   const badge = cardBadge(o);
-  const waiver = waiverFor(o);
+  const waivers = waiversToAccept(o, accepted);
+  const agreed = waivers.every((w) => agreedTo.includes(w.version));
+  const toggle = (version: string) =>
+    setAgreedTo((list) => (list.includes(version) ? list.filter((v) => v !== version) : [...list, version]));
+  useEffect(() => {
+    void refreshWaivers();
+  }, [refreshWaivers]);
   const contacts = contactOptions(o, SUPPORT_EMAIL);
   const night = leagueNight(o);
   const inAlready = !!o.claimed_by_me;
@@ -98,11 +109,14 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   const submit = async () => {
     if (!canSubmit) return;
     setError(null);
-    const why = await onJoin(waiver.version);
+    const why = await onJoin(waivers.map((w) => w.version));
     if (why) {
       setError(why);
-      // A changed waiver has to be read and accepted again.
-      if (why === 'waiver_changed') setAgreed(false);
+      // A changed or missing waiver has to be read and accepted again.
+      if (why === 'waiver_changed' || why === 'waiver_required') {
+        setAgreedTo([]);
+        void refreshWaivers();
+      }
     }
   };
 
@@ -222,33 +236,51 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
               </>
             ) : null}
 
-            {/* Waiver */}
-            <Text style={styles.section}>WAIVER</Text>
-            <View style={styles.waiver}>
-              <Text style={styles.waiverTitle}>{waiver.title}</Text>
-              {waiver.text ? (
-                <ScrollView style={styles.waiverScroll} nestedScrollEnabled>
-                  <Text style={styles.waiverText}>{waiver.text}</Text>
-                </ScrollView>
-              ) : null}
-              {waiver.url ? (
-                <TouchableOpacity style={styles.waiverLink} onPress={() => open(waiver.url!)} accessibilityRole="link">
-                  <Text style={styles.waiverLinkText}>Read the full waiver</Text>
-                  <ExternalLink size={14} color={styles.accent.color} />
-                </TouchableOpacity>
-              ) : null}
-            </View>
-            {inAlready ? null : (
-              <Pressable
-                style={styles.agreeRow}
-                onPress={() => setAgreed(!agreed)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: agreed }}
-                hitSlop={6}
-              >
-                <View style={[styles.box, agreed && styles.boxOn]}>{agreed ? <Check size={16} color={BRAND_COLORS.navy} strokeWidth={3.2} /> : null}</View>
-                <Text style={styles.agreeText}>I've read the waiver and agree to it.</Text>
-              </Pressable>
+            {/* Waivers: SubLink's once per account, and the league's own if there is one. */}
+            {inAlready ? null : waivers.length === 0 ? (
+              <View style={styles.waiverDoneRow}>
+                <ShieldCheck size={18} color={styles.accent.color} strokeWidth={2.2} />
+                <Text style={styles.waiverDoneText}>{`You've accepted the ${SUBLINK_WAIVER.title}.`}</Text>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.section}>{waivers.length > 1 ? 'WAIVERS' : 'WAIVER'}</Text>
+                {waivers.map((w) => {
+                  const on = agreedTo.includes(w.version);
+                  return (
+                    <View key={w.version} style={styles.waiverBlock}>
+                      <View style={styles.waiver}>
+                        <Text style={styles.waiverTitle}>{w.title}</Text>
+                        {w.version === SUBLINK_WAIVER.version ? (
+                          <Text style={styles.waiverOnce}>You accept this once. It covers every game you join.</Text>
+                        ) : null}
+                        {w.text ? (
+                          <ScrollView style={styles.waiverScroll} nestedScrollEnabled>
+                            <Text style={styles.waiverText}>{w.text}</Text>
+                          </ScrollView>
+                        ) : null}
+                        {w.url ? (
+                          <TouchableOpacity style={styles.waiverLink} onPress={() => open(w.url!)} accessibilityRole="link">
+                            <Text style={styles.waiverLinkText}>Read the full waiver</Text>
+                            <ExternalLink size={14} color={styles.accent.color} />
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                      <Pressable
+                        style={styles.agreeRow}
+                        onPress={() => toggle(w.version)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                        accessibilityLabel={`I've read ${w.title} and agree to it`}
+                        hitSlop={6}
+                      >
+                        <View style={[styles.box, on && styles.boxOn]}>{on ? <Check size={16} color={BRAND_COLORS.navy} strokeWidth={3.2} /> : null}</View>
+                        <Text style={styles.agreeText}>I've read this waiver and agree to it.</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </>
             )}
           </View>
         </ScrollView>
@@ -277,13 +309,19 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
               disabled={!canSubmit}
               accessibilityRole="button"
               accessibilityState={{ disabled: !canSubmit, busy: claiming }}
-              accessibilityHint={agreed ? undefined : 'Accept the waiver first'}
+              accessibilityHint={agreed ? undefined : waivers.length > 1 ? 'Accept both waivers first' : 'Accept the waiver first'}
             >
               {claiming ? (
                 <ActivityIndicator color={BRAND_COLORS.navy} />
               ) : (
                 <Text style={[styles.submitText, !canSubmit && styles.submitTextOff]}>
-                  {full ? 'Full' : started ? 'Already started' : agreed ? submitLabel(o) : `Accept the waiver to ${submitLabel(o).toLowerCase()}`}
+                  {full
+                    ? 'Full'
+                    : started
+                      ? 'Already started'
+                      : agreed
+                        ? submitLabel(o)
+                        : `Accept the ${waivers.length > 1 ? 'waivers' : 'waiver'} to ${submitLabel(o).toLowerCase()}`}
                 </Text>
               )}
             </TouchableOpacity>
@@ -411,7 +449,11 @@ const makeStyles = (c: ThemeColors) =>
 
     section: { marginTop: 20, marginBottom: 8, color: c.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
     notes: { color: c.textBody, fontSize: 15, lineHeight: 21 },
+    waiverBlock: { marginBottom: 10 },
     waiver: { borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, padding: 14 },
+    waiverOnce: { color: c.textMuted, fontSize: 13, marginTop: 4 },
+    waiverDoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
+    waiverDoneText: { color: c.textSecondary, fontSize: 14, fontWeight: '700', flex: 1 },
     waiverTitle: { color: c.text, fontSize: 15, fontWeight: '900' },
     waiverScroll: { maxHeight: 180, marginTop: 8 },
     waiverText: { color: c.textBody, fontSize: 14, lineHeight: 20 },
