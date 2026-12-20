@@ -102,6 +102,8 @@ export const DiscoverScreen: React.FC = () => {
   const [searchRequest, setSearchRequest] = useState<{ key: number; text?: string } | null>(null);
   const [mapFocus, setMapFocus] = useState<{ latitude: number; longitude: number; key: number } | null>(null);
   // Discover's Map (N): open Explore Map zoomed out to show every one of those Points.
+  // Explore Map opened from a rec card's photo on Discover: that listing picked (one-shot).
+  const [mapSelect, setMapSelect] = useState<{ id: string; facilityId: string; latitude: number; longitude: number; key: number } | null>(null);
   const [mapFit, setMapFit] = useState<{ points: Array<{ latitude: number; longitude: number }>; key: number } | null>(null);
   const [dropOpen, setDropOpen] = useState(false);
   // How much of the Explore Map the card list covers (the map stays full size under it).
@@ -517,6 +519,7 @@ export const DiscoverScreen: React.FC = () => {
     setPostFromMap(null);
     setMapFocus(null);
     setMapFit(null);
+    setMapSelect(null);
     setSearchRequest(null); // one-shot: Discover shouldn't refocus search on later visits
     setTab(next);
   };
@@ -710,6 +713,10 @@ export const DiscoverScreen: React.FC = () => {
             goTo('map');
             if (fit?.length) setMapFit({ points: fit, key: Date.now() });
           }}
+          onShowOnMap={({ id, facility }) => {
+            goTo('map');
+            setMapSelect({ id, facilityId: facility.id, latitude: facility.latitude, longitude: facility.longitude, key: Date.now() });
+          }}
           unreadAlerts={unread}
           onOpenAlerts={() => {
             goTo('profile');
@@ -781,6 +788,7 @@ export const DiscoverScreen: React.FC = () => {
           center={{ latitude: discoverPlace.latitude, longitude: discoverPlace.longitude }}
           placeLabel={discoverLabel}
           fitRequest={mapFit}
+          selectRequest={mapSelect}
           onShowList={() => goTo('discover')}
         />
       ) : null}
