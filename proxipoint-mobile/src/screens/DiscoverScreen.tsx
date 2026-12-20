@@ -10,6 +10,7 @@ import { EventCardList } from '../components/discovery/EventCardList';
 import { BottomNavBar, type NavTab } from '../components/discovery/BottomNavBar';
 import { CreateChooserSheet } from '../components/discovery/CreateChooserSheet';
 import { CreateNewSheet, type CreateNewChoice } from '../components/sublink/CreateNewSheet';
+import { CreateEventSheet } from '../components/sublink/CreateEventSheet';
 import { DropPointModal } from '../components/discovery/DropPointModal';
 import { ManagePointSheet } from '../components/drops/ManagePointSheet';
 import { MyDropsScreen } from './MyDropsScreen';
@@ -118,6 +119,7 @@ export const DiscoverScreen: React.FC = () => {
   const clearNewSeriesRequest = useCallback(() => setNewSeriesRequest(null), []);
   // SubLink's + → "Create New..." sheet, and its Create Community request for the Community tab.
   const [createNew, setCreateNew] = useState(false);
+  const [createEvent, setCreateEvent] = useState(false);
   const [newCommunityRequest, setNewCommunityRequest] = useState<number | null>(null);
   const clearNewCommunityRequest = useCallback(() => setNewCommunityRequest(null), []);
   // Kept in memory for now; load from the backend (e.g. GET /me/points) once that exists.
@@ -1145,7 +1147,7 @@ export const DiscoverScreen: React.FC = () => {
         // Unread alerts now sit on Profile (View alerts).
         badgeTab="profile"
         unreadCount={tab === 'profile' && profileView === 'alerts' ? 0 : unread}
-        dropActive={dropOpen || createChooser || createNew}
+        dropActive={dropOpen || createChooser || createNew || createEvent}
         onDrop={() => {
           if (FEATURES.sublinkDiscover) {
             setCreateNew((open) => !open);
@@ -1167,12 +1169,8 @@ export const DiscoverScreen: React.FC = () => {
               void Linking.openURL(SUBLINK_PORTAL_URL).catch(() => undefined);
               break;
             case 'event':
-              // The same new-event sheet as + Drop, over whatever tab is open.
-              setDetailId(null);
-              setHostHandle(null);
-              setManagingId(null);
-              setDropPrefill(null);
-              setDropOpen(true);
+              // SubLink's Create Event sheet (posts to Discover and the map, or Invite-Only).
+              setCreateEvent(true);
               break;
             case 'post':
               // Pick one of your communities to post in.
@@ -1187,6 +1185,8 @@ export const DiscoverScreen: React.FC = () => {
           }
         }}
       />
+
+      <CreateEventSheet visible={createEvent} myLocation={selfCoordinates} onClose={() => setCreateEvent(false)} />
 
       <CreateChooserSheet
         visible={createChooser}

@@ -176,10 +176,17 @@ export function isUrgent(o: SportOpening, now: number): boolean {
   return o.opening_type === 'urgent_sub' && stillShown(o) && t > now && t - now <= DAY;
 }
 
+/** Pickup runs and tryouts/clinics: joined by anyone until full ("Join (6/12)"). */
+export function isRun(o: SportOpening): boolean {
+  return o.opening_type === 'pickup' || o.opening_type === 'clinic';
+}
+
 export function inSegment(o: SportOpening, segment: OpeningSegment): boolean {
   if (segment === 'all') return true;
   if (segment === 'sub') return o.opening_type === 'sub' || o.opening_type === 'urgent_sub';
   if (segment === 'league') return o.opening_type === 'free_agent_roster';
+  // Tryouts and clinics sit with the pickup runs.
+  if (segment === 'pickup') return isRun(o);
   return o.opening_type === segment;
 }
 
@@ -229,7 +236,8 @@ export function matchesBaseFilters(
 ): boolean {
   if (f.sport !== 'all' && o.sport !== f.sport) return false;
   if (f.gender !== 'any' && o.gender_needed !== f.gender) return false;
-  if (f.tier !== 'all' && o.skill_tier !== f.tier) return false;
+  // An all-levels event fits every level filter.
+  if (f.tier !== 'all' && o.skill_tier !== f.tier && o.skill_tier !== 'all') return false;
   if (f.maxDistanceMeters != null && center && distanceMeters(center, o.facility) > f.maxDistanceMeters) return false;
   return matchesQuery(o, f.query);
 }
@@ -500,14 +508,14 @@ export function spotsLine(o: SportOpening): string {
   const left = spotsLeft(o);
   if (left === 0) return 'Full';
   const who = o.gender_needed === 'any' ? '' : ` · ${o.gender_needed}`;
-  if (o.opening_type === 'pickup') return `${left} of ${o.spots_total} spots open${who}`;
+  if (isRun(o)) return `${left} of ${o.spots_total} spots open${who}`;
   const what = o.opening_type === 'free_agent_roster' ? 'roster spot' : 'spot';
   return `${left} ${what}${left === 1 ? '' : 's'} open${who}`;
 }
 
 /** "Intermediate · Co-Ed Rec" */
 export function levelLine(o: SportOpening): string {
-  const tier = TIER_PILLS.find((t) => t.id === o.skill_tier)?.label ?? o.skill_tier;
+  const tier = o.skill_tier === 'all' ? 'All levels' : TIER_PILLS.find((t) => t.id === o.skill_tier)?.label ?? o.skill_tier;
   return o.division ? `${tier} · ${o.division}` : tier;
 }
 
@@ -515,6 +523,7 @@ export function levelLine(o: SportOpening): string {
 export function submitLabel(o: SportOpening): string {
   if (o.opening_type === 'free_agent_roster') return 'Join Team';
   if (o.opening_type === 'pickup') return 'Join Run';
+  if (o.opening_type === 'clinic') return 'Join';
   return 'Claim Spot';
 }
 
@@ -558,6 +567,8 @@ export function cardBadge(o: SportOpening): { label: string; tone: CardBadgeTone
       return { label: 'SUB SPOT', tone: 'urgent' };
     case 'free_agent_roster':
       return { label: 'NEW LEAGUE', tone: 'league' };
+    case 'clinic':
+      return { label: 'CLINIC', tone: 'league' };
     default:
       return { label: 'PICKUP', tone: 'pickup' };
   }
@@ -618,8 +629,8 @@ export function claimSpotLabel(o: SportOpening): string {
 
 /** List card: "Claim (1)" for sub and league roster spots, "Join (8/12)" for pickup runs. */
 export function listActionLabel(o: SportOpening): string {
-  if (o.claimed_by_me) return o.opening_type === 'pickup' ? 'Joined' : "You're in";
-  if (o.opening_type === 'pickup') {
+  if (o.claimed_by_me) return isRun(o) ? 'Joined' : "You're in";
+  if (isRun(o)) {
     return spotsLeft(o) === 0 ? 'Full' : `Join (${o.spots_filled}/${o.spots_total})`;
   }
   return spotsLeft(o) === 0 ? 'Filled' : `Claim (${spotsLeft(o)})`;

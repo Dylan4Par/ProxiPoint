@@ -13,7 +13,9 @@ export type OpeningType =
   /** A league team has a season-long roster spot for a free agent (the League segment). */
   | 'free_agent_roster'
   /** An open pickup run anyone can join until it's full. */
-  | 'pickup';
+  | 'pickup'
+  /** A tryout or clinic (posted from Create Event; listed with pickup runs). */
+  | 'clinic';
 
 /** Sports with their own filter pill. Others still come through as their slug. */
 export type KnownSport =
@@ -104,7 +106,8 @@ export interface SportOpening {
   sport: SportSlug;
   /** e.g. "Co-Ed Rec" */
   division: string;
-  skill_tier: SkillTier;
+  /** 'all': open to every level (posted from Create Event). */
+  skill_tier: SkillTier | 'all';
   /** e.g. "Spike Tyson — Need 1 Female Sub" */
   title: string;
   team_name?: string | null;
@@ -130,6 +133,10 @@ export interface SportOpening {
   /** The league's own waiver; when missing, SubLink's standard waiver is used. */
   waiver?: Waiver | null;
   contact?: OpeningContact | null;
+  /** 'invite': Invite-Only, not listed for everyone (you see it as its poster or on its team). */
+  visibility?: 'public' | 'invite';
+  /** The community it was posted in, by handle without "c/" ("erie-runners"), if any. */
+  community?: string | null;
   created_at: string;
 }
 

@@ -53,6 +53,7 @@ export function postBadge(
     const when = dayLabel(o.starts_at, now);
     if (o.opening_type === 'free_agent_roster') return { tone: 'roster', label: spotsLeft(o) ? 'ROSTER SPOT OPEN' : 'ROSTER FULL' };
     if (o.opening_type === 'pickup') return { tone: 'pickup', label: `PICKUP RUN ${when}` };
+    if (o.opening_type === 'clinic') return { tone: 'pickup', label: `CLINIC ${when}` };
     return { tone: 'sub', label: spotsLeft(o) ? `SUB NEEDED ${when}` : 'SUB SPOT FILLED' };
   }
   if (isHappening(post, now)) return { tone: 'live', label: 'HAPPENING NOW' };

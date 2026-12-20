@@ -87,6 +87,7 @@ export const ALERT_KIND_LABELS: Record<OpeningType, string> = {
   sub: 'Sub spots',
   free_agent_roster: 'League rosters',
   pickup: 'Pickup runs',
+  clinic: 'Tryouts & clinics',
 };
 
 const WINDOW_DAYS_LABEL: Record<WindowDays, string> = { weeknights: 'Weeknights', weekends: 'Weekends', every_day: 'Every day' };
@@ -166,7 +167,7 @@ export function wouldAlert(prefs: PlayerPrefs, o: SportOpening, distanceM: numbe
   if (!prefs.alertKinds.includes(o.opening_type)) return { alert: false, why: 'kind' };
   const mine = prefs.sports.find((s) => s.sport === o.sport || (o.sport === 'sand-volleyball' && s.sport === 'volleyball'));
   if (!mine) return { alert: false, why: 'sport' };
-  if (Math.abs(TIER_RANK[mine.tier] - TIER_RANK[o.skill_tier]) > 1) return { alert: false, why: 'level' };
+  if (o.skill_tier !== 'all' && Math.abs(TIER_RANK[mine.tier] - TIER_RANK[o.skill_tier]) > 1) return { alert: false, why: 'level' };
   if (distanceM > prefs.radiusM) return { alert: false, why: 'too_far' };
   if (!fitsSchedule(prefs, new Date(o.starts_at))) return { alert: false, why: 'schedule' };
   return { alert: true };
