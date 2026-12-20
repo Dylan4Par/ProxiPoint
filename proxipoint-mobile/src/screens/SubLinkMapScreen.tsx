@@ -144,6 +144,8 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
         <View style={StyleSheet.absoluteFill}>
           <DiscoveryMapCanvas
             hidePoints
+            // About 12 miles across: the towns around you, like Erie to Longmont.
+            openViewMiles={12}
             coveredBottom={heights[mode]}
             focusRequest={focus}
             fitRequest={fit}
