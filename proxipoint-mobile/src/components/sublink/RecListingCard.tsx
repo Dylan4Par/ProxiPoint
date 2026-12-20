@@ -32,6 +32,8 @@ interface Props {
   facility: Facility | null;
   /** On the map: tapping the card shows its spot, and the shown one is outlined. */
   onPress?: () => void;
+  /** Tapping the photo (Discover: shows the listing on Explore Map). */
+  onPhotoPress?: () => void;
   selected?: boolean;
 }
 
@@ -39,7 +41,7 @@ interface Props {
  * A rec department's listing (a league signup or an open play session), shaped like the opening
  * cards. Its button opens the city's own page: these are signed up for there, not claimed here.
  */
-export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility, onPress, selected }) => {
+export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility, onPress, onPhotoPress, selected }) => {
   const styles = useThemedStyles(makeStyles);
   const narrow = useWindowDimensions().width < 400;
   const photo = openingPhoto({ sport, photo_url: null });
@@ -47,7 +49,13 @@ export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title
 
   return (
     <Pressable style={[styles.card, selected && styles.cardSelected]} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
-      <View style={[styles.photo, { width: narrow ? 80 : 96 }]}>
+      <Pressable
+        style={({ pressed }) => [styles.photo, { width: narrow ? 80 : 96 }, pressed && onPhotoPress ? styles.photoPressed : null]}
+        onPress={onPhotoPress ?? onPress}
+        disabled={!onPhotoPress && !onPress}
+        accessibilityRole={onPhotoPress ? 'button' : undefined}
+        accessibilityLabel={onPhotoPress ? `${title}. Show on Explore Map` : undefined}
+      >
         {photo ? (
           <Image source={photo} style={styles.photoImage} resizeMode="cover" accessibilityIgnoresInvertColors />
         ) : (
@@ -65,7 +73,7 @@ export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title
             <Text style={styles.priceText}>{price}</Text>
           </View>
         ) : null}
-      </View>
+      </Pressable>
 
       <View style={styles.body}>
         <View style={styles.row1}>
@@ -144,6 +152,7 @@ const makeStyles = (c: ThemeColors) =>
     },
     cardSelected: { borderColor: c.accent, borderWidth: 2, padding: 7 },
     photo: { alignSelf: 'stretch', borderRadius: 12, overflow: 'hidden', backgroundColor: BRAND_COLORS.navy },
+    photoPressed: { opacity: 0.8 },
     photoImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
     noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     badge: { position: 'absolute', top: 6, left: 6, maxWidth: '90%', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },

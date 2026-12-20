@@ -20,6 +20,8 @@ interface Props {
   placeLabel: string;
   /** Discover's Map (N): zoom so all these spots show. New key = new request. */
   fitRequest: { points: Array<{ latitude: number; longitude: number }>; key: number } | null;
+  /** A rec card's photo on Discover: open with that listing picked, its place in the middle. */
+  selectRequest?: { id: string; facilityId: string; latitude: number; longitude: number; key: number } | null;
   /** Back to Discover's list. */
   onShowList: () => void;
 }
@@ -36,7 +38,7 @@ const COLLAPSED_GUESS = 54;
  * and a shared pin zooms in so its places separate. Tap a card: the map moves to its spot.
  * ProxiPoint's Points and posts are hidden here.
  */
-export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, onShowList }) => {
+export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, selectRequest = null, onShowList }) => {
   const styles = useThemedStyles(makeStyles);
   const { claiming, saved, toggleSave, now, all: openings, leagues, recPickups, filters, onShare, distanceOf, joining, openJoin, closeJoin, join } =
     useOpeningsView(center);
@@ -56,8 +58,23 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
     [groups, view],
   );
   // Facilities picked from a pin (one or a group) or a card; the list shows their openings.
-  const [picked, setPicked] = useState<string[]>([]);
-  const [focus, setFocus] = useState<{ latitude: number; longitude: number; key: number } | null>(null);
+  // Opened from a rec card's photo: start with its place picked and in the middle of the map.
+  const [picked, setPicked] = useState<string[]>(() => (selectRequest ? [selectRequest.facilityId] : []));
+  const [focus, setFocus] = useState<{ latitude: number; longitude: number; key: number } | null>(() =>
+    selectRequest ? { latitude: selectRequest.latitude, longitude: selectRequest.longitude, key: selectRequest.key } : null,
+  );
+  // The listing whose photo was tapped goes first in the list.
+  const [firstId, setFirstId] = useState<string | null>(selectRequest?.id ?? null);
+  const lastSelectKey = useRef(selectRequest?.key ?? 0);
+  useEffect(() => {
+    if (!selectRequest || selectRequest.key === lastSelectKey.current) return;
+    lastSelectKey.current = selectRequest.key;
+    setPicked([selectRequest.facilityId]);
+    setFirstId(selectRequest.id);
+    setFocus({ latitude: selectRequest.latitude, longitude: selectRequest.longitude, key: selectRequest.key });
+    setMode('half');
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [selectRequest]);
   const [localFit, setLocalFit] = useState<{ points: Array<{ latitude: number; longitude: number }>; key: number } | null>(null);
   // Discover's Map (N) or a group pin's zoom, whichever came last.
   const fit = localFit && (!fitRequest || localFit.key > fitRequest.key) ? localFit : fitRequest;
@@ -70,9 +87,14 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
   // Picked facilities that no longer have openings (filters changed) drop out; none left: all.
   const pickedGroups = groups.filter((g) => picked.includes(g.facility.id));
   useEffect(() => {
-    if (picked.length && pickedGroups.length !== picked.length) setPicked(pickedGroups.map((g) => g.facility.id));
+    // (Not while the listings are still loading: a place picked from Discover would be dropped.)
+    if (groups.length && picked.length && pickedGroups.length !== picked.length) setPicked(pickedGroups.map((g) => g.facility.id));
   }, [picked, pickedGroups]);
-  const shown = pickedGroups.length ? pickedGroups.flatMap((g) => g.openings) : all;
+  const pickedShown = pickedGroups.length ? pickedGroups.flatMap((g) => g.openings) : all;
+  const firstIndex = firstId && pickedGroups.length ? pickedShown.findIndex((o) => o.id === firstId) : -1;
+  const shown = firstIndex > 0
+    ? [pickedShown[firstIndex], ...pickedShown.slice(0, firstIndex), ...pickedShown.slice(firstIndex + 1)]
+    : pickedShown;
 
   // Sheet heights for this area (the nav bar is below it, not over it).
   const heights: Record<SheetMode, number> = {
