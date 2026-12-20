@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { canonicalizeTags } from '../lib/hashtags';
-import { Alert, BackHandler, StyleSheet, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { BackHandler, Linking, StyleSheet, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useProximitySocket } from '../hooks/useProximitySocket';
 import { useRemoteEvents } from '../hooks/useRemoteEvents';
@@ -9,6 +9,7 @@ import { TopFilterHeader } from '../components/discovery/TopFilterHeader';
 import { EventCardList } from '../components/discovery/EventCardList';
 import { BottomNavBar, type NavTab } from '../components/discovery/BottomNavBar';
 import { CreateChooserSheet } from '../components/discovery/CreateChooserSheet';
+import { CreateNewSheet, type CreateNewChoice } from '../components/sublink/CreateNewSheet';
 import { DropPointModal } from '../components/discovery/DropPointModal';
 import { ManagePointSheet } from '../components/drops/ManagePointSheet';
 import { MyDropsScreen } from './MyDropsScreen';
@@ -67,6 +68,9 @@ import { VenueHubScreen, type VenueTarget } from './VenueHubScreen';
 import { usePlaceIndex } from '../components/channels/PlacePicker';
 import { venueInfo } from '../lib/venues';
 
+/** SubLink's team portal: your teams, games, Need a sub and Start a team. */
+const SUBLINK_PORTAL_URL = 'https://sublink.team/me';
+
 /** Where the Distance units setting is saved on the phone. */
 const UNITS_KEY = 'pp.settings.units.v1';
 /** Settings → App settings: Default radar reach and Default map style, saved on the phone. */
@@ -112,6 +116,10 @@ export const DiscoverScreen: React.FC = () => {
   const [createChooser, setCreateChooser] = useState(false);
   const [newSeriesRequest, setNewSeriesRequest] = useState<number | null>(null);
   const clearNewSeriesRequest = useCallback(() => setNewSeriesRequest(null), []);
+  // SubLink's + → "Create New..." sheet, and its Create Community request for the Community tab.
+  const [createNew, setCreateNew] = useState(false);
+  const [newCommunityRequest, setNewCommunityRequest] = useState<number | null>(null);
+  const clearNewCommunityRequest = useCallback(() => setNewCommunityRequest(null), []);
   // Kept in memory for now; load from the backend (e.g. GET /me/points) once that exists.
   const [myDrops, setMyDrops] = useState<DroppedPoint[]>([]);
   const [managingId, setManagingId] = useState<string | null>(null);
@@ -875,6 +883,8 @@ export const DiscoverScreen: React.FC = () => {
           onAnnounceCampaign={announceCampaign}
           newSeriesRequest={newSeriesRequest}
           onNewSeriesHandled={clearNewSeriesRequest}
+          newCommunityRequest={newCommunityRequest}
+          onNewCommunityHandled={clearNewCommunityRequest}
           onManagePoint={(id) => {
             setJustDroppedId(null);
             setManagingId(id);
@@ -1135,14 +1145,46 @@ export const DiscoverScreen: React.FC = () => {
         // Unread alerts now sit on Profile (View alerts).
         badgeTab="profile"
         unreadCount={tab === 'profile' && profileView === 'alerts' ? 0 : unread}
-        dropActive={dropOpen || createChooser}
+        dropActive={dropOpen || createChooser || createNew}
         onDrop={() => {
           if (FEATURES.sublinkDiscover) {
-            // The two-tap Need a Sub / Pickup run sheet comes in its own PR.
-            Alert.alert('Post a sub request', 'Coming next: ask for a sub or start a pickup run in two taps.');
+            setCreateNew((open) => !open);
             return;
           }
           setCreateChooser(true);
+        }}
+      />
+
+      <CreateNewSheet
+        visible={createNew}
+        onClose={() => setCreateNew(false)}
+        onPick={(choice: CreateNewChoice) => {
+          setCreateNew(false);
+          switch (choice) {
+            case 'sub':
+            case 'team':
+              // Teams, games and Need a sub live on the team portal (signs you in if needed).
+              void Linking.openURL(SUBLINK_PORTAL_URL).catch(() => undefined);
+              break;
+            case 'event':
+              // The same new-event sheet as + Drop, over whatever tab is open.
+              setDetailId(null);
+              setHostHandle(null);
+              setManagingId(null);
+              setDropPrefill(null);
+              setDropOpen(true);
+              break;
+            case 'post':
+              // Pick one of your communities to post in.
+              goTo('channels');
+              setChannelsSegment('manage');
+              break;
+            case 'community':
+              goTo('channels');
+              setChannelsSegment('feed');
+              setNewCommunityRequest(Date.now());
+              break;
+          }
         }}
       />
 
