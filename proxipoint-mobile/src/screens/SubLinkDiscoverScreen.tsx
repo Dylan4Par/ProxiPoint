@@ -100,30 +100,30 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
 
       {loadError ? <Text style={styles.error}>Couldn't load openings. Pull down to try again.</Text> : null}
 
-      {/* URGENT SUBS NEEDED (TONIGHT) */}
-      {showUrgent ? <Text style={styles.section}>URGENT SUBS NEEDED (TONIGHT)</Text> : null}
-      {!showUrgent ? null : urgent.length ? (
-        <FlatList
-          data={urgent}
-          keyExtractor={(o) => o.id}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.carousel}
-          snapToInterval={URGENT_CARD_WIDTH + 12}
-          decelerationRate="fast"
-          renderItem={({ item }) => (
-            <UrgentSubCarouselCard
-              opening={item}
-              now={now}
-              claiming={!!claiming[item.id]}
-              onClaim={() => openJoin(item)}
-              onShare={() => onShare(item)}
-            />
-          )}
-        />
-      ) : (
-        <Text style={styles.empty}>{loading ? 'Looking for subs needed tonight…' : 'No urgent subs needed nearby right now.'}</Text>
-      )}
+      {/* URGENT SUBS NEEDED (TONIGHT): only when there's at least one (no heading or note otherwise). */}
+      {showUrgent && urgent.length ? (
+        <>
+          <Text style={styles.section}>URGENT SUBS NEEDED (TONIGHT)</Text>
+          <FlatList
+            data={urgent}
+            keyExtractor={(o) => o.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carousel}
+            snapToInterval={URGENT_CARD_WIDTH + 12}
+            decelerationRate="fast"
+            renderItem={({ item }) => (
+              <UrgentSubCarouselCard
+                opening={item}
+                now={now}
+                claiming={!!claiming[item.id]}
+                onClaim={() => openJoin(item)}
+                onShare={() => onShare(item)}
+              />
+            )}
+          />
+        </>
+      ) : null}
 
       {/* Rec centers' open play (Pickup and All tabs): the city's page has the details. */}
       {shownPickups.length ? (
