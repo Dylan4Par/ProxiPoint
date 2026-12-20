@@ -146,6 +146,8 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
             hidePoints
             // About 12 miles across: the towns around you, like Erie to Longmont.
             openViewMiles={12}
+            // Leaving for another tab and coming back keeps where you were.
+            rememberView="sublink-explore"
             coveredBottom={heights[mode]}
             focusRequest={focus}
             fitRequest={fit}

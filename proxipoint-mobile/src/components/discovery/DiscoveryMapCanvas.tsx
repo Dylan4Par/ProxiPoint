@@ -131,6 +131,12 @@ function mainHashtag(node: unknown): string | null {
 type Spot = { latitude: number; longitude: number };
 const lngLat = (spot: Spot): LngLat => [spot.longitude, spot.latitude];
 
+/**
+ * The last view of each map that asked to keep it (`rememberView`), so leaving its tab and coming
+ * back picks up where you were. Kept while the app runs; a fresh start opens the usual way.
+ */
+const savedViews = new Map<string, { center: Spot; zoom: number; place: string }>();
+
 export const DiscoveryMapCanvas: React.FC<{
   liveOnly?: boolean;
   /**
@@ -189,6 +195,11 @@ export const DiscoveryMapCanvas: React.FC<{
    * neighborhood view (about a mile and a half across on a phone).
    */
   openViewMiles?: number;
+  /**
+   * A name for this map's view: when set, the map remembers where you left it and opens there
+   * again next time (until the app restarts, or your area changes).
+   */
+  rememberView?: string;
 }> = ({
   liveOnly = false,
   hidePoints = false,
@@ -208,6 +219,7 @@ export const DiscoveryMapCanvas: React.FC<{
   onSearchArea,
   onReturnHome,
   openViewMiles,
+  rememberView,
 }) => {
   const { colors: c, mode: appMode } = useTheme();
   // Settings → Default map style: Match app, Light or Dark tiles.
@@ -319,7 +331,11 @@ export const DiscoveryMapCanvas: React.FC<{
   // Zoom in coarse steps, so clusters are worked out again only when the zoom really changes.
   const zoomStep = (z: number) => Math.round(Math.log(z) / Math.log(1.15));
   // Starts at the map's opening zoom; the map then reports its real zoom once it settles.
-  const [clusterStep, setClusterStep] = useState(() => zoomStep(openViewMiles ? clampZoom(width / (openViewMiles * 1609.344 * WORLD_SCALE)) : DEFAULT_ZOOM));
+  const [clusterStep, setClusterStep] = useState(() => {
+    const saved = rememberView ? savedViews.get(rememberView) : undefined;
+    if (saved && saved.place === `${viewPlace.latitude},${viewPlace.longitude}`) return zoomStep(saved.zoom);
+    return zoomStep(openViewMiles ? clampZoom(width / (openViewMiles * 1609.344 * WORLD_SCALE)) : DEFAULT_ZOOM);
+  });
   const clusterStepRef = useRef(clusterStep);
 
   const selectedNode = nodeList.find((item) => item.id === selectedNodeId) ?? null;
@@ -489,10 +505,18 @@ export const DiscoveryMapCanvas: React.FC<{
   openZoomRef.current = openZoom;
   // Real size of the map area (measured on layout); the screen-based guess is only a fallback.
   const viewSize = useRef({ width, height: CANVAS_HEIGHT });
+  // Where you left this map last time (same area only), read once when it opens.
+  const restored = useRef(
+    (() => {
+      const saved = rememberView ? savedViews.get(rememberView) : undefined;
+      return saved && saved.place === `${viewPlace.latitude},${viewPlace.longitude}` ? saved : null;
+    })(),
+  ).current;
   // Set once the user drags, pinches or zooms, so a late layout doesn't yank the map back.
-  const userMoved = useRef(false);
+  // (A remembered view counts: the map opens right where you left it.)
+  const userMoved = useRef(restored != null);
   // World zoom of the last settled view (screen points per world unit).
-  const currentZoom = useRef(openZoom);
+  const currentZoom = useRef(restored?.zoom ?? openZoom);
   // The map's last settled bounds, to work the world view out again when the area or the card
   // list changes without the map moving.
   const lastBounds = useRef<Bounds | null>(null);
@@ -841,7 +865,8 @@ export const DiscoveryMapCanvas: React.FC<{
     lastCoveredBottom.current = coveredBottom;
     if (!laidOut.current) return;
     if (!userMoved.current && Date.now() < settleUntil.current) {
-      moveTo(homeSpot(), { duration: 0 });
+      // With the zoom too: if the map is still loading, this move replaces the opening one.
+      moveTo(homeSpot(), { z: openZoomRef.current, duration: 0 });
       return;
     }
     applyView();
@@ -872,13 +897,27 @@ export const DiscoveryMapCanvas: React.FC<{
     const { bounds, userInteraction } = event.nativeEvent;
     if (userInteraction) userMoved.current = true;
     applyView(bounds as Bounds);
+    if (rememberView && bounds) {
+      const [west, south, east, north] = bounds as Bounds;
+      const place = viewPlaceRef.current;
+      savedViews.set(rememberView, {
+        center: { latitude: (south + north) / 2, longitude: (west + east) / 2 },
+        zoom: currentZoom.current,
+        place: `${place.latitude},${place.longitude}`,
+      });
+    }
   };
 
   // Zoom limits in MapLibre's levels for this area (the world zoom limits don't depend on it).
   const minMapZoom = mapZoomFor(MIN_ZOOM, viewPlace.latitude);
   const maxMapZoom = mapZoomFor(MAX_ZOOM, viewPlace.latitude);
   // The camera's first view (the first layout then fine-tunes it for the card list).
-  const initialView = useRef({ center: lngLat(viewPlace), zoom: mapZoomFor(DEFAULT_ZOOM, viewPlace.latitude) }).current;
+  // Where you left it, or you at the opening zoom (so it's right even if a move is missed).
+  const initialView = useRef(
+    restored
+      ? { center: lngLat(restored.center), zoom: mapZoomFor(restored.zoom, viewPlace.latitude) }
+      : { center: lngLat(homeSpot()), zoom: mapZoomFor(openZoom, viewPlace.latitude) },
+  ).current;
 
   return (
     <View
