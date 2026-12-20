@@ -185,6 +185,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
               claiming={!!claiming[item.id]}
               onAction={() => openJoin(item)}
               onShare={() => onShare(item)}
+              onPhotoPress={() => openJoin(item)}
             />
           </View>
         )}

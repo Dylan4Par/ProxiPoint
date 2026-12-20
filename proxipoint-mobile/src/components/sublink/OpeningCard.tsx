@@ -20,6 +20,8 @@ interface Props {
   onShare: () => void;
   /** Tapping the card itself (the map uses it to show the spot). */
   onPress?: () => void;
+  /** Tapping the photo: opens the opening's details (the join screen). */
+  onPhotoPress?: () => void;
   /** Outlined, for the one picked on the map. */
   selected?: boolean;
 }
@@ -31,7 +33,8 @@ interface Props {
  *   Title
  *   Facility · court
  *   [In 1h 42m / 11:30 PM]          [ Claim (1) ]  (directions) (share)
- * The photo is as tall as the text beside it. On phones under 400 dp the photo is narrower, the
+ * Tapping the photo opens the details (the join screen). The photo is as tall as the text
+ * beside it. On phones under 400 dp the photo is narrower, the
  * round buttons smaller, and the main button drops its count ("Claim"); the join screen has it.
  */
 export const OpeningCard: React.FC<Props> = ({
@@ -42,6 +45,7 @@ export const OpeningCard: React.FC<Props> = ({
   onAction,
   onShare,
   onPress,
+  onPhotoPress,
   selected = false,
 }) => {
   const styles = useThemedStyles(makeStyles);
@@ -61,7 +65,14 @@ export const OpeningCard: React.FC<Props> = ({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? `${opening.title}. Show on the map` : undefined}
     >
-      <View style={[styles.photo, { width: narrow ? 80 : 96 }]}>
+      <Pressable
+        style={({ pressed }) => [styles.photo, { width: narrow ? 80 : 96 }, pressed && onPhotoPress ? styles.photoPressed : null]}
+        onPress={onPhotoPress}
+        disabled={!onPhotoPress}
+        accessibilityRole={onPhotoPress ? 'button' : undefined}
+        accessibilityLabel={onPhotoPress ? `${opening.title}. Open details` : undefined}
+        hitSlop={4}
+      >
         {photo ? (
           <Image source={photo} style={styles.photoImage} resizeMode="cover" accessibilityIgnoresInvertColors />
         ) : (
@@ -77,7 +88,7 @@ export const OpeningCard: React.FC<Props> = ({
         <View style={styles.price}>
           <Text style={styles.priceText}>{photoPrice(opening)}</Text>
         </View>
-      </View>
+      </Pressable>
 
       <View style={styles.body}>
         <View style={styles.row1}>
@@ -194,6 +205,7 @@ const makeStyles = (c: ThemeColors) =>
 
     // As tall as the text beside it (no minimum), so there's no blank space under the buttons.
     photo: { alignSelf: 'stretch', borderRadius: 12, overflow: 'hidden', backgroundColor: BRAND_COLORS.navy },
+    photoPressed: { opacity: 0.8 },
     photoImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
     noPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     badge: { position: 'absolute', top: 6, left: 6, maxWidth: '90%', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },
