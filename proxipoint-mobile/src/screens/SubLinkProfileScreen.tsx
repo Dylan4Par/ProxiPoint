@@ -41,6 +41,9 @@ import { SPORT_PILLS, sportName } from '../lib/sublinkOpenings';
 import { useUnits } from '../lib/units';
 import { notificationsAllowed, requestNotificationPermissions } from '../services/notifications';
 import { usePlayerPrefsStore } from '../stores/usePlayerPrefsStore';
+import { useDetailsStore } from '../stores/useDetailsStore';
+import { DetailsFields } from '../components/sublink/DetailsFields';
+import { birthDateLabel, isAdult } from '../lib/accountDetails';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SkillTier } from '../types/sublink';
 
@@ -69,6 +72,7 @@ const BIO_MAX = 160;
  *      you can play, which kinds of openings alert you, and how far you'll go, ending with one
  *      sentence that says what you'll get.
  *   3. Desired Sports & Skill: your sports with your level (and your own rating, like 3.5).
+ *   4. Your Details: birth date (18+), gender and phone, saved on the server.
  * Settings save as you tap (on the phone for now; the server takes them with migration 031).
  */
 export const SubLinkProfileScreen: React.FC<Props> = ({
@@ -376,6 +380,9 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
             </TouchableOpacity>
           </View>
         </View>
+
+        {/* 4. Your details: birth date (18+, once), gender, phone (saved on the server) */}
+        <DetailsCard />
       </ScrollView>
 
       <WindowSheet visible={sheet === 'window'} onClose={() => setSheet(null)} onAdd={(w) => {
@@ -405,6 +412,84 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           setSheet(null);
         }}
       />
+    </View>
+  );
+};
+
+/**
+ * Your details: birth date (needed before joining or taking a spot; SubLink is 18+; set once),
+ * gender (asked for Women's and Men's spots) and phone (for text alerts later). Only you see them.
+ */
+const DetailsCard: React.FC = () => {
+  const styles = useThemedStyles(makeStyles);
+  const details = useDetailsStore((st) => st.details);
+  const refresh = useDetailsStore((st) => st.refresh);
+  const save = useDetailsStore((st) => st.save);
+  const [birthDate, setBirthDate] = useState<string | null>(null);
+  const [phone, setPhone] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    setPhone(details?.phone ?? '');
+  }, [details?.phone]);
+  const run = async (body: { birthDate?: string; gender?: string; phone?: string }, done: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await save(body);
+      setMsg(done);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Couldn't save that. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.card}>
+      <View style={styles.headRow}>
+        <Text style={styles.cardTitle}>Your Details</Text>
+      </View>
+      {details?.birthDate ? (
+        <Text style={styles.detailLine}>{`Date of birth: ${birthDateLabel(details.birthDate)}. Only you see it.`}</Text>
+      ) : (
+        <>
+          <Text style={styles.detailNeed}>Add your date of birth to join teams and take spots.</Text>
+          <DetailsFields ask={['birthDate']} birthDate={birthDate} gender={null} onBirthDate={setBirthDate} onGender={() => undefined} />
+          <TouchableOpacity
+            style={[styles.detailSave, !(birthDate && isAdult(birthDate, new Date())) && styles.detailSaveOff]}
+            disabled={busy || !(birthDate && isAdult(birthDate, new Date()))}
+            onPress={() => birthDate && void run({ birthDate }, 'Saved.')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.detailSaveText}>Save date of birth</Text>
+          </TouchableOpacity>
+        </>
+      )}
+      <View style={styles.detailGap} />
+      <DetailsFields
+        ask={['gender']}
+        birthDate={null}
+        gender={details?.gender ?? null}
+        onBirthDate={() => undefined}
+        onGender={(g) => void run({ gender: g }, 'Saved.')}
+      />
+      <Text style={[styles.detailLabel, styles.detailGapTop]}>Phone (optional)</Text>
+      <TextInput
+        style={styles.detailInput}
+        value={phone}
+        onChangeText={setPhone}
+        onEndEditing={() => phone !== (details?.phone ?? '') && void run({ phone }, 'Saved.')}
+        placeholder="(303) 555-0142"
+        placeholderTextColor={styles.muted.color}
+        keyboardType="phone-pad"
+        maxLength={20}
+        accessibilityLabel="Phone (optional)"
+      />
+      <Text style={styles.detailHint}>For text alerts, when they arrive. Not shown to anyone.</Text>
+      {msg ? <Text style={styles.detailMsg}>{msg}</Text> : null}
     </View>
   );
 };
@@ -645,6 +730,27 @@ const makeStyles = (c: ThemeColors) =>
     content: { paddingHorizontal: 16, gap: 14 },
     card: { borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, padding: 16 },
     cardTitle: { flex: 1, color: c.text, fontSize: 18, fontWeight: '900' },
+    detailLine: { color: c.textSecondary, fontSize: 14, marginTop: 4 },
+    detailNeed: { color: c.text, fontSize: 14, fontWeight: '700', marginVertical: 6 },
+    detailGap: { height: 14 },
+    detailGapTop: { marginTop: 14 },
+    detailLabel: { color: c.text, fontSize: 14, fontWeight: '700' },
+    detailInput: {
+      marginTop: 6,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      color: c.text,
+      fontSize: 15,
+      backgroundColor: c.surface,
+    },
+    detailHint: { color: c.textMuted, fontSize: 12.5, marginTop: 6 },
+    detailMsg: { color: c.textSecondary, fontSize: 13, marginTop: 10, fontWeight: '600' },
+    detailSave: { marginTop: 10, alignSelf: 'flex-start', backgroundColor: BRAND_COLORS.lime, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+    detailSaveOff: { opacity: 0.5 },
+    detailSaveText: { color: BRAND_COLORS.navy, fontWeight: '800' },
     headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
     // You

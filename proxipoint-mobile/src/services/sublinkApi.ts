@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+import type { AccountDetails } from '../lib/accountDetails';
 import type {
   ClaimErrorCode,
   ClaimResponse,
@@ -18,6 +20,20 @@ import type {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.callsignsolutions.com';
 
+/**
+ * Sent with signed-in calls: the server keeps it with each waiver acceptance (overwatchcore-ingest
+ * waiverrecords.go), so a record shows it was accepted in the app, and which version.
+ */
+const CLIENT = `app/${Constants.expoConfig?.version ?? 'unknown'}`;
+
+function headers(token: string | null, json = false): Record<string, string> {
+  return {
+    'X-SubLink-Client': CLIENT,
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 export class ClaimError extends Error {
   code: ClaimErrorCode;
   constructor(code: ClaimErrorCode, message?: string) {
@@ -30,7 +46,7 @@ export class ClaimError extends Error {
 /** GET /api/v1/sublink/openings: open sub spots, roster spots and pickup runs near a point. */
 export async function fetchOpenings(near: { latitude: number; longitude: number }, token: string | null): Promise<SportOpening[]> {
   const url = `${API_URL}/api/v1/sublink/openings?lat=${near.latitude}&lng=${near.longitude}`;
-  const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const response = await fetch(url, { headers: headers(token) });
   // Not deployed yet: nothing to show, which isn't an error for the player.
   if (response.status === 404) return [];
   if (!response.ok) throw new Error(`openings: ${response.status}`);
@@ -69,15 +85,19 @@ export async function fetchRecPickups(near: { latitude: number; longitude: numbe
  * counts spots, so two people tapping at once can't both get the last one. Returns the opening as
  * it now stands.
  */
-/** Take a spot, recording which waiver version the player accepted (`waiver_version`). */
-export async function claimOpening(id: string, waiverVersion: string, token: string | null): Promise<SportOpening> {
+/**
+ * Take a spot. `acceptWaivers` is the waiver versions ticked in the join screen (SubLink's if it
+ * wasn't accepted before, and the opening's league waiver if it has one); the server records them
+ * and checks nothing is missing (`waiver_required`) or out of date (`waiver_changed`).
+ */
+export async function claimOpening(id: string, acceptWaivers: string[], token: string | null): Promise<SportOpening> {
   if (!token) throw new ClaimError('not_signed_in');
   let response: Response;
   try {
     response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}/claim`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ waiver_version: waiverVersion }),
+      headers: headers(token, true),
+      body: JSON.stringify({ accept_waivers: acceptWaivers }),
     });
   } catch {
     throw new ClaimError('network');
@@ -98,12 +118,36 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return "That's your own post.";
     case 'waiver_changed':
       return 'The waiver was just updated. Read it again and accept to join.';
+    case 'waiver_required':
+      return 'Accept the waiver to join.';
     case 'not_signed_in':
       return 'Sign in to claim a spot.';
+    case 'details_required':
+      return 'Add your date of birth (and your gender, for this spot) to take it.';
+    case 'gender_mismatch':
+      return 'This spot is for a different gender.';
+    case 'under_18':
+      return 'SubLink is for adults 18 and over.';
     case 'network':
       return "Couldn't reach SubLink. Check your connection and try again.";
     default:
       return "Couldn't claim that spot. Try again.";
+  }
+}
+
+/**
+ * GET /api/v1/sublink/me/waivers: the waiver versions this account has accepted (in the app or on
+ * sublink.team). Null when signed out or unreachable.
+ */
+export async function fetchMyWaivers(token: string | null): Promise<string[] | null> {
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/sublink/me/waivers`, { headers: headers(token) });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { accepted?: { version: string }[] };
+    return (body.accepted ?? []).map((a) => a.version);
+  } catch {
+    return null;
   }
 }
 
@@ -117,7 +161,7 @@ async function authed(path: string, token: string | null, init: RequestInit = {}
   try {
     return await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+      headers: { ...headers(token, true), ...((init.headers as Record<string, string>) ?? {}) },
     });
   } catch {
     throw new PostEventError("Couldn't reach SubLink. Check your connection and try again.");
@@ -136,7 +180,7 @@ export async function postEvent(body: Record<string, unknown>, token: string | n
 /** GET /api/v1/sublink/openings/:id (signed in: also says whether it's yours). */
 export async function fetchOpening(id: string, token: string | null): Promise<SportOpening | null> {
   const response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: headers(token),
   });
   if (!response.ok) return null;
   const body = (await response.json().catch(() => ({}))) as { opening?: SportOpening };
@@ -168,4 +212,38 @@ export async function fetchMyTeams(token: string | null): Promise<Array<{ id: st
   if (!response || !response.ok) return [];
   const body = (await response.json().catch(() => ({}))) as { teams?: Array<{ id: string; name: string; leagueWaiver?: unknown }> };
   return (body.teams ?? []).map((t) => ({ id: t.id, name: t.name, hasWaiver: !!t.leagueWaiver }));
+}
+
+// ---- Your details (birth date, gender, phone) -------------------------------------------------
+
+/** A details save that didn't go through, with the server's words. */
+export class DetailsError extends Error {}
+
+/** GET /api/v1/sublink/me/details. Null when signed out or unreachable. */
+export async function fetchMyDetails(token: string | null): Promise<AccountDetails | null> {
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/sublink/me/details`, { headers: headers(token) });
+    if (!response.ok) return null;
+    return (await response.json()) as AccountDetails;
+  } catch {
+    return null;
+  }
+}
+
+/** PUT /api/v1/sublink/me/details: fields left out stay as they are. */
+export async function saveMyDetails(
+  body: { birthDate?: string; gender?: string; phone?: string },
+  token: string | null,
+): Promise<AccountDetails> {
+  if (!token) throw new DetailsError('Sign in first.');
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1/sublink/me/details`, { method: 'PUT', headers: headers(token, true), body: JSON.stringify(body) });
+  } catch {
+    throw new DetailsError("Couldn't reach SubLink. Check your connection and try again.");
+  }
+  const out = (await response.json().catch(() => ({}))) as AccountDetails & { message?: string };
+  if (!response.ok) throw new DetailsError(out.message || "Couldn't save that. Try again.");
+  return out;
 }
