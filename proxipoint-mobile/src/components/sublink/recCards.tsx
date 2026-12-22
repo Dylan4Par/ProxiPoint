@@ -11,11 +11,13 @@ interface Common {
   distance: string | null;
   /** On the map: tapping the card shows its spot. */
   onPress?: () => void;
+  /** Tapping the photo (Discover: shows it on Explore Map). */
+  onPhotoPress?: () => void;
   selected?: boolean;
 }
 
 /** A league signup's card (Discover's list and the map's). */
-export const LeagueCard: React.FC<Common & { league: LeagueSignup }> = ({ league: l, distance, onPress, selected }) => (
+export const LeagueCard: React.FC<Common & { league: LeagueSignup }> = ({ league: l, distance, onPress, onPhotoPress, selected }) => (
   <RecListingCard
     sport={l.sport}
     badge={leagueBadge(l)}
@@ -31,12 +33,13 @@ export const LeagueCard: React.FC<Common & { league: LeagueSignup }> = ({ league
     actionLabel="Sign up"
     facility={l.facility}
     onPress={onPress}
+    onPhotoPress={onPhotoPress}
     selected={selected}
   />
 );
 
 /** An open play session's card. */
-export const PickupCard: React.FC<Common & { pickup: RecPickup; now: number }> = ({ pickup: p, now, distance, onPress, selected }) => (
+export const PickupCard: React.FC<Common & { pickup: RecPickup; now: number }> = ({ pickup: p, now, distance, onPress, onPhotoPress, selected }) => (
   <RecListingCard
     sport={p.sport}
     badge="OPEN PLAY"
@@ -52,6 +55,7 @@ export const PickupCard: React.FC<Common & { pickup: RecPickup; now: number }> =
     actionLabel="Details"
     facility={p.facility}
     onPress={onPress}
+    onPhotoPress={onPhotoPress}
     selected={selected}
   />
 );

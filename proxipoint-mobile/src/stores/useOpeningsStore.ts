@@ -29,6 +29,8 @@ interface OpeningsState {
   saved: Record<string, true>;
   loadSaved: () => Promise<void>;
   toggleSave: (id: string) => void;
+  /** An event you just posted (Create Event): into the list now, without waiting for a reload. */
+  addOpening: (opening: SportOpening) => void;
 }
 
 /** Where saved openings are kept on the phone. */
@@ -91,6 +93,11 @@ export const useOpeningsStore = create<OpeningsState>((set, get) => ({
       set({ loading: false, loadError: error instanceof Error ? error.message : 'Could not load openings' });
     }
   },
+
+  addOpening: (opening) =>
+    set((s) => ({
+      openings: [...s.openings.filter((o) => o.id !== opening.id), opening].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)),
+    })),
 
   setFilters: (patch) => set({ filters: { ...get().filters, ...patch } }),
   resetFilters: () => set({ filters: DEFAULT_OPENING_FILTERS }),

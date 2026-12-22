@@ -128,3 +128,66 @@ export async function fetchMyWaivers(token: string | null): Promise<string[] | n
     return null;
   }
 }
+
+// ---- Create Event (the + menu's Add Event) ----------------------------------------------------
+
+/** A post that didn't go through, with the server's words when it gave some. */
+export class PostEventError extends Error {}
+
+async function authed(path: string, token: string | null, init: RequestInit = {}): Promise<Response> {
+  if (!token) throw new PostEventError('Sign in to post an event.');
+  try {
+    return await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+    });
+  } catch {
+    throw new PostEventError("Couldn't reach SubLink. Check your connection and try again.");
+  }
+}
+
+/** POST /api/v1/sublink/openings: post the event. Returns its id and share link. */
+export async function postEvent(body: Record<string, unknown>, token: string | null): Promise<{ id: string; shareUrl: string }> {
+  const response = await authed('/api/v1/sublink/openings', token, { method: 'POST', body: JSON.stringify(body) });
+  const out = (await response.json().catch(() => ({}))) as { id?: string; shareUrl?: string; message?: string };
+  if (response.status === 401) throw new PostEventError('Sign in to post an event.');
+  if (!response.ok || !out.id) throw new PostEventError(out.message || "Couldn't post the event. Try again.");
+  return { id: out.id, shareUrl: out.shareUrl || `https://sublink.team/o/${out.id}` };
+}
+
+/** GET /api/v1/sublink/openings/:id (signed in: also says whether it's yours). */
+export async function fetchOpening(id: string, token: string | null): Promise<SportOpening | null> {
+  const response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) return null;
+  const body = (await response.json().catch(() => ({}))) as { opening?: SportOpening };
+  return body.opening ?? null;
+}
+
+/** A place to pick for an event: a SubLink facility (venueId) or one from the map search. */
+export interface PlaceResult {
+  venueId?: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  source: 'sublink' | 'osm';
+}
+
+/** GET /api/v1/sublink/places?q=: facilities and map places matching the words (signed in). */
+export async function searchPlaces(q: string, token: string | null): Promise<PlaceResult[]> {
+  const response = await authed(`/api/v1/sublink/places?q=${encodeURIComponent(q)}`, token);
+  if (!response.ok) return [];
+  const body = (await response.json().catch(() => ({}))) as { places?: PlaceResult[] };
+  return body.places ?? [];
+}
+
+/** Your SubLink teams (from GET /api/v1/sublink/me/home), for Create Event's Community / Team row. */
+export async function fetchMyTeams(token: string | null): Promise<Array<{ id: string; name: string; hasWaiver: boolean }>> {
+  if (!token) return [];
+  const response = await authed('/api/v1/sublink/me/home', token).catch(() => null);
+  if (!response || !response.ok) return [];
+  const body = (await response.json().catch(() => ({}))) as { teams?: Array<{ id: string; name: string; leagueWaiver?: unknown }> };
+  return (body.teams ?? []).map((t) => ({ id: t.id, name: t.name, hasWaiver: !!t.leagueWaiver }));
+}

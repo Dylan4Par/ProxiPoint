@@ -132,6 +132,9 @@ interface ChannelsScreenProps {
   /** The bottom bar's + → Series: open a new series on the Series tab. */
   newSeriesRequest?: number | null;
   onNewSeriesHandled?: () => void;
+  /** SubLink: the bottom bar's + → Create Community: open the Create Community sheet. */
+  newCommunityRequest?: number | null;
+  onNewCommunityHandled?: () => void;
   onManagePoint: (id: string) => void;
 }
 
@@ -197,6 +200,12 @@ export const ChannelsScreen: React.FC<ChannelsScreenProps> = (props) => {
   const narrowHeader = useWindowDimensions().width < 400;
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    if (!props.newCommunityRequest) return;
+    setCreating(true);
+    props.onNewCommunityHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.newCommunityRequest]);
   const comments = useVisibleComments();
   const commentCounts = useMemo(() => countComments(comments), [comments]);
   useEffect(() => {

@@ -23,6 +23,8 @@ interface Props {
   onPickLocation: () => void;
   /** Explore Map, zoomed to show these spots. */
   onOpenMap: (fit?: Array<{ latitude: number; longitude: number }>) => void;
+  /** Explore Map with this rec listing picked (its place in the middle, its card first). */
+  onShowOnMap: (listing: { id: string; facility: Facility }) => void;
   /** The top bar: alerts bell (with unread count) and Settings. */
   unreadAlerts: number;
   onOpenAlerts: () => void;
@@ -51,6 +53,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   placeLabel,
   onPickLocation,
   onOpenMap,
+  onShowOnMap,
   unreadAlerts,
   onOpenAlerts,
   onOpenSettings,
@@ -97,30 +100,30 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
 
       {loadError ? <Text style={styles.error}>Couldn't load openings. Pull down to try again.</Text> : null}
 
-      {/* URGENT SUBS NEEDED (TONIGHT) */}
-      {showUrgent ? <Text style={styles.section}>URGENT SUBS NEEDED (TONIGHT)</Text> : null}
-      {!showUrgent ? null : urgent.length ? (
-        <FlatList
-          data={urgent}
-          keyExtractor={(o) => o.id}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.carousel}
-          snapToInterval={URGENT_CARD_WIDTH + 12}
-          decelerationRate="fast"
-          renderItem={({ item }) => (
-            <UrgentSubCarouselCard
-              opening={item}
-              now={now}
-              claiming={!!claiming[item.id]}
-              onClaim={() => openJoin(item)}
-              onShare={() => onShare(item)}
-            />
-          )}
-        />
-      ) : (
-        <Text style={styles.empty}>{loading ? 'Looking for subs needed tonight…' : 'No urgent subs needed nearby right now.'}</Text>
-      )}
+      {/* URGENT SUBS NEEDED (TONIGHT): only when there's at least one (no heading or note otherwise). */}
+      {showUrgent && urgent.length ? (
+        <>
+          <Text style={styles.section}>URGENT SUBS NEEDED (TONIGHT)</Text>
+          <FlatList
+            data={urgent}
+            keyExtractor={(o) => o.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carousel}
+            snapToInterval={URGENT_CARD_WIDTH + 12}
+            decelerationRate="fast"
+            renderItem={({ item }) => (
+              <UrgentSubCarouselCard
+                opening={item}
+                now={now}
+                claiming={!!claiming[item.id]}
+                onClaim={() => openJoin(item)}
+                onShare={() => onShare(item)}
+              />
+            )}
+          />
+        </>
+      ) : null}
 
       {/* Rec centers' open play (Pickup and All tabs): the city's page has the details. */}
       {shownPickups.length ? (
@@ -129,7 +132,12 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
           <Text style={styles.sectionNote}>Drop-in sessions run by city rec centers. Check the city's page before you go.</Text>
           {shownPickups.slice(0, pickupLimit).map((p) => (
             <View key={p.id} style={[styles.listItem, styles.recItem]}>
-              <PickupCard pickup={p} now={now} distance={recDistance(p.facility)} />
+              <PickupCard
+                pickup={p}
+                now={now}
+                distance={recDistance(p.facility)}
+                onPhotoPress={() => onShowOnMap({ id: `pickup-${p.id}`, facility: p.facility })}
+              />
             </View>
           ))}
           <ShowMore total={shownPickups.length} limit={pickupLimit} onMore={() => setPickupsShown(pickupLimit + REC_PAGE)} styles={styles} />
@@ -143,7 +151,12 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
           <Text style={styles.sectionNote}>From city rec departments. Sign up on the city's site.</Text>
           {shownLeagues.slice(0, leagueLimit).map((l) => (
             <View key={l.id} style={[styles.listItem, styles.recItem]}>
-              <LeagueCard league={l} distance={recDistance(l.facility)} />
+              <LeagueCard
+                league={l}
+                distance={recDistance(l.facility)}
+                // A league without a venue has no spot on the map.
+                onPhotoPress={l.facility ? () => onShowOnMap({ id: `league-${l.id}`, facility: l.facility! }) : undefined}
+              />
             </View>
           ))}
           <ShowMore total={shownLeagues.length} limit={leagueLimit} onMore={() => setLeaguesShown(leagueLimit + REC_PAGE)} styles={styles} />
@@ -185,6 +198,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
               claiming={!!claiming[item.id]}
               onAction={() => openJoin(item)}
               onShare={() => onShare(item)}
+              onPhotoPress={() => openJoin(item)}
             />
           </View>
         )}
