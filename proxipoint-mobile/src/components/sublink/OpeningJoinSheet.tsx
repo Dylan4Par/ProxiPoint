@@ -44,6 +44,9 @@ import {
 } from '../../lib/sublinkOpenings';
 import { SUBLINK_WAIVER, waiversToAccept } from '../../lib/sublinkWaiver';
 import { useWaiverStore } from '../../stores/useWaiverStore';
+import { useDetailsStore } from '../../stores/useDetailsStore';
+import { DetailsFields } from './DetailsFields';
+import { genderFits, isAdult, missingForSpot, type Gender } from '../../lib/accountDetails';
 import { claimErrorMessage } from '../../services/sublinkApi';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { ClaimErrorCode, SportOpening } from '../../types/sublink';
@@ -88,6 +91,22 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   const [agreedTo, setAgreedTo] = useState<string[]>([]);
   const [error, setError] = useState<ClaimErrorCode | null>(null);
   const [showContact, setShowContact] = useState(false);
+  // Birth date (18+) and, for a Women's/Men's spot, gender: asked here when missing (details.go).
+  const details = useDetailsStore((st) => st.details);
+  const refreshDetails = useDetailsStore((st) => st.refresh);
+  const saveDetails = useDetailsStore((st) => st.save);
+  const [birthDate, setBirthDate] = useState<string | null>(null);
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  useEffect(() => {
+    void refreshDetails();
+  }, [refreshDetails]);
+  const ask = missingForSpot(details, o.gender_needed);
+  const pickedGender = gender ?? details?.gender ?? null;
+  const detailsReady =
+    (!ask.includes('birthDate') || (!!birthDate && isAdult(birthDate, new Date()))) &&
+    (!ask.includes('gender') || !!gender) &&
+    genderFits(pickedGender, o.gender_needed);
 
   const badge = cardBadge(o);
   const waivers = waiversToAccept(o, accepted);
@@ -102,14 +121,27 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   const inAlready = !!o.claimed_by_me;
   const full = !inAlready && spotsLeft(o) === 0;
   const started = !inAlready && Date.parse(o.starts_at) <= now;
-  const canSubmit = agreed && !claiming && !full && !started;
+  const canSubmit = agreed && detailsReady && !claiming && !full && !started;
   const place = [o.facility.address, o.facility.city].filter(Boolean).join(', ');
   const center: [number, number] = [o.facility.longitude, o.facility.latitude];
 
   const submit = async () => {
     if (!canSubmit) return;
     setError(null);
+    setDetailsError(null);
+    if (ask.length) {
+      try {
+        await saveDetails({
+          ...(ask.includes('birthDate') && birthDate ? { birthDate } : {}),
+          ...(ask.includes('gender') && gender ? { gender } : {}),
+        });
+      } catch (e) {
+        setDetailsError(e instanceof Error ? e.message : "Couldn't save that. Try again.");
+        return;
+      }
+    }
     const why = await onJoin(waivers.map((w) => w.version));
+    if (why === 'details_required' || why === 'gender_mismatch') void refreshDetails();
     if (why) {
       setError(why);
       // A changed or missing waiver has to be read and accepted again.
@@ -283,13 +315,32 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
               </>
             )}
           </View>
+          {!inAlready && (ask.length || !genderFits(pickedGender, o.gender_needed)) ? (
+            <View style={styles.detailsBox}>
+              <Text style={styles.section}>YOUR DETAILS</Text>
+              {ask.length ? (
+                <DetailsFields
+                  ask={ask}
+                  birthDate={birthDate}
+                  gender={gender}
+                  onBirthDate={setBirthDate}
+                  onGender={setGender}
+                  genderRequired={o.gender_needed !== 'any'}
+                />
+              ) : null}
+              {birthDate && !isAdult(birthDate, new Date()) ? <Text style={styles.error}>SubLink is for adults 18 and over.</Text> : null}
+              {!genderFits(pickedGender, o.gender_needed) && pickedGender ? (
+                <Text style={styles.error}>{`This spot is for ${o.gender_needed === 'female' ? 'women' : 'men'}.`}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </ScrollView>
 
         {/* Fixed at the bottom: the button that takes the spot */}
         <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
-          {error ? (
+          {error || detailsError ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
-              {claimErrorMessage(error)}
+              {detailsError ?? claimErrorMessage(error!)}
             </Text>
           ) : null}
           {inAlready ? (
@@ -319,7 +370,9 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
                     ? 'Full'
                     : started
                       ? 'Already started'
-                      : agreed
+                      : agreed && !detailsReady
+                        ? 'Add your details above'
+                        : agreed
                         ? submitLabel(o)
                         : `Accept the ${waivers.length > 1 ? 'waivers' : 'waiver'} to ${submitLabel(o).toLowerCase()}`}
                 </Text>
@@ -447,6 +500,7 @@ const makeStyles = (c: ThemeColors) =>
     verified: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, height: 22, borderRadius: 7, backgroundColor: c.surfaceDim },
     verifiedText: { color: c.textMuted, fontSize: 11, fontWeight: '700' },
 
+    detailsBox: { paddingHorizontal: 16, paddingBottom: 16 },
     section: { marginTop: 20, marginBottom: 8, color: c.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
     notes: { color: c.textBody, fontSize: 15, lineHeight: 21 },
     waiverBlock: { marginBottom: 10 },

@@ -12,6 +12,7 @@ export function WhenChip({
   kind,
   date,
   minimumDate,
+  maximumDate,
   display,
   onCommit,
   onFocus,
@@ -24,6 +25,8 @@ export function WhenChip({
   date: Date;
   /** Earliest selectable date (date pickers only). */
   minimumDate?: Date;
+  /** Latest pickable date (e.g. a birth date 18 years back). */
+  maximumDate?: Date;
   display: string;
   /** Receives 'YYYY-MM-DD' for date chips, 'HH:mm' for time chips. */
   onCommit: (value: string) => void;
@@ -62,6 +65,7 @@ export function WhenChip({
           type={kind}
           value={inputValue}
           min={kind === 'date' && minimumDate ? toDateInputValue(minimumDate) : undefined}
+          max={kind === 'date' && maximumDate ? toDateInputValue(maximumDate) : undefined}
           aria-label={label}
           data-testid={testID}
           onFocus={onFocus}
@@ -104,6 +108,7 @@ export function WhenChip({
           value={date}
           mode={kind}
           minimumDate={kind === 'date' ? minimumDate : undefined}
+          maximumDate={kind === 'date' ? maximumDate : undefined}
           onChange={(event: DateTimePickerEvent, picked?: Date) => {
             closePicker();
             if (event.type === 'set' && picked) commitDate(picked);
@@ -135,6 +140,7 @@ export function WhenChip({
                 mode={kind}
                 display={kind === 'date' ? 'inline' : 'spinner'}
                 minimumDate={kind === 'date' ? minimumDate : undefined}
+                maximumDate={kind === 'date' ? maximumDate : undefined}
                 themeVariant="dark"
                 onChange={(_event: DateTimePickerEvent, picked?: Date) => {
                   if (picked) setIosDraft(picked);

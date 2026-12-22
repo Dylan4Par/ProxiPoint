@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import type { AccountDetails } from '../lib/accountDetails';
 import type {
   ClaimErrorCode,
   ClaimResponse,
@@ -121,6 +122,12 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return 'Accept the waiver to join.';
     case 'not_signed_in':
       return 'Sign in to claim a spot.';
+    case 'details_required':
+      return 'Add your date of birth (and your gender, for this spot) to take it.';
+    case 'gender_mismatch':
+      return 'This spot is for a different gender.';
+    case 'under_18':
+      return 'SubLink is for adults 18 and over.';
     case 'network':
       return "Couldn't reach SubLink. Check your connection and try again.";
     default:
@@ -205,4 +212,38 @@ export async function fetchMyTeams(token: string | null): Promise<Array<{ id: st
   if (!response || !response.ok) return [];
   const body = (await response.json().catch(() => ({}))) as { teams?: Array<{ id: string; name: string; leagueWaiver?: unknown }> };
   return (body.teams ?? []).map((t) => ({ id: t.id, name: t.name, hasWaiver: !!t.leagueWaiver }));
+}
+
+// ---- Your details (birth date, gender, phone) -------------------------------------------------
+
+/** A details save that didn't go through, with the server's words. */
+export class DetailsError extends Error {}
+
+/** GET /api/v1/sublink/me/details. Null when signed out or unreachable. */
+export async function fetchMyDetails(token: string | null): Promise<AccountDetails | null> {
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/sublink/me/details`, { headers: headers(token) });
+    if (!response.ok) return null;
+    return (await response.json()) as AccountDetails;
+  } catch {
+    return null;
+  }
+}
+
+/** PUT /api/v1/sublink/me/details: fields left out stay as they are. */
+export async function saveMyDetails(
+  body: { birthDate?: string; gender?: string; phone?: string },
+  token: string | null,
+): Promise<AccountDetails> {
+  if (!token) throw new DetailsError('Sign in first.');
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1/sublink/me/details`, { method: 'PUT', headers: headers(token, true), body: JSON.stringify(body) });
+  } catch {
+    throw new DetailsError("Couldn't reach SubLink. Check your connection and try again.");
+  }
+  const out = (await response.json().catch(() => ({}))) as AccountDetails & { message?: string };
+  if (!response.ok) throw new DetailsError(out.message || "Couldn't save that. Try again.");
+  return out;
 }

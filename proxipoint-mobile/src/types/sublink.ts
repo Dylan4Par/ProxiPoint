@@ -179,6 +179,10 @@ export type ClaimErrorCode =
   | 'own_opening'
   | 'waiver_changed'
   | 'waiver_required'
+  /** Birth date (18+) or, for a Women's/Men's spot, gender needed first (details.go). */
+  | 'details_required'
+  | 'gender_mismatch'
+  | 'under_18'
   | 'not_signed_in'
   | 'network'
   | 'unknown';
