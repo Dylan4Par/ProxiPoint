@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import type {
   ClaimErrorCode,
   ClaimResponse,
@@ -18,6 +19,20 @@ import type {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.callsignsolutions.com';
 
+/**
+ * Sent with signed-in calls: the server keeps it with each waiver acceptance (overwatchcore-ingest
+ * waiverrecords.go), so a record shows it was accepted in the app, and which version.
+ */
+const CLIENT = `app/${Constants.expoConfig?.version ?? 'unknown'}`;
+
+function headers(token: string | null, json = false): Record<string, string> {
+  return {
+    'X-SubLink-Client': CLIENT,
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 export class ClaimError extends Error {
   code: ClaimErrorCode;
   constructor(code: ClaimErrorCode, message?: string) {
@@ -30,7 +45,7 @@ export class ClaimError extends Error {
 /** GET /api/v1/sublink/openings: open sub spots, roster spots and pickup runs near a point. */
 export async function fetchOpenings(near: { latitude: number; longitude: number }, token: string | null): Promise<SportOpening[]> {
   const url = `${API_URL}/api/v1/sublink/openings?lat=${near.latitude}&lng=${near.longitude}`;
-  const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const response = await fetch(url, { headers: headers(token) });
   // Not deployed yet: nothing to show, which isn't an error for the player.
   if (response.status === 404) return [];
   if (!response.ok) throw new Error(`openings: ${response.status}`);
@@ -80,7 +95,7 @@ export async function claimOpening(id: string, acceptWaivers: string[], token: s
   try {
     response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}/claim`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: headers(token, true),
       body: JSON.stringify({ accept_waivers: acceptWaivers }),
     });
   } catch {
@@ -120,7 +135,7 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
 export async function fetchMyWaivers(token: string | null): Promise<string[] | null> {
   if (!token) return null;
   try {
-    const response = await fetch(`${API_URL}/api/v1/sublink/me/waivers`, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(`${API_URL}/api/v1/sublink/me/waivers`, { headers: headers(token) });
     if (!response.ok) return null;
     const body = (await response.json()) as { accepted?: { version: string }[] };
     return (body.accepted ?? []).map((a) => a.version);
@@ -139,7 +154,7 @@ async function authed(path: string, token: string | null, init: RequestInit = {}
   try {
     return await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+      headers: { ...headers(token, true), ...((init.headers as Record<string, string>) ?? {}) },
     });
   } catch {
     throw new PostEventError("Couldn't reach SubLink. Check your connection and try again.");
@@ -158,7 +173,7 @@ export async function postEvent(body: Record<string, unknown>, token: string | n
 /** GET /api/v1/sublink/openings/:id (signed in: also says whether it's yours). */
 export async function fetchOpening(id: string, token: string | null): Promise<SportOpening | null> {
   const response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: headers(token),
   });
   if (!response.ok) return null;
   const body = (await response.json().catch(() => ({}))) as { opening?: SportOpening };
