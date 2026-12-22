@@ -1,114 +1,43 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
-import {
-  flushTelemetryBatch,
-  parseTelemetryQueue,
-  planBackgroundBatch,
-  resolveBackgroundBroadcast,
-} from '../lib/backgroundTelemetry';
-import { DEVICE_PROFILE_STORAGE } from '../lib/deviceProfile';
-import { shouldPublishTelemetry } from '../lib/trackingPolicy';
-import { postTelemetryPing } from '../services/telemetryApi';
-import { getTrackingConfig, hasTrackingConfig } from '../services/trackingConfig';
-import { DISCOVERY_RADIUS_METERS, type LocationPingPayload } from '../types/telemetry';
-import { APP_NAME } from '../lib/brand';
+
+/**
+ * SubLink doesn't use location in the background: only while the app is open ("While using the
+ * app"), to center the map and sort what's nearby. ProxiPoint had a background tracker here; it's
+ * gone, and the app no longer asks for "Always" / background location (app.json).
+ *
+ * What's left only cleans up: a phone that ran an older build may still have the background task
+ * registered, so it's defined as a no-op and switched off when the app starts.
+ */
 
 export const BACKGROUND_LOCATION_TASK = 'PROXIPOINT_BACKGROUND_LOCATION_TASK';
 export const BACKGROUND_TRACKING_TASK = BACKGROUND_LOCATION_TASK;
-const TELEMETRY_QUEUE_KEY = '@proxipoint_telemetry_queue';
 
-const backgroundLocationOptions: Location.LocationTaskOptions = {
-  accuracy: Location.Accuracy.High,
-  timeInterval: 2000,
-  distanceInterval: 1,
-  showsBackgroundLocationIndicator: true, // Required for iOS status bar pill
-  foregroundService: {
-    notificationTitle: `${APP_NAME} Active`,
-    notificationBody: 'Broadcasting telemetry and monitoring proximity alerts.',
-    notificationColor: '#2563eb',
-  },
-};
-
-export function buildBackgroundPing(latest: Location.LocationObject, userId: string): LocationPingPayload {
-  return {
-    userId,
-    latitude: latest.coords.latitude,
-    longitude: latest.coords.longitude,
-    accuracy: latest.coords.accuracy,
-    speed: latest.coords.speed,
-    heading: latest.coords.heading,
-    radiusMeters: DISCOVERY_RADIUS_METERS,
-    timestamp: new Date(latest.timestamp).toISOString(),
-  };
+if (Platform.OS !== 'web') {
+  // Defined so the OS can deliver anything still queued for it; it does nothing with it.
+  TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async () => undefined);
+  void stopLeftoverBackgroundLocation();
 }
 
-TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
-  if (error) {
-    console.error('Background task error:', error);
-    return;
-  }
-  if (!data) return;
-
-  const { locations } = data as { locations: Location.LocationObject[] };
-  if (!locations?.length) return;
-
+/** Stops the old background location task if an earlier build left it running. */
+export async function stopLeftoverBackgroundLocation(): Promise<void> {
+  if (Platform.OS === 'web') return;
   try {
-    const [storedCallsign, storedTracking, queuedRaw] = await Promise.all([
-      AsyncStorage.getItem(DEVICE_PROFILE_STORAGE.callsign),
-      AsyncStorage.getItem(DEVICE_PROFILE_STORAGE.trackingEnabled),
-      AsyncStorage.getItem(TELEMETRY_QUEUE_KEY),
-    ]);
-    const live = hasTrackingConfig() ? getTrackingConfig() : null;
-    const identity = resolveBackgroundBroadcast(
-      live ? { userId: live.userId, telemetryEnabled: live.telemetryEnabled } : null,
-      { callsign: storedCallsign, trackingEnabled: storedTracking },
-    );
-    if (!shouldPublishTelemetry(identity.userId, identity.telemetryEnabled)) return;
-
-    const incoming = locations
-      .filter((location) => Number.isFinite(location.coords.latitude) && Number.isFinite(location.coords.longitude))
-      .map((location) => buildBackgroundPing(location, identity.userId));
-    const batch = planBackgroundBatch(parseTelemetryQueue(queuedRaw), incoming, true);
-    const remaining = await flushTelemetryBatch(batch, async (payload) => {
-      await postTelemetryPing(payload);
-    });
-    await AsyncStorage.setItem(TELEMETRY_QUEUE_KEY, JSON.stringify(remaining));
-  } catch (err) {
-    console.warn('Background telemetry fallback failed:', err);
+    if (await Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK)) {
+      await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
+    }
+  } catch {
+    // Not started, or the task isn't known on this phone: nothing to stop.
   }
-});
+}
 
-export async function registerBackgroundLocationAsync() {
-  const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK);
-  if (isRegistered) return true;
-
-  const { status: bgStatus } = await Location.requestBackgroundPermissionsAsync();
-  if (bgStatus !== 'granted') {
-    console.warn('Background location permission denied');
-    return false;
-  }
-
-  await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, backgroundLocationOptions);
-  return true;
+/** Kept for callers from ProxiPoint: background tracking is never turned on; this only stops it. */
+export async function syncBackgroundLocationTracking(_enabled: boolean): Promise<void> {
+  await stopLeftoverBackgroundLocation();
 }
 
 export async function checkBackgroundTaskStatus(): Promise<boolean> {
-  return await TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK);
-}
-
-export async function syncBackgroundLocationTracking(enabled: boolean) {
-  if (Platform.OS === 'web') return;
-
-  try {
-    if (!enabled) {
-      const registered = await checkBackgroundTaskStatus();
-      if (registered) await Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK);
-      return;
-    }
-    await registerBackgroundLocationAsync();
-  } catch (err) {
-    console.warn('Background location sync failed:', err);
-  }
+  if (Platform.OS === 'web') return false;
+  return TaskManager.isTaskRegisteredAsync(BACKGROUND_LOCATION_TASK);
 }

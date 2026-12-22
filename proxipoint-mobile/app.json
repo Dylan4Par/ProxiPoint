@@ -14,12 +14,10 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "SubLink uses your location in the background only if you turn on location sharing in Settings.",
-          "locationAlwaysPermission": "SubLink uses your location in the background only if you turn on location sharing in Settings.",
-          "locationWhenInUsePermission": "SubLink uses your location to show sub requests, players and games near you.",
-          "isIosBackgroundLocationEnabled": true,
-          "isAndroidBackgroundLocationEnabled": true,
-          "isAndroidForegroundServiceEnabled": true
+          "locationWhenInUsePermission": "SubLink uses your location while you're using the app to show sub requests, players and games near you.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       "expo-asset",
@@ -44,13 +42,7 @@
       "bundleIdentifier": "com.callsignsolutions.sublink",
       "buildNumber": "1",
       "infoPlist": {
-        "UIBackgroundModes": [
-          "location",
-          "fetch"
-        ],
-        "NSLocationWhenInUseUsageDescription": "SubLink uses your location to show sub requests, players and games near you.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "SubLink uses your location in the background only if you turn on location sharing in Settings.",
-        "NSLocationAlwaysUsageDescription": "SubLink uses your location in the background only if you turn on location sharing in Settings."
+        "NSLocationWhenInUseUsageDescription": "SubLink uses your location while you're using the app to show sub requests, players and games near you."
       }
     },
     "android": {
@@ -63,10 +55,11 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION",
         "INTERNET"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "web": {
