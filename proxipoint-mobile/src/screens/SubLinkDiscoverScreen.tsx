@@ -212,7 +212,9 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
                   : filters.segment === 'all' && (shownLeagues.length || shownPickups.length)
                     ? 'No sub spots or pickup runs posted near you yet.'
                     : openings.length === 0 && !loadError
-                    ? 'No openings posted near you yet. When captains and leagues post subs, roster spots and pickup runs, they show up here.'
+                    ? filters.segment === 'sub'
+                      ? 'No openings posted near you yet. When captains and leagues post subs and roster spots, they show up here.'
+                      : 'No openings posted near you yet. When captains and leagues post subs, roster spots and pickup runs, they show up here.'
                     : 'Nothing open for these filters. Try another day, another tab, or Any distance.'}
             </Text>
           )
