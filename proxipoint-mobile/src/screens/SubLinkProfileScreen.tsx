@@ -73,6 +73,7 @@ const BIO_MAX = 160;
  *      sentence that says what you'll get.
  *   3. Desired Sports & Skill: your sports with your level (and your own rating, like 3.5).
  *   4. Your Details: birth date (18+), gender and phone, saved on the server.
+ *   5. Help improve SubLink: the activity-sharing switch.
  * Settings save as you tap (on the phone for now; the server takes them with migration 031).
  */
 export const SubLinkProfileScreen: React.FC<Props> = ({
@@ -383,6 +384,9 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
 
         {/* 4. Your details: birth date (18+, once), gender, phone (saved on the server) */}
         <DetailsCard />
+
+        {/* 5. Help improve SubLink: coarse activity, on by default, off removes your account from it */}
+        <SharingCard />
       </ScrollView>
 
       <WindowSheet visible={sheet === 'window'} onClose={() => setSheet(null)} onAdd={(w) => {
@@ -489,6 +493,51 @@ const DetailsCard: React.FC = () => {
         accessibilityLabel="Phone (optional)"
       />
       <Text style={styles.detailHint}>For text alerts, when they arrive. Not shown to anyone.</Text>
+      {msg ? <Text style={styles.detailMsg}>{msg}</Text> : null}
+    </View>
+  );
+};
+
+/** "Help improve SubLink": what's recorded is the sport and a ~2 km area, kept 180 days. */
+const SharingCard: React.FC = () => {
+  const styles = useThemedStyles(makeStyles);
+  const sharing = useDetailsStore((st) => st.sharing);
+  const refreshSharing = useDetailsStore((st) => st.refreshSharing);
+  const setSharing = useDetailsStore((st) => st.setSharing);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    void refreshSharing();
+  }, [refreshSharing]);
+  if (sharing === null) return null; // signed out or not deployed yet
+  const flip = async (on: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await setSharing(on);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Couldn't save that. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.card}>
+      <View style={styles.headRow}>
+        <Text style={styles.cardTitle}>Help improve SubLink</Text>
+        <Switch
+          value={sharing}
+          disabled={busy}
+          onValueChange={(on) => void flip(on)}
+          accessibilityLabel="Use what I search for and join to improve SubLink"
+          testID="profile-share-activity"
+        />
+      </View>
+      <Text style={styles.detailHint}>
+        Uses what you search for and join to show where players and teams need each other. We record the sport and a rough area
+        (about 2 km), never your exact location, and keep the details for 180 days. Reports shared with leagues and facilities are
+        totals only. Turn this off and we stop, and remove your account from what's already recorded.
+      </Text>
       {msg ? <Text style={styles.detailMsg}>{msg}</Text> : null}
     </View>
   );

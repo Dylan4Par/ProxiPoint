@@ -247,3 +247,34 @@ export async function saveMyDetails(
   if (!response.ok) throw new DetailsError(out.message || "Couldn't save that. Try again.");
   return out;
 }
+
+/** GET /api/v1/sublink/me/sharing: is "Help improve SubLink" on? Null when signed out or unreachable. */
+export async function fetchSharing(token: string | null): Promise<boolean | null> {
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/sublink/me/sharing`, { headers: headers(token) });
+    if (!response.ok) return null;
+    const out = (await response.json()) as { shareActivity?: boolean };
+    return out.shareActivity !== false;
+  } catch {
+    return null;
+  }
+}
+
+/** PUT /api/v1/sublink/me/sharing. Off also removes your account from what's already recorded. */
+export async function saveSharing(on: boolean, token: string | null): Promise<boolean> {
+  if (!token) throw new DetailsError('Sign in first.');
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1/sublink/me/sharing`, {
+      method: 'PUT',
+      headers: headers(token, true),
+      body: JSON.stringify({ shareActivity: on }),
+    });
+  } catch {
+    throw new DetailsError("Couldn't reach SubLink. Check your connection and try again.");
+  }
+  const out = (await response.json().catch(() => ({}))) as { shareActivity?: boolean; message?: string };
+  if (!response.ok) throw new DetailsError(out.message || "Couldn't save that. Try again.");
+  return out.shareActivity !== false;
+}
