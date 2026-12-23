@@ -37,6 +37,7 @@ const SAME_PHOTO: Record<string, string> = { 'sand-volleyball': 'volleyball' };
 const SETTING_PHOTOS: Record<string, Partial<Record<PhotoSetting, ImageSourcePropType>>> = {
   soccer: { indoor: require('../../../assets/photos/soccer-indoor.jpg') },
   basketball: { indoor: require('../../../assets/photos/basketball-indoor.jpg') },
+  pickleball: { indoor: require('../../../assets/photos/pickleball-indoor.jpg') },
   volleyball: {
     indoor: require('../../../assets/photos/volleyball-indoor.jpg'),
     grass: require('../../../assets/photos/volleyball-grass.jpg'),
