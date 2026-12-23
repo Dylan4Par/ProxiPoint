@@ -17,7 +17,7 @@ import { CalendarClock, Globe, Lock, MapPin, Minus, Plus, X } from 'lucide-react
 import { SportBall } from './SportBall';
 import { WhenChip } from '../discovery/WhenChip';
 import { useKeyboardHeight } from '../common/KeyboardAwareScrollView';
-import { BRAND_COLORS } from '../../lib/brand';
+import { BRAND_COLORS, COMMUNITIES_ON } from '../../lib/brand';
 import { useChannels } from '../../lib/channels';
 import {
   EVENT_GENDERS,
@@ -69,7 +69,7 @@ export const CreateEventSheet: React.FC<{
   const keyboard = useKeyboardHeight();
   const addOpening = useOpeningsStore((s) => s.addOpening);
   const channels = useChannels();
-  const communities = useMemo(() => channels.filter((ch) => ch.joined), [channels]);
+  const communities = useMemo(() => (COMMUNITIES_ON ? channels.filter((ch) => ch.joined) : []), [channels]);
 
   const [d, setD] = useState<EventDraft>(() => newDraft(new Date()));
   const set = (patch: Partial<EventDraft>) => setD((cur) => ({ ...cur, ...patch }));
@@ -455,7 +455,7 @@ export const CreateEventSheet: React.FC<{
           </View>
 
           <Text style={styles.label}>
-            Community / Team <Text style={styles.optional}>(Optional)</Text>
+            {COMMUNITIES_ON ? 'Community / Team' : 'Team'} <Text style={styles.optional}>(Optional)</Text>
           </Text>
           <View style={styles.wrap}>
             <Chip label="None" on={!d.teamId && !d.community} onPress={() => set({ teamId: null, community: null })} />

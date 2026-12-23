@@ -39,8 +39,17 @@ export const FEATURES = {
   sublinkDiscover: true,
 } as const;
 
-/** The third tab's name (ProxiPoint: "Channels"). */
+/** What groups are called inside ChannelsScreen (ProxiPoint: "Channels"). */
 export const COMMUNITY_TAB_LABEL = FEATURES.sublinkDiscover ? 'Community' : 'Channels';
+
+/**
+ * The third tab's name in the bottom bar. SubLink shows Teams there (Teams Phase 1); its
+ * Communities are hidden for now, along with the + menu's Community Post and Create Community.
+ */
+export const THIRD_TAB_LABEL = FEATURES.sublinkDiscover ? 'Teams' : 'Channels';
+
+/** SubLink's communities (posts, hubs) are hidden for now; flip to bring them back. */
+export const COMMUNITIES_ON = !FEATURES.sublinkDiscover;
 
 /** What the groups in that tab are called, in every form the app's text needs (ProxiPoint: channels). */
 export const GROUP = FEATURES.sublinkDiscover

@@ -3,10 +3,10 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { tourTarget } from '../tour/tourTargets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleUser, Compass, Map as MapIcon, Plus, Users, type LucideIcon } from 'lucide-react-native';
-import { COMMUNITY_TAB_LABEL } from '../../lib/brand';
+import { THIRD_TAB_LABEL } from '../../lib/brand';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 
-/** discover = feed, map = Explore Map, channels = groups + alerts, profile = your profile. */
+/** discover = feed, map = Explore Map, channels = groups + alerts (SubLink: Teams), profile = your profile. */
 export type NavTab = 'discover' | 'map' | 'channels' | 'profile';
 
 /** Height of the tab bar itself (without the phone's navigation bar under it). */
@@ -54,7 +54,7 @@ interface TabSpec {
 const TABS: TabSpec[] = [
   { id: 'discover', label: 'Discover', Icon: Compass, testID: 'nav-discover' },
   { id: 'map', label: 'Explore Map', Icon: MapIcon, testID: 'nav-map' },
-  { id: 'channels', label: COMMUNITY_TAB_LABEL, Icon: Users, testID: 'nav-channels' },
+  { id: 'channels', label: THIRD_TAB_LABEL, Icon: Users, testID: 'nav-channels' },
   { id: 'profile', label: 'Profile', Icon: CircleUser, testID: 'nav-profile' },
 ];
 

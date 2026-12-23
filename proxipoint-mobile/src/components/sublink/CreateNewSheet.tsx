@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarPlus, ChevronRight, Flag, MessageSquare, UserPlus, Users, X, type LucideIcon } from 'lucide-react-native';
-import { BRAND_COLORS } from '../../lib/brand';
+import { BRAND_COLORS, COMMUNITIES_ON } from '../../lib/brand';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 
 /** What the + in the bottom bar can make (SubLink). */
@@ -17,7 +17,7 @@ interface Option {
   body: string;
 }
 
-const OPTIONS: Option[] = [
+const ALL_OPTIONS: Option[] = [
   {
     key: 'sub',
     Icon: UserPlus,
@@ -54,6 +54,9 @@ const OPTIONS: Option[] = [
     body: 'Start a new hub for your league, sport club, running group, or facility.',
   },
 ];
+
+// Communities are hidden for now (Teams took their tab).
+const OPTIONS = ALL_OPTIONS.filter((o) => COMMUNITIES_ON || (o.key !== 'post' && o.key !== 'community'));
 
 /**
  * SubLink's + in the bottom bar: "Create New..." with one row per thing you can make. Rows are

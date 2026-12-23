@@ -37,6 +37,7 @@ import { DiscoverFeedScreen } from './DiscoverFeedScreen';
 import { SubLinkDiscoverScreen } from './SubLinkDiscoverScreen';
 import { SubLinkMapScreen } from './SubLinkMapScreen';
 import { SubLinkProfileScreen } from './SubLinkProfileScreen';
+import { SubLinkTeamsScreen } from './SubLinkTeamsScreen';
 import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
@@ -877,7 +878,10 @@ export const DiscoverScreen: React.FC = () => {
         </>
       ) : null}
 
-      {tab === 'channels' ? (
+      {/* SubLink: Teams in the third tab; its communities are hidden for now. */}
+      {tab === 'channels' && FEATURES.sublinkDiscover ? <SubLinkTeamsScreen /> : null}
+
+      {tab === 'channels' && !FEATURES.sublinkDiscover ? (
         <ChannelsScreen
           onOpenSettings={() => openSettings()}
           myDrops={myDrops}
