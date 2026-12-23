@@ -61,6 +61,7 @@ test('the request body', () => {
     feeCents: 500,
     teamId: 't1',
     community: 'c/erie',
+    adultsOnly: false,
     place: { venueId: 'v1', name: 'West View Rec Center', area: 'Court 2', lat: 39.86, lng: -105.08 },
   });
 });

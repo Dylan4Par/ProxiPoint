@@ -12,8 +12,8 @@ import { APP_NAME, GROUP, PRIVACY_EMAIL } from './brand';
  */
 
 /** Bump when a change needs everyone to agree again (the server stores the version accepted). */
-export const LEGAL_VERSION = '2026-10-19';
-export const LEGAL_UPDATED = 'October 19, 2026';
+export const LEGAL_VERSION = '2026-12-23';
+export const LEGAL_UPDATED = 'December 23, 2026';
 
 /** Placeholder: the registered company name, e.g. "Call Sign Solutions LLC". */
 export const LEGAL_ENTITY = 'Call Sign Solutions';
@@ -22,8 +22,10 @@ export const GOVERNING_LAW = '[STATE]';
 /** Privacy contact (set in brand.ts). */
 export { PRIVACY_EMAIL };
 
-/** Youngest age that can make an account. */
-export const MINIMUM_AGE = 18;
+/** Youngest age that can make an account. 16 and 17 need a parent or guardian's approval. */
+export const MINIMUM_AGE = 16;
+/** From this age, no parent or guardian is needed. */
+export const ADULT_AGE = 18;
 
 export type LegalDocId = 'terms' | 'privacy' | 'guidelines';
 
@@ -43,10 +45,21 @@ const TERMS: LegalDoc = {
     {
       title: `Who can use ${APP_NAME}`,
       points: [
-        `You must be at least ${MINIMUM_AGE} years old.`,
+        `You must be at least ${MINIMUM_AGE} years old. If you’re ${MINIMUM_AGE} or 17, see “Players under ${ADULT_AGE}” below.`,
+        'You must give your real date of birth. We use it to check your age; other players never see it.',
         'You need to give a real email address and keep your account details accurate.',
         'One person per account. Don’t share your login or use someone else’s account.',
         `You can’t use ${APP_NAME} if we’ve banned you, or if the law where you live doesn’t allow it.`,
+      ],
+    },
+    {
+      title: `Players under ${ADULT_AGE}`,
+      points: [
+        `If you’re ${MINIMUM_AGE} or 17, a parent or legal guardian must approve your account before you join a team or take a spot. We email them a link; they read ${APP_NAME}’s waiver and co-sign it for you.`,
+        'Some teams, leagues and events have their own waiver. Your parent or guardian co-signs each of those too before you play there.',
+        `Players under ${ADULT_AGE} can’t start a team, post a sub request or create an event, and can’t join spots or teams marked Adults only (18+). Some leagues and facilities don’t allow players under ${ADULT_AGE} at all; that’s their call.`,
+        `Your email and phone are never shown to other players. Captains see your parent or guardian’s email instead, and they get a copy of the emails we send you.`,
+        `By approving, the parent or guardian agrees to these terms for you and for themselves. When you turn ${ADULT_AGE}, these limits end on their own.`,
       ],
     },
     {
@@ -206,6 +219,7 @@ const PRIVACY: LegalDoc = {
       points: [
         'We use encryption in transit, hashed passwords and access controls, but no system is perfectly secure.',
         `${APP_NAME} is for people ${MINIMUM_AGE} and older. If we learn we have information from someone younger, we delete it.`,
+        `For players ${MINIMUM_AGE} and 17: we keep their parent or guardian’s email, name and approval (with the waivers they co-signed), never show the player’s own contact details to other players, don’t use their activity to improve ${APP_NAME} unless they turn that on, and never sell their data.`,
         'We’ll tell you in the app before significant changes to this policy take effect.',
         `Questions: ${PRIVACY_EMAIL}`,
       ],
