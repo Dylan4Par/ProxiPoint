@@ -15,10 +15,10 @@ import { APP_NAME, GROUP, PRIVACY_EMAIL } from './brand';
 export const LEGAL_VERSION = '2026-12-23';
 export const LEGAL_UPDATED = 'December 23, 2026';
 
-/** Placeholder: the registered company name, e.g. "Call Sign Solutions LLC". */
-export const LEGAL_ENTITY = 'Call Sign Solutions';
-/** Placeholder: whose laws govern the Terms, e.g. "the State of Colorado". */
-export const GOVERNING_LAW = '[STATE]';
+/** The registered company (a Colorado LLC, Erie, Colorado). */
+export const LEGAL_ENTITY = 'Call Sign Solutions LLC';
+/** Whose laws govern the Terms. */
+export const GOVERNING_LAW = 'the State of Colorado';
 /** Privacy contact (set in brand.ts). */
 export { PRIVACY_EMAIL };
 
@@ -59,48 +59,43 @@ const TERMS: LegalDoc = {
         'Some teams, leagues and events have their own waiver. Your parent or guardian co-signs each of those too before you play there.',
         `Players under ${ADULT_AGE} can’t start a team, post a sub request or create an event, and can’t join spots or teams marked Adults only (18+). Some leagues and facilities don’t allow players under ${ADULT_AGE} at all; that’s their call.`,
         `Your email and phone are never shown to other players. Captains see your parent or guardian’s email instead, and they get a copy of the emails we send you.`,
-        `By approving, the parent or guardian agrees to these terms for you and for themselves. When you turn ${ADULT_AGE}, these limits end on their own.`,
+        `Players under ${ADULT_AGE} can’t send or receive 1-on-1 direct messages with adult players.`,
+        `By approving, the parent or guardian agrees to these terms for you and for themselves.`,
+        `A parent or legal guardian can withdraw approval, or ask us to delete the account, at any time by emailing ${SUPPORT_EMAIL}.`,
+        `When you turn ${ADULT_AGE}, these limits end, and you’ll be asked to accept ${APP_NAME}’s waiver and any team or league waivers again, in your own name, before you play.`,
       ],
     },
     {
       title: 'Your account',
       points: [
         'You’re responsible for what happens on your account. Keep your password private and tell us if you think someone else has used it.',
-        'Your @handle must not impersonate anyone or mislead people about who you are.',
+        'Your name and profile must not impersonate anyone or mislead people about who you are.',
         `You can stop using ${APP_NAME} and delete your account at any time.`,
       ],
     },
     {
       title: 'What you post',
       points: [
-        'You own what you post: Points, posts, comments, photos, recaps and your profile.',
-        `You give us a worldwide, non-exclusive, royalty-free license to host, store, show, copy and share it so ${APP_NAME} can work (for example, showing your Point to people nearby). The license ends when you delete the content or your account, except where it has been shared by others or we must keep it by law.`,
+        'You own what you post: sub requests, team listings, events, posts, comments, photos and your profile.',
+        `You give us a worldwide, non-exclusive, royalty-free license to host, store, show, copy and share it so ${APP_NAME} can work (for example, showing your sub request to players nearby). The license ends when you delete the content or your account, except where it has been shared by others or we must keep it by law.`,
         'Only post things you have the right to share, and follow the Community Guidelines and Photo rules.',
         'We may remove content or limit accounts that break these terms or the guidelines, or that put people at risk.',
       ],
     },
     {
-      title: 'Points, meetups and places',
+      title: 'Openings, games and places',
       points: [
-        'Points are created by users, not by us. We don’t check, host, supervise or guarantee any event, place or person.',
-        'You choose whether to go to an event or meet someone, and you do so at your own risk. Meet in public, tell someone where you’re going and use your judgment.',
-        'Hosts are responsible for their events, including permits, safety, age limits and following local law.',
-        'Times, places, “Live now”, “Still happening?” and other details come from people and can be wrong.',
+        'Sub requests, roster spots, pickup games and events (openings) are posted by captains, leagues and players, not by us. We don’t run, host, supervise or guarantee any game, league, facility or person.',
+        'Recreational sports carry an inherent risk of injury, including serious injury, and of lost or damaged property. You choose whether to play, and you play at your own risk and within your own fitness and ability. You also accept SubLink’s waiver, and any team or league waiver, before you play.',
+        'Captains, leagues and organizers are responsible for their games, including facility rules and bookings, safety, age limits and following local law.',
+        'Game times, courts and fields, fees and spot availability come from people and rec departments and can be wrong or change. Check with the captain or facility before you go.',
       ],
     },
     {
-      title: 'Businesses and Boosts',
+      title: 'Captains, leagues and paid features',
       points: [
-        'Businesses can pay to Boost a Point so more people see it. Boosted Points are always labeled.',
-        'Paying for a Boost buys visibility only. It never changes rankings, Signal Score or search order.',
-        'Boosts follow the price and terms shown when you buy them. Unless the law says otherwise, a Boost that has started running isn’t refundable.',
-      ],
-    },
-    {
-      title: 'Signal Score',
-      points: [
-        'Signal Score reflects how people respond to what you share. It has no cash value and can’t be bought, sold or transferred.',
-        'We may change how it’s calculated, and reset scores that were gamed.',
+        'Captains and leagues are responsible for what they post, for the waivers they add, and for collecting any fee they list; fees are paid to them, not to us, unless we say otherwise.',
+        `If we offer paid features (for example, boosting an urgent sub request so more players see it), they’re always labeled, follow the price and terms shown when you buy them, and buy visibility only. Unless the law says otherwise, a boost that has started running isn’t refundable.`,
       ],
     },
     {
