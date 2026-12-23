@@ -144,50 +144,61 @@ const TERMS: LegalDoc = {
 const PRIVACY: LegalDoc = {
   id: 'privacy',
   title: 'Privacy Policy',
-  intro: `How ${LEGAL_ENTITY} collects, uses and shares information when you use ${APP_NAME}, and the choices you have.`,
+  intro: `How ${LEGAL_ENTITY} collects, uses and shares information when you use ${APP_NAME} (the app and sublink.team), and the choices you have.`,
   sections: [
     {
       title: 'What you give us',
       points: [
         'Account details: email address and password (we store only a scrambled hash of the password, never the password itself).',
-        'Profile: name, @handle, photo, banner, bio, #interests and home city.',
-        `What you post: Points, posts, comments, reactions, recaps, photos, RSVPs and ${GROUP.one} memberships.`,
-        'Reports, blocks and messages you send to support.',
+        'Date of birth, to check you’re 16 or older. Other players never see it.',
+        'Gender, if you give it (asked when you take a Women’s or Men’s spot), and phone number, if you add one. Neither is shown to other players.',
+        'Profile and preferences: name, home city, the sports you play and your level, and your alert settings.',
+        `What you post or do: teams, sub requests, events, spots you take or drop, game check-ins, posts, comments, photos and ${GROUP.one} memberships.`,
+        'Waivers you accept: which waiver and the exact text you saw, when, and from which device, browser and IP address.',
+        'Messages you send to support.',
       ],
     },
     {
       title: 'Location',
       points: [
         'Your home city, if you set one, decides where Discover opens.',
-        'With “Follow my location” on, the app uses your phone’s location to show what’s around you. That location is used for the map and isn’t shown to other people.',
-        'Points and posts you pin to a place show that place. With Location privacy on, others see only the area you chose.',
-        'Proximity alerts and live tracking, only if you turn them on: your phone sends its location to our servers, including in the background, while they’re on. A notification shows while this is running, and you can turn it off at any time.',
-        'Interest counts (“20+ people into #Hiking nearby”) include you only if you opt in. They use a rough ~1 km area around your home, never your exact location, and small numbers are never shown.',
-        'Photos have hidden GPS data removed when they’re uploaded.',
+        'With location on, the app uses your phone’s location while you’re using it to show games near you and distances. SubLink doesn’t track your location in the background.',
+        'When you search for games, we record the sport and a rough area of about 2 km around the point searched, never your exact location (see “Activity” below).',
+        'Teams, games and events show the place they’re played (a facility, court or field), not where any player is.',
+      ],
+    },
+    {
+      title: 'Activity',
+      points: [
+        `To see where players and teams need each other, we record searches, games opened, spots taken or dropped, posts, team joins and check-ins, with the sport, a rough area (about 2 km, the venue’s area except for searches), the time, and app or website.`,
+        `Your account is attached unless you turn off “Help improve ${APP_NAME}” in Profile or on your sublink.team account page. Turning it off stops this and removes your account from what’s already recorded.`,
+        'We delete these records after 180 days and keep only daily totals with no one’s account in them.',
       ],
     },
     {
       title: 'Collected automatically',
       points: [
         'Device and app details: device type, operating system, app version, language and crash reports.',
-        `Usage: what you view, tap and search, so we can improve ${APP_NAME} and keep it safe.`,
-        'Network details such as IP address, used for security and to stop abuse.',
+        'Network details such as IP address, used for security, to stop abuse, and in waiver records.',
       ],
     },
     {
       title: 'How we use it',
       points: [
-        `To run ${APP_NAME}: show nearby Points, channels and posts, send the notifications you’ve chosen, and let people find you by @handle.`,
-        'To keep people safe: review reports, catch spam and abuse, and enforce the guidelines.',
-        'To understand and improve the app, using aggregated or de-identified data where we can.',
+        `To run ${APP_NAME}: show games, sub spots and teams near you, let captains fill spots, send the emails and alerts you’ve chosen, and check people in at games.`,
+        'To keep waiver records, so a waiver you accepted can be shown if there’s ever a claim or dispute.',
+        'To keep people safe: check ages, run the parent or guardian approval for players 16 and 17, review reports and enforce the guidelines.',
+        `To understand and improve ${APP_NAME}, using totals and de-identified data where we can.`,
         'To communicate with you about your account, security and changes to these policies.',
       ],
     },
     {
       title: 'Who we share it with',
       points: [
-        `Other users see what you make public: your profile, posts, Points, reactions and anything in public ${GROUP.many}. Private ${GROUP.many} are visible only to approved members.`,
-        `Service providers who run ${APP_NAME} for us, such as cloud hosting, storage, analytics, email and map providers, under contracts that limit how they use it.`,
+        'Captains: when you take a spot or join a team, the captain sees your name. They see your email only if you choose to share it with your team (never for players under 18; captains see the parent or guardian’s email instead).',
+        `Other players see what you make public: your name on posts and in public ${GROUP.many}, and teams and games you post.`,
+        'Leagues, facilities and partners may get reports built from totals (for example, how many people looked for volleyball in Erie on Tuesdays). These never name or identify you.',
+        `Service providers who run ${APP_NAME} for us, such as cloud hosting, email and map providers, under contracts that limit how they use it.`,
         'Law enforcement or others when the law requires it, or to protect someone from serious harm.',
         'A buyer or successor if the business is sold or merged, under this policy.',
         'We do not sell your personal information, and we don’t share it for cross-site advertising.',
@@ -198,24 +209,31 @@ const PRIVACY: LegalDoc = {
       points: [
         'We keep your information while your account is open.',
         'When you delete your account, we delete or de-identify your information within 30 days, except what we must keep for legal, safety or fraud reasons, and backups that expire on their own.',
-        'Live location from proximity tracking is kept only as long as needed for alerts, then deleted or aggregated.',
+        'Waiver records are kept after an account is deleted, for as long as a claim could be brought, because they’re the record of what you agreed to.',
+        'Activity records are deleted after 180 days (see “Activity”).',
       ],
     },
     {
-      title: 'Your choices',
+      title: 'Your choices and rights',
       points: [
-        'Change your profile, privacy and notification settings in Settings at any time.',
-        'Turn location off in Settings or in your phone’s settings. Discover then uses your home city.',
-        `Ask for a copy of your information, or ask us to correct or delete it, at ${PRIVACY_EMAIL}. Depending on where you live, you may have more rights; we’ll honor them as the law requires.`,
+        'Change your name, details, sports, alerts and “Help improve SubLink” in Profile or on your sublink.team account page at any time.',
+        'Turn location off in your phone’s settings. Discover then uses your home city.',
+        `Colorado residents (and others, depending on where you live) can ask to see, correct, delete or get a copy of their information, and opt out of sale, targeted advertising and profiling. Email ${PRIVACY_EMAIL}; we’ll answer as the law requires.`,
       ],
     },
     {
-      title: 'Security, age and changes',
+      title: 'Players 16 and 17',
+      points: [
+        `${APP_NAME} is for people ${MINIMUM_AGE} and older. If we learn we have information from someone younger, we delete it.`,
+        `For players ${MINIMUM_AGE} and 17: we keep their parent or guardian’s email, name and approval (with the waivers they co-signed), never show the player’s own contact details to other players, copy the guardian on emails we send the player, don’t record their activity unless they turn that on, and never sell their data.`,
+        `A parent or guardian can ask to see or delete the player’s information, or withdraw approval, at ${SUPPORT_EMAIL}.`,
+      ],
+    },
+    {
+      title: 'Security and changes',
       points: [
         'We use encryption in transit, hashed passwords and access controls, but no system is perfectly secure.',
-        `${APP_NAME} is for people ${MINIMUM_AGE} and older. If we learn we have information from someone younger, we delete it.`,
-        `For players ${MINIMUM_AGE} and 17: we keep their parent or guardian’s email, name and approval (with the waivers they co-signed), never show the player’s own contact details to other players, don’t use their activity to improve ${APP_NAME} unless they turn that on, and never sell their data.`,
-        'We’ll tell you in the app before significant changes to this policy take effect.',
+        `We’ll tell you in ${APP_NAME} before significant changes to this policy take effect.`,
         `Questions: ${PRIVACY_EMAIL}`,
       ],
     },
@@ -225,38 +243,53 @@ const PRIVACY: LegalDoc = {
 const GUIDELINES: LegalDoc = {
   id: 'guidelines',
   title: 'Community Guidelines',
-  intro: `${APP_NAME} connects players and teams nearby. These guidelines keep it useful, local and safe. They apply to everything you post and to how you treat people you meet through ${APP_NAME}.`,
+  intro: `${APP_NAME} connects players and teams nearby. These guidelines keep it useful, local and safe. They apply to everything you post, on the court or field and off it, and to how you treat people you meet through ${APP_NAME}.`,
   sections: [
     {
-      title: 'Be real and local',
+      title: 'Be real',
       points: [
-        'Post real events, real places and things that are actually happening.',
-        'Keep heads-ups and tips honest. If something has ended or changed, say so.',
-        'Use your own identity. Don’t impersonate people, businesses or organizations.',
+        'Post real games, real spots and real teams. Keep times, places, levels and fees accurate, and update or cancel a post if things change.',
+        'Use your own name and identity. Don’t impersonate people, teams, leagues or organizations.',
+        'Give your real date of birth.',
+      ],
+    },
+    {
+      title: 'Show up, or say so',
+      points: [
+        'If you take a spot, show up. If you can’t make it, drop the spot in SubLink or tell the captain as soon as you know, so they can find someone else.',
+        'Captains: give subs the meet details they need, and let them know if a game is cancelled.',
       ],
     },
     {
       title: 'Respect people',
       points: [
-        'No harassment, bullying, threats or intimidation.',
+        'No harassment, bullying, threats or intimidation, in posts, in messages or at games.',
         'No hate speech or attacks based on race, ethnicity, national origin, religion, gender, gender identity, sexual orientation, disability, age or serious illness.',
-        `Disagree with ideas, not people. Keep it civil in replies and ${GROUP.many}.`,
+        'Play fair and keep it sporting. Follow the rules of the game, the league and the facility, and respect refs, staff and other teams.',
       ],
     },
     {
-      title: 'Protect privacy and location',
+      title: 'Players under 18',
       points: [
-        'Never share someone else’s home address, live location, phone number or private details without their permission.',
+        `Players 16 and 17 play on ${APP_NAME} with a parent or guardian’s approval. Contact them about games only through their captain or their parent or guardian, never one-to-one.`,
+        'Don’t ask a player under 18 for their phone number, social media or to meet away from a game.',
+        `Captains: if your league or facility doesn’t allow players under 18, mark your team or spot Adults only (18+).`,
+      ],
+    },
+    {
+      title: 'Protect privacy',
+      points: [
+        'Never share someone else’s home address, location, phone number or private details without their permission.',
         `Don’t use ${APP_NAME} to follow, track or show up on someone who doesn’t want that.`,
-        'Ask before posting photos of people, and ask a parent before posting kids.',
+        'Ask before posting photos of people, and never post photos of a player under 18 without their parent or guardian’s okay.',
       ],
     },
     {
-      title: 'Keep meetups safe',
+      title: 'Keep games safe',
       points: [
-        'Host in public, accessible places, and describe your event honestly, including costs, age limits and alcohol.',
-        'Kid Friendly means kid friendly: no alcohol focus, adult content or unsafe activities.',
-        'Don’t organize anything illegal or dangerous. If someone is in danger, contact local emergency services first.',
+        'Describe your game honestly, including costs, level, age limits and anything about alcohol.',
+        'Play within your ability and fitness, and stop if you’re hurt.',
+        'Don’t organize anything illegal or dangerous. If someone is hurt or in danger, contact local emergency services first.',
       ],
     },
     {
@@ -265,29 +298,21 @@ const GUIDELINES: LegalDoc = {
         'Content that sexualizes or endangers minors. We remove it, ban the account and report it to authorities.',
         'Nudity, sexual content, graphic violence or content promoting self-harm.',
         'Selling illegal goods, drugs or weapons.',
-        'Scams, spam, fake events or misleading links.',
+        'Scams, spam, fake games or misleading links.',
       ],
     },
     {
-      title: 'Businesses',
+      title: 'Leagues, facilities and businesses',
       points: [
-        'Businesses are welcome. Post real offers and events, and use Boosts to reach more people.',
-        'Boosts are always labeled. Businesses pay to be seen, never to be ranked.',
-        'Don’t pose as a regular user to promote your business, or post fake reviews or reactions.',
-      ],
-    },
-    {
-      title: 'Play fair',
-      points: [
-        'Don’t use extra accounts, bots or coordinated likes to inflate Signal Score or reactions.',
-        `${GROUP.One} moderators: apply your ${GROUP.one}’s rules fairly and don’t use moderator tools to harass.`,
+        'Leagues, facilities and businesses are welcome. Post real leagues, games and offers.',
+        'Don’t pose as a regular player to promote your league or business.',
+        'Don’t use extra accounts or bots to post, take spots or inflate anything.',
       ],
     },
     {
       title: 'Reporting and what happens',
       points: [
-        'Use Report on any Point, post, comment, photo or profile. Reported content is hidden for you right away and reviewed.',
-        'Block anyone to stop seeing them.',
+        `To report a player, post, game or anything that breaks these guidelines, email ${SUPPORT_EMAIL} with what happened and where. We review every report.`,
         'Breaking the guidelines can lead to removed content, limits on posting, or a suspended or banned account. Serious harm or illegal activity can lead to an immediate ban and a report to law enforcement.',
         `Questions or appeals: ${SUPPORT_EMAIL}`,
       ],
