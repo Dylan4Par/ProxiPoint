@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import type { AccountDetails } from '../lib/accountDetails';
+import type { RsvpResponse, TeamsHome } from '../lib/teamRsvp';
 import type {
   ClaimErrorCode,
   ClaimResponse,
@@ -309,4 +310,86 @@ export async function setGuardian(email: string, token: string | null): Promise<
   const out = (await response.json().catch(() => ({}))) as AccountDetails & { message?: string };
   if (!response.ok) throw new DetailsError(out.message || "Couldn't send that. Try again.");
   return out;
+}
+
+// ---- Teams tab (Teams Phase 1: RSVPs, season schedule, filling shortages) ---------------------
+
+/** A Teams call that didn't go through, with the server's words. */
+export class TeamsError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
+async function teamsCall<T>(path: string, token: string | null, init: RequestInit = {}): Promise<T> {
+  if (!token) throw new TeamsError('Sign in to see your teams.', 'signin');
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { ...headers(token, !!init.body), ...((init.headers as Record<string, string>) ?? {}) },
+    });
+  } catch {
+    throw new TeamsError("Couldn't reach SubLink. Check your connection and try again.");
+  }
+  const out = (await response.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  if (response.status === 401) throw new TeamsError('Sign in to see your teams.', 'signin');
+  if (!response.ok) throw new TeamsError(out.message || 'Something went wrong. Try again.', out.error);
+  return out;
+}
+
+/** GET /api/v1/sublink/me/home: your teams and their upcoming games, with RSVPs. */
+export async function fetchTeamsHome(token: string | null): Promise<TeamsHome> {
+  const out = await teamsCall<Partial<TeamsHome>>('/api/v1/sublink/me/home', token);
+  return { teams: out.teams ?? [], games: out.games ?? [] };
+}
+
+/** PUT .../games/:gid/rsvp: answer In / Out / Maybe, or null to clear. */
+export async function saveRsvp(teamId: string, gameId: string, response: RsvpResponse | null, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/games/${encodeURIComponent(gameId)}/rsvp`, token, {
+    method: 'PUT',
+    body: JSON.stringify({ response: response ?? '' }),
+  });
+}
+
+/** POST .../games/:gid/ask (captains): email everyone who hasn't answered. Returns how many. */
+export async function askForRsvps(teamId: string, gameId: string, token: string | null): Promise<number> {
+  const out = await teamsCall<{ sent?: number }>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/games/${encodeURIComponent(gameId)}/ask`,
+    token,
+    { method: 'POST', body: '{}' },
+  );
+  return out.sent ?? 0;
+}
+
+/** POST .../teams/:id/schedule (captains): a weekly game for N weeks. */
+export async function addSeason(
+  teamId: string,
+  season: { firstDate: string; time: string; weeks: number; location: string },
+  token: string | null,
+): Promise<{ added: number; skipped: number }> {
+  const out = await teamsCall<{ added?: number; skipped?: number }>(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/schedule`, token, {
+    method: 'POST',
+    body: JSON.stringify(season),
+  });
+  return { added: out.added ?? 0, skipped: out.skipped ?? 0 };
+}
+
+/** POST .../games/:gid/sub (captains): turn a shortage into a sub request on Discover and the map. */
+export async function postTeamSub(
+  teamId: string,
+  gameId: string,
+  body: { spots: number; gender: 'any' | 'female' | 'male'; level: 'rec' | 'intermediate' | 'comp'; note: string; place: PlaceResult },
+  token: string | null,
+): Promise<void> {
+  const { place, ...rest } = body;
+  await teamsCall(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/games/${encodeURIComponent(gameId)}/sub`, token, {
+    method: 'POST',
+    body: JSON.stringify({
+      ...rest,
+      feeCents: 0,
+      meetDetails: '',
+      place: { venueId: place.venueId ?? '', name: place.name, address: place.address, lat: place.lat, lng: place.lng },
+    }),
+  });
 }
