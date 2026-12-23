@@ -73,54 +73,10 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
   return (
     <View>
       {/* 1. Sports */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sportRow}>
-        {SPORT_PILLS.map((p) => {
-          const on = filters.sport === p.id;
-          const label = SHORT_SPORT[p.id] ?? p.label;
-          return (
-            <TouchableOpacity
-              key={p.id}
-              style={styles.sportItem}
-              onPress={() => setFilters({ sport: p.id })}
-              accessibilityRole="button"
-              accessibilityLabel={p.id === 'all' ? 'All sports' : p.label}
-              accessibilityState={{ selected: on }}
-            >
-              <View style={[styles.sportCircle, on && (p.id === 'all' ? styles.allOn : styles.sportCircleOn)]}>
-                {p.id === 'all' ? (
-                  <Text style={[styles.allText, on && styles.allTextOn]}>ALL</Text>
-                ) : (
-                  <SportBall sport={p.id} size={34} cut={on ? styles.ringFill.color : styles.glyphCut.color} />
-                )}
-              </View>
-              <Text style={[styles.sportLabel, on && styles.sportLabelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <SportPillRow filters={filters} setFilters={setFilters} />
 
       {/* 2. Tabs */}
-      <View style={styles.tabs}>
-        {SEGMENTS.map((t) => {
-          const on = filters.segment === t.id;
-          return (
-            <TouchableOpacity
-              key={t.id}
-              style={styles.tab}
-              onPress={() => setFilters({ segment: t.id })}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
-                {t.label.toUpperCase()}
-              </Text>
-              <View style={[styles.underline, on && styles.underlineOn]} />
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <SegmentTabs filters={filters} setFilters={setFilters} />
 
       {/* 3. Days */}
       <View style={styles.days}>
@@ -310,6 +266,73 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
   );
 };
 
+type RowProps = {
+  filters: OpeningFilterState;
+  setFilters: (patch: Partial<OpeningFilterState>) => void;
+  /** Explore Map: smaller circles with no names, and tabs without the top gap. */
+  compact?: boolean;
+};
+
+/** The sport circles (All, Volleyball, …). Discover and Explore Map share the pick. */
+export const SportPillRow: React.FC<RowProps> = ({ filters, setFilters, compact }) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.sportRow, compact && styles.sportRowCompact]}>
+    {SPORT_PILLS.map((p) => {
+      const on = filters.sport === p.id;
+      const label = SHORT_SPORT[p.id] ?? p.label;
+      return (
+        <TouchableOpacity
+          key={p.id}
+          style={compact ? styles.sportItemCompact : styles.sportItem}
+          onPress={() => setFilters({ sport: p.id })}
+          accessibilityRole="button"
+          accessibilityLabel={p.id === 'all' ? 'All sports' : p.label}
+          accessibilityState={{ selected: on }}
+        >
+          <View style={[styles.sportCircle, compact && styles.sportCircleCompact, on && (p.id === 'all' ? styles.allOn : styles.sportCircleOn)]}>
+            {p.id === 'all' ? (
+              <Text style={[styles.allText, on && styles.allTextOn]}>ALL</Text>
+            ) : (
+              <SportBall sport={p.id} size={compact ? 28 : 34} cut={on ? styles.ringFill.color : styles.glyphCut.color} />
+            )}
+          </View>
+          <Text style={[styles.sportLabel, on && styles.sportLabelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+            {label}
+          </Text>
+        </TouchableOpacity>
+      );
+    })}
+  </ScrollView>
+  );
+};
+
+/** The ALL · SUB SPOTS · LEAGUE · PICKUP tabs. Discover and Explore Map share the pick. */
+export const SegmentTabs: React.FC<RowProps> = ({ filters, setFilters, compact }) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+  <View style={[styles.tabs, compact && styles.tabsCompact]}>
+    {SEGMENTS.map((t) => {
+      const on = filters.segment === t.id;
+      return (
+        <TouchableOpacity
+          key={t.id}
+          style={styles.tab}
+          onPress={() => setFilters({ segment: t.id })}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: on }}
+        >
+          <Text style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1}>
+            {t.label.toUpperCase()}
+          </Text>
+          <View style={[styles.underline, on && styles.underlineOn]} />
+        </TouchableOpacity>
+      );
+    })}
+  </View>
+  );
+};
+
 const WEEK_HEAD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 /** A month at a time; ‹ › to move (this month up to CALENDAR_MONTHS_AHEAD ahead). "Any day" clears. */
@@ -445,6 +468,9 @@ const makeStyles = (c: ThemeColors) =>
     // 1. Sports
     sportRow: { gap: 6, paddingHorizontal: 12, paddingTop: 4 },
     sportItem: { width: 66, alignItems: 'center', gap: 5 },
+    sportRowCompact: { gap: 8, paddingTop: 2, paddingBottom: 8 },
+    sportItemCompact: { alignItems: 'center' },
+    sportCircleCompact: { width: 44, height: 44, borderRadius: 22 },
     sportCircle: {
       width: SPORT_D,
       height: SPORT_D,
@@ -466,6 +492,7 @@ const makeStyles = (c: ThemeColors) =>
 
     // 2. Tabs
     tabs: { flexDirection: 'row', marginTop: 14, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: c.border },
+    tabsCompact: { marginTop: 0 },
     tab: { flex: 1, alignItems: 'center', paddingTop: 6 },
     tabText: { color: c.textMuted, fontSize: 13, fontWeight: '800', letterSpacing: 0.6, paddingBottom: 9 },
     tabTextOn: { color: c.text, fontWeight: '900' },

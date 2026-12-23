@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { List } from 'lucide-react-native';
+import { ChevronDown, ChevronRight } from 'lucide-react-native';
+import { SegmentTabs, SportPillRow } from '../components/sublink/TopFilterHeader';
 import { DiscoveryMapCanvas } from '../components/discovery/DiscoveryMapCanvas';
 import { OpeningCard } from '../components/sublink/OpeningCard';
 import { OpeningJoinSheet } from '../components/sublink/OpeningJoinSheet';
@@ -22,8 +23,8 @@ interface Props {
   fitRequest: { points: Array<{ latitude: number; longitude: number }>; key: number } | null;
   /** A rec card's photo on Discover: open with that listing picked, its place in the middle. */
   selectRequest?: { id: string; facilityId: string; latitude: number; longitude: number; key: number } | null;
-  /** Back to Discover's list. */
-  onShowList: () => void;
+  /** Back to Discover's list (no longer shown here: the bottom bar's Discover does it). */
+  onShowList?: () => void;
 }
 
 /** How much of the card list shows: just its header, about one card, or the whole area. */
@@ -38,10 +39,13 @@ const COLLAPSED_GUESS = 54;
  * and a shared pin zooms in so its places separate. Tap a card: the map moves to its spot.
  * ProxiPoint's Points and posts are hidden here.
  */
-export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, selectRequest = null, onShowList }) => {
+export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, selectRequest = null }) => {
   const styles = useThemedStyles(makeStyles);
-  const { claiming, saved, toggleSave, now, all: openings, leagues, recPickups, filters, onShare, distanceOf, joining, openJoin, closeJoin, join } =
+  const { claiming, saved, toggleSave, now, all: openings, leagues, recPickups, filters, setFilters, onShare, distanceOf, joining, openJoin, closeJoin, join } =
     useOpeningsView(center);
+  // The row under the title: Discover's tabs, or (Sports) its sport circles. Both change the
+  // same filters Discover uses, so the two screens always match.
+  const [showSports, setShowSports] = useState(false);
   const units = useUnits();
   // The openings plus the rec departments' open play and leagues Discover shows (same tab and
   // filters), each at its place. Rec cards link out to the city's page; they're never claimed.
@@ -153,14 +157,30 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
         <View style={styles.barText}>
           <Text style={styles.barTitle}>Explore Map</Text>
           <Text style={styles.barSub} numberOfLines={1}>
-            {`${all.length} on the map · ${placeLabel} · Discover's filters`}
+            {`${all.length} on the map · ${placeLabel} · Synced with Discover`}
           </Text>
         </View>
-        <TouchableOpacity style={styles.listButton} onPress={onShowList} accessibilityRole="button" accessibilityLabel="Show the list on Discover">
-          <List size={17} color={BRAND_COLORS.navy} strokeWidth={2.5} />
-          <Text style={styles.listText}>List</Text>
+        <TouchableOpacity
+          style={styles.listButton}
+          onPress={() => setShowSports((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showSports }}
+          accessibilityLabel={showSports ? 'Hide sports, show the tabs' : 'Pick sports'}
+          testID="map-sports-toggle"
+        >
+          <Text style={styles.listText}>Sports</Text>
+          {showSports ? (
+            <ChevronDown size={17} color={BRAND_COLORS.navy} strokeWidth={2.75} />
+          ) : (
+            <ChevronRight size={17} color={BRAND_COLORS.navy} strokeWidth={2.75} />
+          )}
         </TouchableOpacity>
       </View>
+      {showSports ? (
+        <SportPillRow filters={filters} setFilters={setFilters} compact />
+      ) : (
+        <SegmentTabs filters={filters} setFilters={setFilters} compact />
+      )}
 
       <View style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout.height)}>
         <View style={StyleSheet.absoluteFill}>
