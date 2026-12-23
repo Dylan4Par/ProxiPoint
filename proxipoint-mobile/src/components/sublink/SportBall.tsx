@@ -1,6 +1,10 @@
 import React from 'react';
 import { Image, type ImageSourcePropType } from 'react-native';
-import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
+
+/** Volleyball seams in the 24 x 24 box (traced from Dylan's reference drawing, Dec 2026). */
+const VOLLEYBALL_SEAMS_24 =
+  'M12.1 12.0C12.1 11.7 12.1 11.3 12.3 10.6C12.6 9.9 13.0 9.0 13.5 8.0C14.1 7.1 14.9 6.0 15.5 5.1C16.2 4.1 17.1 2.9 17.4 2.4M12.1 12.0C11.7 12.1 10.6 12.4 9.9 12.5C9.1 12.7 8.5 12.7 7.5 12.7C6.6 12.6 5.3 12.6 4.2 12.5C3.1 12.4 1.5 12.3 0.9 12.2M12.1 12.0C12.3 12.2 12.8 12.8 13.3 13.3C13.7 13.9 14.2 14.6 14.7 15.5C15.2 16.3 15.9 17.5 16.4 18.5C16.9 19.5 17.4 20.9 17.6 21.3M13.0 1.1C12.5 1.6 10.9 3.3 10.2 4.4C9.4 5.4 9.0 6.4 8.6 7.4C8.2 8.3 7.9 9.2 7.8 10.1C7.6 11.0 7.5 12.2 7.5 12.7M8.5 1.7C8.1 2.1 6.8 3.3 6.3 4.2C5.7 5.2 5.4 6.4 5.1 7.4C4.8 8.3 4.6 9.2 4.5 10.1C4.3 10.9 4.3 12.1 4.2 12.6M15.6 5.1C16.0 5.4 17.2 6.2 18.0 7.0C18.8 7.9 19.8 9.2 20.4 10.1C21.0 11.1 21.3 12.0 21.7 12.8C22.1 13.5 22.5 14.3 22.7 14.6M13.5 8.1C13.9 8.3 15.0 8.7 15.7 9.4C16.5 10.1 17.5 11.2 18.2 12.1C18.8 13.0 19.3 14.0 19.7 15.0C20.2 15.9 20.9 17.6 21.1 18.1M14.7 15.6C14.3 15.7 13.3 16.3 12.1 16.6C10.9 16.9 8.7 17.2 7.5 17.3C6.2 17.4 5.4 17.1 4.5 17.0C3.6 17.0 2.6 16.8 2.2 16.8M16.4 18.5C15.9 18.7 14.5 19.3 13.3 19.6C12.1 19.9 10.2 20.2 9.1 20.3C7.9 20.4 7.0 20.1 6.3 20.0C5.5 19.9 5.0 19.9 4.7 19.9';
 
 /** Activities shown as pictures (assets/sports, 192 px, see-through background) rather than drawn. */
 const PICTURES: Record<string, ImageSourcePropType> = {
@@ -32,11 +36,19 @@ export const SportBall: React.FC<{ sport: string; size?: number; cut: string }> 
   switch (sport) {
     case 'volleyball':
     case 'sand-volleyball':
+      // Classic white ball with dark seams (same drawing as the launch screen's volleyball).
       body = (
         <>
+          <Defs>
+            <ClipPath id="sb-vb">
+              <Circle cx={12} cy={12} r={10.5} />
+            </ClipPath>
+          </Defs>
           <Circle cx={12} cy={12} r={10.5} fill="#F8FAFC" />
-          <Path d="M12.0 12.0 L11.9 11.3 L11.9 10.6 L12.0 9.9 L12.2 9.3 L12.5 8.7 L12.9 8.1 L13.3 7.6 L13.9 7.0 L14.5 6.5 L15.3 6.1 L16.1 5.7 L17.0 5.3 L18.0 4.9 L18.7 4.7 M8.6 12.6 L8.5 11.5 L8.5 10.3 L8.7 9.2 L9.0 8.1 L9.5 7.0 L10.1 6.1 L10.9 5.2 L11.7 4.4 L12.6 3.7 L13.6 3.1 L14.6 2.6 M12.0 12.0 L12.7 12.3 L13.3 12.6 L13.8 13.1 L14.2 13.5 L14.6 14.1 L14.9 14.7 L15.2 15.4 L15.4 16.1 L15.5 16.9 L15.5 17.8 L15.4 18.7 L15.3 19.7 L15.2 20.8 L15.0 21.4 M13.2 8.8 L14.2 9.3 L15.2 9.8 L16.1 10.5 L16.9 11.4 L17.5 12.3 L18.1 13.3 L18.5 14.4 L18.7 15.5 L18.9 16.6 L18.9 17.8 L18.8 19.0 M12.0 12.0 L11.4 12.4 L10.8 12.8 L10.2 13.0 L9.5 13.2 L8.9 13.2 L8.2 13.2 L7.5 13.1 L6.8 12.9 L6.0 12.5 L5.3 12.1 L4.5 11.6 L3.7 11.0 L2.8 10.4 L2.3 9.9 M14.2 14.6 L13.3 15.3 L12.3 15.8 L11.2 16.3 L10.1 16.5 L8.9 16.6 L7.8 16.6 L6.7 16.4 L5.6 16.1 L4.6 15.6 L3.5 15.1 L2.5 14.4" stroke="#64748B" strokeWidth={1.1} fill="none" strokeLinecap="butt" strokeLinejoin="round" />
-          <Path d="M12 1.5A10.5 10.5 0 1 1 12 22.5A10.5 10.5 0 1 1 12 1.5ZM11.11 1.87A9.61 9.61 0 1 0 11.11 21.08A9.61 9.61 0 1 0 11.11 1.87Z" fill="#000000" fillOpacity={0.14} fillRule="evenodd" /><Circle cx={12} cy={12} r={10.1} fill="none" stroke="#94A3B8" strokeWidth={0.8} />
+          <G clipPath="url(#sb-vb)">
+            <Path d={VOLLEYBALL_SEAMS_24} stroke="#1E293B" strokeWidth={0.75} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </G>
+          <Circle cx={12} cy={12} r={10.5} fill="none" stroke="#1E293B" strokeWidth={0.9} />
         </>
       );
       break;
