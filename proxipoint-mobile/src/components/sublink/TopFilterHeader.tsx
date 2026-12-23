@@ -277,7 +277,14 @@ type RowProps = {
 export const SportPillRow: React.FC<RowProps> = ({ filters, setFilters, compact }) => {
   const styles = useThemedStyles(makeStyles);
   return (
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.sportRow, compact && styles.sportRowCompact]}>
+  <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      // A sideways ScrollView grows to fill spare height in a column (it did on Explore Map, leaving
+      // a big empty block); keep it to its circles' height.
+      style={styles.sportScroll}
+      contentContainerStyle={[styles.sportRow, compact && styles.sportRowCompact]}
+    >
     {SPORT_PILLS.map((p) => {
       const on = filters.sport === p.id;
       const label = SHORT_SPORT[p.id] ?? p.label;
@@ -468,6 +475,7 @@ const makeStyles = (c: ThemeColors) =>
     // 1. Sports
     sportRow: { gap: 6, paddingHorizontal: 12, paddingTop: 4 },
     sportItem: { width: 66, alignItems: 'center', gap: 5 },
+    sportScroll: { flexGrow: 0, flexShrink: 0 },
     sportRowCompact: { gap: 8, paddingTop: 2, paddingBottom: 8 },
     sportItemCompact: { alignItems: 'center' },
     sportCircleCompact: { width: 44, height: 44, borderRadius: 22 },
