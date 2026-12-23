@@ -46,7 +46,7 @@ import { SUBLINK_WAIVER, waiversToAccept } from '../../lib/sublinkWaiver';
 import { useWaiverStore } from '../../stores/useWaiverStore';
 import { useDetailsStore } from '../../stores/useDetailsStore';
 import { DetailsFields } from './DetailsFields';
-import { genderFits, isAdult, missingForSpot, type Gender } from '../../lib/accountDetails';
+import { genderFits, guardianBlocks, isMinor, looksLikeEmail, missingForSpot, oldEnough, type Gender } from '../../lib/accountDetails';
 import { claimErrorMessage } from '../../services/sublinkApi';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { ClaimErrorCode, SportOpening } from '../../types/sublink';
@@ -91,22 +91,32 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   const [agreedTo, setAgreedTo] = useState<string[]>([]);
   const [error, setError] = useState<ClaimErrorCode | null>(null);
   const [showContact, setShowContact] = useState(false);
-  // Birth date (18+) and, for a Women's/Men's spot, gender: asked here when missing (details.go).
+  // Birth date (16+), for a Women's/Men's spot gender, and for 16-17 a parent or guardian: asked
+  // here when missing (details.go, guardian.go).
   const details = useDetailsStore((st) => st.details);
   const refreshDetails = useDetailsStore((st) => st.refresh);
   const saveDetails = useDetailsStore((st) => st.save);
+  const sendGuardian = useDetailsStore((st) => st.sendGuardian);
   const [birthDate, setBirthDate] = useState<string | null>(null);
   const [gender, setGender] = useState<Gender | null>(null);
+  const [guardianEmail, setGuardianEmail] = useState('');
   const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     void refreshDetails();
   }, [refreshDetails]);
-  const ask = missingForSpot(details, o.gender_needed);
+  const missing = missingForSpot(details, o.gender_needed);
+  // A birth date picked here that's 16 or 17 asks for the guardian too.
+  const ask = birthDate && isMinor(birthDate, new Date()) && !missing.includes('guardian') ? [...missing, 'guardian' as const] : missing;
   const pickedGender = gender ?? details?.gender ?? null;
   const detailsReady =
-    (!ask.includes('birthDate') || (!!birthDate && isAdult(birthDate, new Date()))) &&
+    (!ask.includes('birthDate') || (!!birthDate && oldEnough(birthDate, new Date()))) &&
     (!ask.includes('gender') || !!gender) &&
+    (!ask.includes('guardian') || looksLikeEmail(guardianEmail)) &&
     genderFits(pickedGender, o.gender_needed);
+  // 16-17 waiting on their guardian (no new email needed): can't take spots yet.
+  const waitingOnGuardian = guardianBlocks(details) && !ask.includes('guardian');
+  const adultsOnlyForMe = !!o.adults_only && !!details?.minor;
 
   const badge = cardBadge(o);
   const waivers = waiversToAccept(o, accepted);
@@ -121,7 +131,7 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   const inAlready = !!o.claimed_by_me;
   const full = !inAlready && spotsLeft(o) === 0;
   const started = !inAlready && Date.parse(o.starts_at) <= now;
-  const canSubmit = agreed && detailsReady && !claiming && !full && !started;
+  const canSubmit = agreed && detailsReady && !claiming && !full && !started && !waitingOnGuardian && !adultsOnlyForMe;
   const place = [o.facility.address, o.facility.city].filter(Boolean).join(', ');
   const center: [number, number] = [o.facility.longitude, o.facility.latitude];
 
@@ -129,19 +139,31 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
     if (!canSubmit) return;
     setError(null);
     setDetailsError(null);
-    if (ask.length) {
+    setNotice(null);
+    const saveBody = {
+      ...(ask.includes('birthDate') && birthDate ? { birthDate } : {}),
+      ...(ask.includes('gender') && gender ? { gender } : {}),
+    };
+    if (Object.keys(saveBody).length) {
       try {
-        await saveDetails({
-          ...(ask.includes('birthDate') && birthDate ? { birthDate } : {}),
-          ...(ask.includes('gender') && gender ? { gender } : {}),
-        });
+        await saveDetails(saveBody);
       } catch (e) {
         setDetailsError(e instanceof Error ? e.message : "Couldn't save that. Try again.");
         return;
       }
     }
+    if (ask.includes('guardian')) {
+      // 16-17: email the guardian; the spot can be taken once they approve.
+      try {
+        await sendGuardian(guardianEmail);
+        setNotice(`We emailed ${guardianEmail.trim()}. You can take spots once they approve your account.`);
+      } catch (e) {
+        setDetailsError(e instanceof Error ? e.message : "Couldn't send that. Try again.");
+      }
+      return;
+    }
     const why = await onJoin(waivers.map((w) => w.version));
-    if (why === 'details_required' || why === 'gender_mismatch') void refreshDetails();
+    if (why === 'details_required' || why === 'gender_mismatch' || why?.startsWith('guardian')) void refreshDetails();
     if (why) {
       setError(why);
       // A changed or missing waiver has to be read and accepted again.
@@ -326,18 +348,35 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
                   onBirthDate={setBirthDate}
                   onGender={setGender}
                   genderRequired={o.gender_needed !== 'any'}
+                  guardianEmail={guardianEmail}
+                  onGuardianEmail={setGuardianEmail}
                 />
               ) : null}
-              {birthDate && !isAdult(birthDate, new Date()) ? <Text style={styles.error}>SubLink is for adults 18 and over.</Text> : null}
+              {birthDate && !oldEnough(birthDate, new Date()) ? <Text style={styles.error}>SubLink is for players 16 and over.</Text> : null}
               {!genderFits(pickedGender, o.gender_needed) && pickedGender ? (
                 <Text style={styles.error}>{`This spot is for ${o.gender_needed === 'female' ? 'women' : 'men'}.`}</Text>
               ) : null}
+            </View>
+          ) : null}
+          {!inAlready && (waitingOnGuardian || adultsOnlyForMe) ? (
+            <View style={styles.detailsBox}>
+              <Text style={styles.section}>{adultsOnlyForMe ? 'ADULTS ONLY' : 'WAITING ON YOUR PARENT OR GUARDIAN'}</Text>
+              <Text style={styles.minorNote}>
+                {adultsOnlyForMe
+                  ? 'This spot is for players 18 and over.'
+                  : `We emailed ${details?.guardian?.email ?? 'your parent or guardian'}. Once they approve your account, you can take spots. You can send the email again from Profile.`}
+              </Text>
             </View>
           ) : null}
         </ScrollView>
 
         {/* Fixed at the bottom: the button that takes the spot */}
         <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+          {notice ? (
+            <Text style={styles.notice} accessibilityLiveRegion="polite">
+              {notice}
+            </Text>
+          ) : null}
           {error || detailsError ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
               {detailsError ?? claimErrorMessage(error!)}
@@ -370,6 +409,12 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
                     ? 'Full'
                     : started
                       ? 'Already started'
+                      : adultsOnlyForMe
+                        ? 'Adults only (18+)'
+                      : waitingOnGuardian
+                        ? 'Waiting on your guardian'
+                      : agreed && ask.includes('guardian') && detailsReady
+                        ? 'Email my parent or guardian'
                       : agreed && !detailsReady
                         ? 'Add your details above'
                         : agreed
@@ -501,6 +546,8 @@ const makeStyles = (c: ThemeColors) =>
     verifiedText: { color: c.textMuted, fontSize: 11, fontWeight: '700' },
 
     detailsBox: { paddingHorizontal: 16, paddingBottom: 16 },
+    minorNote: { color: c.textSecondary, fontSize: 14, lineHeight: 20 },
+    notice: { color: c.text, fontSize: 14, fontWeight: '700', marginBottom: 8 },
     section: { marginTop: 20, marginBottom: 8, color: c.textMuted, fontSize: 12, fontWeight: '900', letterSpacing: 1.2 },
     notes: { color: c.textBody, fontSize: 15, lineHeight: 21 },
     waiverBlock: { marginBottom: 10 },

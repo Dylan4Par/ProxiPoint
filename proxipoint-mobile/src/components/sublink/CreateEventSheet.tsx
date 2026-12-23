@@ -434,6 +434,26 @@ export const CreateEventSheet: React.FC<{
             />
           </View>
 
+          {/* Adults only (18+): players 16-17 can take spots once a guardian approves and co-signs. */}
+          <View style={styles.waiverRow}>
+            <View style={styles.waiverCopy}>
+              <Text style={styles.waiverTitle}>Adults Only (18+)</Text>
+              <Text style={styles.waiverBody}>
+                {d.adultsOnly
+                  ? 'Players under 18 won’t see this event.'
+                  : 'Players 16–17 can join after a parent or guardian approves and co-signs the waivers; you’ll see “Under 18” and their guardian’s email. Turn this on if your facility is 18+ or needs its own minor waiver you can’t collect.'}
+              </Text>
+            </View>
+            <Switch
+              value={!!d.adultsOnly}
+              onValueChange={(v) => set({ adultsOnly: v })}
+              trackColor={{ true: c.accent, false: c.borderStrong }}
+              thumbColor={c.white}
+              accessibilityLabel="Adults only, 18 and over"
+              testID="create-event-adults-only"
+            />
+          </View>
+
           <Text style={styles.label}>
             Community / Team <Text style={styles.optional}>(Optional)</Text>
           </Text>

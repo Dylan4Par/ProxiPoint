@@ -43,7 +43,7 @@ import { notificationsAllowed, requestNotificationPermissions } from '../service
 import { usePlayerPrefsStore } from '../stores/usePlayerPrefsStore';
 import { useDetailsStore } from '../stores/useDetailsStore';
 import { DetailsFields } from '../components/sublink/DetailsFields';
-import { birthDateLabel, isAdult } from '../lib/accountDetails';
+import { birthDateLabel, isMinor, looksLikeEmail, oldEnough } from '../lib/accountDetails';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SkillTier } from '../types/sublink';
 
@@ -429,8 +429,10 @@ const DetailsCard: React.FC = () => {
   const details = useDetailsStore((st) => st.details);
   const refresh = useDetailsStore((st) => st.refresh);
   const save = useDetailsStore((st) => st.save);
+  const sendGuardian = useDetailsStore((st) => st.sendGuardian);
   const [birthDate, setBirthDate] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
+  const [guardianEmail, setGuardianEmail] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -460,11 +462,11 @@ const DetailsCard: React.FC = () => {
         <Text style={styles.detailLine}>{`Date of birth: ${birthDateLabel(details.birthDate)}. Only you see it.`}</Text>
       ) : (
         <>
-          <Text style={styles.detailNeed}>Add your date of birth to join teams and take spots.</Text>
+          <Text style={styles.detailNeed}>Add your date of birth to join teams and take spots (16 and over).</Text>
           <DetailsFields ask={['birthDate']} birthDate={birthDate} gender={null} onBirthDate={setBirthDate} onGender={() => undefined} />
           <TouchableOpacity
-            style={[styles.detailSave, !(birthDate && isAdult(birthDate, new Date())) && styles.detailSaveOff]}
-            disabled={busy || !(birthDate && isAdult(birthDate, new Date()))}
+            style={[styles.detailSave, !(birthDate && oldEnough(birthDate, new Date())) && styles.detailSaveOff]}
+            disabled={busy || !(birthDate && oldEnough(birthDate, new Date()))}
             onPress={() => birthDate && void run({ birthDate }, 'Saved.')}
             accessibilityRole="button"
           >
@@ -472,6 +474,55 @@ const DetailsCard: React.FC = () => {
           </TouchableOpacity>
         </>
       )}
+      {details?.minor ? (
+        <View style={styles.detailGapTop}>
+          <Text style={styles.detailLabel}>Parent or guardian</Text>
+          <Text style={styles.detailHint}>
+            {details.guardian?.status === 'approved'
+              ? `Approved by ${details.guardian.email}. They co-sign each team or league waiver too, and captains see their email instead of yours.`
+              : details.guardian?.status === 'pending'
+                ? `Waiting for ${details.guardian.email} to approve. Until then you can’t join teams or take spots. The link lasts 7 days.`
+                : 'You’re under 18, so a parent or guardian approves your account. We’ll email them a link to read and co-sign SubLink’s waiver.'}
+          </Text>
+          {details.guardian?.status !== 'approved' ? (
+            <>
+              <TextInput
+                style={styles.detailInput}
+                value={guardianEmail || details.guardian?.email || ''}
+                onChangeText={setGuardianEmail}
+                placeholder="parent@example.com"
+                placeholderTextColor={styles.muted.color}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel="Parent or guardian's email"
+              />
+              <TouchableOpacity
+                style={[styles.detailSave, !looksLikeEmail(guardianEmail || details.guardian?.email || '') && styles.detailSaveOff]}
+                disabled={busy || !looksLikeEmail(guardianEmail || details.guardian?.email || '')}
+                onPress={async () => {
+                  setBusy(true);
+                  setMsg(null);
+                  try {
+                    await sendGuardian(guardianEmail || details.guardian?.email || '');
+                    setMsg('Sent.');
+                  } catch (e) {
+                    setMsg(e instanceof Error ? e.message : "Couldn't send that. Try again.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.detailSaveText}>{details.guardian?.status === 'pending' ? 'Send again' : 'Email them'}</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+      {birthDate && isMinor(birthDate, new Date()) && !details?.birthDate ? (
+        <Text style={styles.detailHint}>After saving, add your parent or guardian’s email here.</Text>
+      ) : null}
       <View style={styles.detailGap} />
       <DetailsFields
         ask={['gender']}
@@ -504,6 +555,7 @@ const SharingCard: React.FC = () => {
   const sharing = useDetailsStore((st) => st.sharing);
   const refreshSharing = useDetailsStore((st) => st.refreshSharing);
   const setSharing = useDetailsStore((st) => st.setSharing);
+  const minor = useDetailsStore((st) => !!st.details?.minor);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
@@ -537,6 +589,7 @@ const SharingCard: React.FC = () => {
         Uses what you search for and join to show where players and teams need each other. We record the sport and a rough area
         (about 2 km), never your exact location, and keep the details for 180 days. Reports shared with leagues and facilities are
         totals only. Turn this off and we stop, and remove your account from what's already recorded.
+        {minor ? ' Because you’re under 18, it’s off unless you turn it on.' : ''}
       </Text>
       {msg ? <Text style={styles.detailMsg}>{msg}</Text> : null}
     </View>

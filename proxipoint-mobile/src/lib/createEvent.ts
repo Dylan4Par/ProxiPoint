@@ -73,6 +73,8 @@ export interface EventDraft {
   teamId: string | null;
   /** A community it's posted in, by handle ("c/erie-runners"), or null. */
   community: string | null;
+  /** Adults only (18+): players 16-17 don't see it (guardian.go on the server). */
+  adultsOnly?: boolean;
 }
 
 export const MAX_SPOTS = 40;
@@ -148,6 +150,7 @@ export function eventRequest(d: EventDraft, now: Date): Record<string, unknown> 
     feeCents: feeCents(d),
     teamId: d.teamId ?? '',
     community: d.community ?? '',
+    adultsOnly: !!d.adultsOnly,
     place: {
       venueId: d.place?.venueId ?? '',
       name: d.place?.name ?? '',

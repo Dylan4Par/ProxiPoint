@@ -29,3 +29,22 @@ test('what to ask before taking a spot', () => {
   assert.deepEqual(missingForSpot({ ...adult, gender: 'undisclosed' }, 'female'), ['gender']);
   assert.deepEqual(missingForSpot({ ...adult, gender: 'woman' }, 'female'), []);
 });
+
+test('16+ and the guardian step for 16-17', async () => {
+  const { oldEnough, isMinor, isAdult, signupMaxDate, missingForSpot, guardianBlocks, looksLikeEmail } = await import('./accountDetails');
+  const now = new Date(2027, 0, 15);
+  assert.equal(oldEnough('2011-01-15', now), true); // 16 today
+  assert.equal(oldEnough('2011-01-16', now), false); // 15
+  assert.equal(isMinor('2010-06-01', now), true);
+  assert.equal(isMinor('2009-01-15', now), false); // 18 today
+  assert.equal(isAdult('2009-01-15', now), true);
+  assert.equal(signupMaxDate(now).getFullYear(), 2011);
+  const teen = { birthDate: '2010-06-01', adult: false, minor: true, gender: null, phone: null };
+  assert.deepEqual(missingForSpot({ ...teen, guardian: { status: 'none', email: null } }, 'any'), ['guardian']);
+  assert.deepEqual(missingForSpot({ ...teen, guardian: { status: 'pending', email: 'm@x.co' } }, 'any'), []);
+  assert.equal(guardianBlocks({ ...teen, guardian: { status: 'pending', email: 'm@x.co' } }), true);
+  assert.equal(guardianBlocks({ ...teen, guardian: { status: 'approved', email: 'm@x.co' } }), false);
+  assert.equal(guardianBlocks({ birthDate: '1990-01-01', adult: true, gender: null, phone: null }), false);
+  assert.equal(looksLikeEmail('mom@example.com'), true);
+  assert.equal(looksLikeEmail('mom@'), false);
+});

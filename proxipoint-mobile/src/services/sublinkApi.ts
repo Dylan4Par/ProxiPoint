@@ -127,7 +127,18 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
     case 'gender_mismatch':
       return 'This spot is for a different gender.';
     case 'under_18':
-      return 'SubLink is for adults 18 and over.';
+    case 'under_16':
+      return 'SubLink is for players 16 and over.';
+    case 'guardian_required':
+      return 'Players under 18 need a parent or guardian to approve their account first.';
+    case 'guardian_pending':
+      return "Your parent or guardian hasn't approved your account yet. Ask them to check their email.";
+    case 'guardian_waiver_pending':
+      return 'This spot has its own waiver. We emailed your parent or guardian to co-sign it; you can take the spot once they do.';
+    case 'adults_only':
+      return 'This spot is for players 18 and over.';
+    case 'adults_only_action':
+      return 'Posting and starting teams is for players 18 and over.';
     case 'network':
       return "Couldn't reach SubLink. Check your connection and try again.";
     default:
@@ -277,4 +288,25 @@ export async function saveSharing(on: boolean, token: string | null): Promise<bo
   const out = (await response.json().catch(() => ({}))) as { shareActivity?: boolean; message?: string };
   if (!response.ok) throw new DetailsError(out.message || "Couldn't save that. Try again.");
   return out.shareActivity !== false;
+}
+
+/**
+ * POST /api/v1/sublink/me/guardian: a 16- or 17-year-old names their parent or guardian, who gets
+ * an email to approve the account and co-sign SubLink's waiver. Returns the updated details.
+ */
+export async function setGuardian(email: string, token: string | null): Promise<AccountDetails> {
+  if (!token) throw new DetailsError('Sign in first.');
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1/sublink/me/guardian`, {
+      method: 'POST',
+      headers: headers(token, true),
+      body: JSON.stringify({ email: email.trim() }),
+    });
+  } catch {
+    throw new DetailsError("Couldn't reach SubLink. Check your connection and try again.");
+  }
+  const out = (await response.json().catch(() => ({}))) as AccountDetails & { message?: string };
+  if (!response.ok) throw new DetailsError(out.message || "Couldn't send that. Try again.");
+  return out;
 }

@@ -137,6 +137,8 @@ export interface SportOpening {
   visibility?: 'public' | 'invite';
   /** The community it was posted in, by handle without "c/" ("erie-runners"), if any. */
   community?: string | null;
+  /** 18+ only: hidden from players 16-17 (guardian.go). */
+  adults_only?: boolean;
   created_at: string;
 }
 
@@ -183,6 +185,13 @@ export type ClaimErrorCode =
   | 'details_required'
   | 'gender_mismatch'
   | 'under_18'
+  /** Under 16, or 16-17 limits (guardian.go). */
+  | 'under_16'
+  | 'guardian_required'
+  | 'guardian_pending'
+  | 'guardian_waiver_pending'
+  | 'adults_only'
+  | 'adults_only_action'
   | 'not_signed_in'
   | 'network'
   | 'unknown';
