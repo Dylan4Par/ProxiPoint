@@ -44,7 +44,7 @@ interface Props {
 export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility, onPress, onPhotoPress, selected }) => {
   const styles = useThemedStyles(makeStyles);
   const narrow = useWindowDimensions().width < 400;
-  const photo = openingPhoto({ sport, photo_url: null });
+  const photo = openingPhoto({ sport, photo_url: null, title, facility: facility ?? { name: where } });
   const open = (u: string) => void Linking.openURL(u).catch(() => undefined);
 
   return (
