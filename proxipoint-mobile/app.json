@@ -47,6 +47,7 @@
     },
     "android": {
       "package": "com.callsignsolutions.sublink",
+      "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
