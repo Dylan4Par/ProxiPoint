@@ -68,6 +68,12 @@
     },
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "dylanv86",
+    "extra": {
+      "eas": {
+        "projectId": "7402a279-b76f-411b-9260-b71077f34e3b"
+      }
     }
   }
 }

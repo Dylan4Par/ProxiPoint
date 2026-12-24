@@ -9,3 +9,9 @@ coverage/
 # Python
 __pycache__/
 *.pyc
+
+# Push notification setup (Firebase): kept on Dylan's PC, never committed.
+# google-services.json is read by local builds; the service-account key is only uploaded to EAS.
+proxipoint-mobile/google-services.json
+*firebase-adminsdk*.json
+*service-account*.json
