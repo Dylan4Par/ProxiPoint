@@ -111,7 +111,8 @@ const TERMS: LegalDoc = {
     {
       title: 'Text messages',
       points: [
-        `If you turn on text reminders, ${APP_NAME} texts you reminders before your Pro teams’ games (about 2 per game, up to about 10 a week). Message and data rates may apply.`,
+        `If you turn on texts, ${APP_NAME} may text you game reminders and waitlist offers from your teams’ captains who have Pro, urgent sub spots near you that a Pro captain boosts, and, if you have Pro, sub spots that match your alert settings. Up to about 15 a week. Message and data rates may apply.`,
+        'A Pro captain’s texts count against the captain’s 150 texts a month; your own sub alerts count against yours. We don’t text between 9 PM and 8 AM Mountain time.',
         'Reply STOP to any text to stop them, or turn them off on your sublink.team account page. Reply HELP for help, or email support@sublink.team.',
         'Saying yes to texts isn’t a condition of using SubLink or buying anything. Carriers aren’t liable for delayed or undelivered messages.',
       ],
@@ -174,7 +175,7 @@ const PRIVACY: LegalDoc = {
         `What you post or do: teams, sub requests, events, spots you take or drop, game RSVPs (In, Out, Maybe), waitlists you join, game check-ins, posts, comments, photos and ${GROUP.one} memberships.`,
         'No-shows: a captain can mark that you said you’d play (or took a sub spot) and didn’t come. We email you when they do, and they can undo it for a week.',
         'Waivers you accept: which waiver and the exact text you saw, when, and from which device, browser and IP address.',
-        'If you turn on text reminders: your mobile number, the fact you confirmed it with a code, and your yes (or STOP), with the words you agreed to, when and from where.',
+        'If you turn on texts: your mobile number, the fact you confirmed it with a code, your yes (or STOP) with the words you agreed to, when and from where, and the texts we sent you.',
         'If you buy Pro: your plan, its status and renewal date. Stripe keeps your payment details.',
         'Messages you send to support.',
       ],
