@@ -15,3 +15,4 @@ __pycache__/
 proxipoint-mobile/google-services.json
 *firebase-adminsdk*.json
 *service-account*.json
+proxipoint-mobile/android/app/google-services.json
