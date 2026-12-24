@@ -80,7 +80,6 @@ async function token(): Promise<string | null> {
  */
 export const SubLinkTeamsScreen: React.FC = () => {
   const styles = useThemedStyles(makeStyles);
-  const insets = useSafeAreaInsets();
   const navHeight = useNavBarHeight();
   const [home, setHome] = useState<TeamsHome | null>(null);
   const [error, setError] = useState<{ message: string; signin: boolean } | null>(null);
@@ -167,7 +166,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
   const team = openTeam ? teamsById.get(openTeam) ?? null : null;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]} testID="sublink-teams">
+    <View style={styles.screen} testID="sublink-teams">
       <View style={styles.bar}>
         <Text style={styles.barTitle}>Teams</Text>
         <TouchableOpacity style={styles.barButton} onPress={() => void refresh()} accessibilityRole="button" accessibilityLabel="Refresh">
