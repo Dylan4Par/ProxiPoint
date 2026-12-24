@@ -140,6 +140,21 @@ export interface SportOpening {
   /** 18+ only: hidden from players 16-17 (guardian.go). */
   adults_only?: boolean;
   created_at: string;
+  /** Once it's full (waitlist.go): how many wait, my place (0 = not waiting), my live offer. */
+  waitlist?: Waitlist | null;
+  /** A regulars' head start: until then only the team's regular subs can take it. */
+  head_start_until?: string | null;
+  /** I'm one of the team's regulars, during the head start. */
+  first_dibs?: boolean;
+}
+
+/** A waitlist as a player sees it (waitlist.go). */
+export interface Waitlist {
+  count: number;
+  /** 1 = next in line; 0 = not waiting. */
+  position: number;
+  /** Set while a spot is offered to me (15 minutes). */
+  offerExpiresAt?: string | null;
 }
 
 
@@ -192,6 +207,14 @@ export type ClaimErrorCode =
   | 'guardian_waiver_pending'
   | 'adults_only'
   | 'adults_only_action'
+  /** The team's regulars get it first until head_start_until (regulars.go). */
+  | 'head_start'
+  /** Waitlist (waitlist.go). */
+  | 'open'
+  | 'closed'
+  | 'already_in'
+  | 'cannot_rejoin'
+  | 'not_waiting'
   | 'not_signed_in'
   | 'network'
   | 'unknown';

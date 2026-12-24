@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registeredPushToken } from '../services/notifications';
+import { dropPushToken } from '../services/sublinkApi';
 import { create } from 'zustand';
 import type { MyProfile } from '../lib/myProfile';
 import { sessionState, signedOutMessage, touchSession, type SessionClock } from '../lib/sessionPolicy';
@@ -184,6 +186,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     const session = get().session;
+    // This phone stops getting the account's notifications (push.go).
+    const pushToken = registeredPushToken();
+    if (pushToken && session) await dropPushToken(pushToken, await get().accessToken().catch(() => null));
     await clearSaved();
     set({ session: null, seed: null, clock: null, notice: null, status: 'signedOut' });
     await serverSignOut(session);

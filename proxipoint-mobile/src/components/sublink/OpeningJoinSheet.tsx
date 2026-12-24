@@ -44,6 +44,8 @@ import {
 } from '../../lib/sublinkOpenings';
 import { SUBLINK_WAIVER, waiversToAccept } from '../../lib/sublinkWaiver';
 import { useWaiverStore } from '../../stores/useWaiverStore';
+import { useOpeningsStore } from '../../stores/useOpeningsStore';
+import { clockAt, joinState, liveOffer, offerClock, waitlistLine } from '../../lib/waitlist';
 import { useDetailsStore } from '../../stores/useDetailsStore';
 import { DetailsFields } from './DetailsFields';
 import { genderFits, guardianBlocks, isMinor, looksLikeEmail, missingForSpot, oldEnough, type Gender } from '../../lib/accountDetails';
@@ -129,9 +131,30 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   const contacts = contactOptions(o, SUPPORT_EMAIL);
   const night = leagueNight(o);
   const inAlready = !!o.claimed_by_me;
-  const full = !inAlready && spotsLeft(o) === 0;
+  // Waitlist and offers (waitlist.go): a ticking clock while a spot is held for me.
+  const [tickNow, setTickNow] = useState(now);
+  const offer = liveOffer(o.waitlist, Math.max(now, tickNow));
+  useEffect(() => {
+    if (!offer) return;
+    const t = setInterval(() => setTickNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [offer]);
+  const state = joinState(o, Math.max(now, tickNow));
+  const runWaitlist = useOpeningsStore((st) => st.waitlist);
+  const [waitBusy, setWaitBusy] = useState(false);
+  const waitlistAction = async (action: 'join' | 'leave' | 'pass') => {
+    setWaitBusy(true);
+    setError(null);
+    const why = await runWaitlist(o.id, action);
+    setWaitBusy(false);
+    if (why) setError(why);
+    else if (action === 'join') setNotice("You're on the waitlist. If a spot opens, you'll get a notification and 15 minutes to take it.");
+    else setNotice(action === 'pass' ? 'Passed. The next player gets the spot.' : 'You left the waitlist.');
+  };
+  const full = !inAlready && !offer && (spotsLeft(o) === 0 || o.status === 'filled');
+  const regularsFirst = state === 'regulars_first';
   const started = !inAlready && Date.parse(o.starts_at) <= now;
-  const canSubmit = agreed && detailsReady && !claiming && !full && !started && !waitingOnGuardian && !adultsOnlyForMe;
+  const canSubmit = agreed && detailsReady && !claiming && !full && !started && !waitingOnGuardian && !adultsOnlyForMe && !regularsFirst;
   const place = [o.facility.address, o.facility.city].filter(Boolean).join(', ');
   const center: [number, number] = [o.facility.longitude, o.facility.latitude];
 
@@ -382,7 +405,41 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
               {detailsError ?? claimErrorMessage(error!)}
             </Text>
           ) : null}
-          {inAlready ? (
+          {offer && !inAlready ? (
+            <View style={styles.offerBox} accessibilityLiveRegion="polite">
+              <Text style={styles.offerTitle}>A spot opened up, and it's yours</Text>
+              <Text style={styles.offerClock}>{`Held for you for ${offerClock(offer, Math.max(now, tickNow))}`}</Text>
+            </View>
+          ) : null}
+          {regularsFirst && o.head_start_until ? (
+            <Text style={styles.notice}>{`The team's regular subs get first dibs until ${clockAt(o.head_start_until)}. Check back then.`}</Text>
+          ) : null}
+          {o.first_dibs && o.head_start_until && !inAlready ? (
+            <Text style={styles.notice}>{`You're one of this team's regulars, so you see it first (until ${clockAt(o.head_start_until)}).`}</Text>
+          ) : null}
+          {full && !started && (state === 'waitlist_join' || state === 'waitlist_on') ? (
+            <>
+              <Text style={styles.notice}>
+                {state === 'waitlist_on'
+                  ? `${waitlistLine(o.waitlist)} If a spot opens, you'll get a notification and 15 minutes to take it.`
+                  : `All spots are taken. ${waitlistLine(o.waitlist)} Join the waitlist: if a sub drops out, the first player waiting gets 15 minutes to take the spot.`}
+              </Text>
+              <TouchableOpacity
+                style={[styles.submit, state === 'waitlist_on' && styles.submitGhost]}
+                onPress={() => void waitlistAction(state === 'waitlist_on' ? 'leave' : 'join')}
+                disabled={waitBusy || adultsOnlyForMe || waitingOnGuardian}
+                accessibilityRole="button"
+                accessibilityState={{ busy: waitBusy }}
+                testID="waitlist-button"
+              >
+                {waitBusy ? (
+                  <ActivityIndicator color={BRAND_COLORS.navy} />
+                ) : (
+                  <Text style={[styles.submitText, state === 'waitlist_on' && styles.ghostText]}>{state === 'waitlist_on' ? 'Leave the waitlist' : 'Join the waitlist'}</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          ) : inAlready ? (
             <>
               <View style={styles.inRow} accessibilityLiveRegion="polite">
                 <CircleCheck size={20} color={styles.accent.color} strokeWidth={2.4} />
@@ -417,13 +474,22 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
                         ? 'Email my parent or guardian'
                       : agreed && !detailsReady
                         ? 'Add your details above'
+                      : regularsFirst
+                        ? 'Regulars first'
+                        : agreed && offer
+                        ? 'Take it'
                         : agreed
                         ? submitLabel(o)
-                        : `Accept the ${waivers.length > 1 ? 'waivers' : 'waiver'} to ${submitLabel(o).toLowerCase()}`}
+                        : `Accept the ${waivers.length > 1 ? 'waivers' : 'waiver'} to ${offer ? 'take it' : submitLabel(o).toLowerCase()}`}
                 </Text>
               )}
             </TouchableOpacity>
           )}
+          {offer && !inAlready ? (
+            <TouchableOpacity style={styles.passBtn} onPress={() => void waitlistAction('pass')} disabled={waitBusy} accessibilityRole="button">
+              <Text style={styles.passText}>Pass, give it to the next player</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -573,4 +639,11 @@ const makeStyles = (c: ThemeColors) =>
     submitOff: { backgroundColor: c.surfaceDim, borderWidth: 1, borderColor: c.border },
     submitText: { color: BRAND_COLORS.navy, fontSize: 17, fontWeight: '900' },
     submitTextOff: { color: c.textMuted, fontSize: 15, fontWeight: '800' },
+    submitGhost: { backgroundColor: c.surfaceDim, borderWidth: 1, borderColor: c.borderStrong },
+    ghostText: { color: c.text },
+    offerBox: { borderRadius: 16, borderWidth: 2, borderColor: BRAND_COLORS.lime, padding: 12, marginBottom: 10 },
+    offerTitle: { color: c.text, fontSize: 16, fontWeight: '900' },
+    offerClock: { color: BRAND_COLORS.urgent, fontSize: 18, fontWeight: '900', marginTop: 2, fontVariant: ['tabular-nums'] },
+    passBtn: { marginTop: 8, height: 46, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    passText: { color: c.text, fontSize: 15, fontWeight: '800' },
   });

@@ -40,6 +40,7 @@ import {
 import { SPORT_PILLS, sportName } from '../lib/sublinkOpenings';
 import { useUnits } from '../lib/units';
 import { notificationsAllowed, requestNotificationPermissions } from '../services/notifications';
+import { registerSubLinkPush } from '../components/sublink/useSubLinkPush';
 import { usePlayerPrefsStore } from '../stores/usePlayerPrefsStore';
 import { useDetailsStore } from '../stores/useDetailsStore';
 import { DetailsFields } from '../components/sublink/DetailsFields';
@@ -110,6 +111,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const turnOnPush = async () => {
     const ok = await requestNotificationPermissions();
     setPushOk(ok);
+    if (ok) void registerSubLinkPush();
     // Already said no once: only the phone's settings can turn it on.
     if (!ok) void Linking.openSettings().catch(() => undefined);
   };

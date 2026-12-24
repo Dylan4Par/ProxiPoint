@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  historyLine,
+  regularLine,
   canAnswer,
   headcountFill,
   headcountLabel,
@@ -82,4 +84,12 @@ test('captain list order and join link', () => {
   assert.deepEqual(sorted.map((m) => m.name), ['Cy', 'Al', 'Bo', 'Zed']);
   assert.equal(joinLink({ joinCode: 'ab12' } as never), 'https://sublink.team/t/ab12');
   assert.equal(joinLink({} as never), null);
+});
+
+test('history and regulars, in words', () => {
+  assert.equal(historyLine({ games: 6, answered: 6, played: 5, noShows: 1, subbed: 0 }), 'Played 5 of 6 · answered 6 · 1 no-show');
+  assert.equal(historyLine({ games: 0, answered: 0, played: 0, noShows: 0, subbed: 0 }), 'No games yet');
+  assert.equal(historyLine({ games: 0, answered: 0, played: 0, noShows: 2, subbed: 0 }), '2 no-shows');
+  assert.equal(regularLine({ userId: 'u', name: 'A', subbed: 3, noShows: 1 }), 'subbed 3 times · 1 no-show');
+  assert.equal(regularLine({ userId: 'u', name: 'A', subbed: 0, noShows: 0 }), 'took a spot, game not played yet');
 });
