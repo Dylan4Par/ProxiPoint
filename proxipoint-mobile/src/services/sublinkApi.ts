@@ -162,6 +162,8 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return 'This spot is for players 18 and over.';
     case 'adults_only_action':
       return 'Posting and starting teams is for players 18 and over.';
+    case 'quota_exceeded':
+      return "You're holding as many spots as your plan allows. Drop one, or wait until a game is played. Plans are on sublink.team.";
     case 'head_start':
       return "The team's regular subs get first dibs on this one for now. Check back soon.";
     case 'open':
@@ -484,4 +486,32 @@ export async function changeRegular(teamId: string, userId: string, add: boolean
     add ? { method: 'POST', body: JSON.stringify({ userId }) } : { method: 'DELETE' },
   );
   return { regulars: out.regulars ?? [], pastSubs: out.pastSubs ?? [] };
+}
+
+// ---- Teams Phase 3: plans and boosts (the server's plans.go, pings.go) -------------------------
+
+/** GET /me/plan. The app shows the plan; it's bought and managed on sublink.team. */
+export interface PlanView {
+  plan: 'free' | 'pro';
+  paid: boolean;
+  plansOn: boolean;
+  limits: { claims: number; requests: number; teams: number; boostsPerMonth: number; smsPerMonth: number; pings: number };
+  usage: { claims: number; requests: number; teams: number; boosts: number; sms: number };
+  renewsAt?: string;
+  cancelsAtEnd?: boolean;
+  status?: string;
+}
+
+export async function fetchPlan(token: string | null): Promise<PlanView | null> {
+  if (!token) return null;
+  return teamsCall<PlanView>('/api/v1/sublink/me/plan', token).catch(() => null);
+}
+
+/** POST /openings/:id/boost (Pro captains): 12 hours on top, with an Urgent badge. Returns the words to show. */
+export async function boostOpening(id: string, token: string | null): Promise<string> {
+  const out = await teamsCall<{ message?: string }>(`/api/v1/sublink/openings/${encodeURIComponent(id)}/boost`, token, {
+    method: 'POST',
+    body: '{}',
+  });
+  return out.message ?? 'Boosted.';
 }

@@ -95,7 +95,25 @@ const TERMS: LegalDoc = {
       title: 'Captains, leagues and paid features',
       points: [
         'Captains and leagues are responsible for what they post, for the waivers they add, and for collecting any fee they list; fees are paid to them, not to us, unless we say otherwise.',
-        `If we offer paid features (for example, boosting an urgent sub request so more players see it), they’re always labeled, follow the price and terms shown when you buy them, and buy visibility only. Unless the law says otherwise, a boost that has started running isn’t refundable.`,
+        `Paid features are always labeled and follow the price and terms shown when you buy them. Boosts buy visibility only, never a filled spot.`,
+      ],
+    },
+    {
+      title: 'Pro plans and payment',
+      points: [
+        `${APP_NAME} has a free plan and a paid Pro plan, each with the limits shown on sublink.team/plan. We may change the limits; if a change takes away something Pro includes, we’ll tell Pro members at least 30 days ahead.`,
+        'Pro is bought on sublink.team and paid through Stripe. You must be 18 or older. The price is shown before you pay, plus any tax.',
+        'Pro renews every month and is charged automatically until you cancel. Cancel any time in Manage billing on sublink.team/plan; Pro stays on until the end of the month you’ve paid for. We don’t refund part-months, except where the law requires it.',
+        'If a payment fails, Pro may end after Stripe retries it. We’ll tell you at least 30 days before a price change, and you can cancel before it applies.',
+        'Pro’s urgent boosts (4 a month) don’t carry over to the next month.',
+      ],
+    },
+    {
+      title: 'Text messages',
+      points: [
+        `If you turn on text reminders, ${APP_NAME} texts you reminders before your Pro teams’ games (about 2 per game, up to about 10 a week). Message and data rates may apply.`,
+        'Reply STOP to any text to stop them, or turn them off on your sublink.team account page. Reply HELP for help, or email support@sublink.team.',
+        'Saying yes to texts isn’t a condition of using SubLink or buying anything. Carriers aren’t liable for delayed or undelivered messages.',
       ],
     },
     {
@@ -156,6 +174,8 @@ const PRIVACY: LegalDoc = {
         `What you post or do: teams, sub requests, events, spots you take or drop, game RSVPs (In, Out, Maybe), waitlists you join, game check-ins, posts, comments, photos and ${GROUP.one} memberships.`,
         'No-shows: a captain can mark that you said you’d play (or took a sub spot) and didn’t come. We email you when they do, and they can undo it for a week.',
         'Waivers you accept: which waiver and the exact text you saw, when, and from which device, browser and IP address.',
+        'If you turn on text reminders: your mobile number, the fact you confirmed it with a code, and your yes (or STOP), with the words you agreed to, when and from where.',
+        'If you buy Pro: your plan, its status and renewal date. Stripe keeps your payment details.',
         'Messages you send to support.',
       ],
     },
@@ -201,7 +221,8 @@ const PRIVACY: LegalDoc = {
         'Your record with a team: its captains see facts about you on that team (games played, games you answered, how many times you subbed for them, and no-shows a captain marked). You see your own. It’s facts only: SubLink doesn’t give anyone a score or rating, and captains of other teams don’t see it.',
         `Other players see what you make public: your name on posts and in public ${GROUP.many}, and teams and games you post.`,
         'Leagues, facilities and partners may get reports built from totals (for example, how many people looked for volleyball in Erie on Tuesdays). These never name or identify you.',
-        `Service providers who run ${APP_NAME} for us, such as cloud hosting, email and map providers, under contracts that limit how they use it.`,
+        `Service providers who run ${APP_NAME} for us, such as cloud hosting, email, push notification, text message (Twilio) and map providers, under contracts that limit how they use it.`,
+        'Stripe, which handles Pro payments. Your card details go to Stripe, not to us; we keep whether you have Pro, its renewal date and Stripe’s customer number for you.',
         'Law enforcement or others when the law requires it, or to protect someone from serious harm.',
         'A buyer or successor if the business is sold or merged, under this policy.',
         'We do not sell your personal information, and we don’t share it for cross-site advertising.',
@@ -213,6 +234,7 @@ const PRIVACY: LegalDoc = {
         'We keep your information while your account is open.',
         'When you delete your account, we delete or de-identify your information within 30 days, except what we must keep for legal, safety or fraud reasons, and backups that expire on their own.',
         'Waiver records are kept after an account is deleted, for as long as a claim could be brought, because they’re the record of what you agreed to.',
+        'Records of your yes or STOP to text messages (with the words shown and when) are kept for 5 years, because carriers and the law require proof of consent.',
         'Activity records are deleted after 180 days (see “Activity”).',
       ],
     },

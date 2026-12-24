@@ -146,6 +146,10 @@ export interface SportOpening {
   head_start_until?: string | null;
   /** I'm one of the team's regulars, during the head start. */
   first_dibs?: boolean;
+  /** I posted it (the server's is_mine). */
+  is_mine?: boolean;
+  /** An urgent boost (Pro, pings.go): shown first with an Urgent badge until then. */
+  boosted_until?: string | null;
 }
 
 /** A waitlist as a player sees it (waitlist.go). */
@@ -209,6 +213,8 @@ export type ClaimErrorCode =
   | 'adults_only_action'
   /** The team's regulars get it first until head_start_until (regulars.go). */
   | 'head_start'
+  /** A plan limit (plans.go): how many spots a player can hold at once. */
+  | 'quota_exceeded'
   /** Waitlist (waitlist.go). */
   | 'open'
   | 'closed'

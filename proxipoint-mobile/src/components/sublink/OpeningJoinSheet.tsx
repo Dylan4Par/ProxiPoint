@@ -46,6 +46,8 @@ import { SUBLINK_WAIVER, waiversToAccept } from '../../lib/sublinkWaiver';
 import { useWaiverStore } from '../../stores/useWaiverStore';
 import { useOpeningsStore } from '../../stores/useOpeningsStore';
 import { clockAt, joinState, liveOffer, offerClock, waitlistLine } from '../../lib/waitlist';
+import { boostOpening, fetchOpening } from '../../services/sublinkApi';
+import { useAuthStore } from '../../stores/useAuthStore';
 import { useDetailsStore } from '../../stores/useDetailsStore';
 import { DetailsFields } from './DetailsFields';
 import { genderFits, guardianBlocks, isMinor, looksLikeEmail, missingForSpot, oldEnough, type Gender } from '../../lib/accountDetails';
@@ -405,6 +407,34 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
               {detailsError ?? claimErrorMessage(error!)}
             </Text>
           ) : null}
+          {o.is_mine && o.status === 'open' && Date.parse(o.starts_at) > now ? (
+            o.boosted_until && Date.parse(o.boosted_until) > now ? (
+              <Text style={styles.notice}>{`Boosted until ${clockAt(o.boosted_until)}: it's at the top of Discover with an Urgent badge.`}</Text>
+            ) : (
+              <TouchableOpacity
+                style={styles.boostBtn}
+                disabled={waitBusy}
+                accessibilityRole="button"
+                testID="boost-button"
+                onPress={async () => {
+                  setWaitBusy(true);
+                  setError(null);
+                  try {
+                    const token = await useAuthStore.getState().accessToken().catch(() => null);
+                    setNotice(await boostOpening(o.id, token));
+                    const fresh = await fetchOpening(o.id, token).catch(() => null);
+                    if (fresh) useOpeningsStore.setState((st) => ({ openings: st.openings.map((x) => (x.id === o.id ? fresh : x)) }));
+                  } catch (e) {
+                    setNotice(e instanceof Error ? e.message : 'Try again.');
+                  }
+                  setWaitBusy(false);
+                }}
+              >
+                <Text style={styles.boostText}>Urgent boost</Text>
+                <Text style={styles.boostSub}>Pro: 12 hours at the top, and more players alerted</Text>
+              </TouchableOpacity>
+            )
+          ) : null}
           {offer && !inAlready ? (
             <View style={styles.offerBox} accessibilityLiveRegion="polite">
               <Text style={styles.offerTitle}>A spot opened up, and it's yours</Text>
@@ -644,6 +674,9 @@ const makeStyles = (c: ThemeColors) =>
     offerBox: { borderRadius: 16, borderWidth: 2, borderColor: BRAND_COLORS.lime, padding: 12, marginBottom: 10 },
     offerTitle: { color: c.text, fontSize: 16, fontWeight: '900' },
     offerClock: { color: BRAND_COLORS.urgent, fontSize: 18, fontWeight: '900', marginTop: 2, fontVariant: ['tabular-nums'] },
+    boostBtn: { borderRadius: 16, backgroundColor: BRAND_COLORS.urgent, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', marginBottom: 10 },
+    boostText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+    boostSub: { color: '#FFFFFF', fontSize: 12, marginTop: 2 },
     passBtn: { marginTop: 8, height: 46, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
     passText: { color: c.text, fontSize: 15, fontWeight: '800' },
   });
