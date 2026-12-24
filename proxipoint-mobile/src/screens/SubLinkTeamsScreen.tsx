@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Linking,
   Modal,
   Pressable,
@@ -33,7 +34,11 @@ import {
   shortLabel,
   showFillNudge,
   sortResponses,
+  historyLine,
+  regularLine,
+  type History,
   type MyTeam,
+  type Regular,
   type RsvpResponse,
   type TeamGame,
   type TeamsHome,
@@ -41,6 +46,10 @@ import {
 import {
   addSeason,
   askForRsvps,
+  changeRegular,
+  fetchRegulars,
+  fetchTeamRecords,
+  gameWaitlist,
   fetchTeamsHome,
   postTeamSub,
   saveRsvp,
@@ -49,6 +58,8 @@ import {
   type PlaceResult,
 } from '../services/sublinkApi';
 import { useAuthStore } from '../stores/useAuthStore';
+import { usePushTargetStore } from '../stores/usePushTargetStore';
+import { liveOffer, offerClock } from '../lib/waitlist';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 
 /** Teams and games are created on the team portal (it signs you in if needed). */
@@ -111,12 +122,45 @@ export const SubLinkTeamsScreen: React.FC = () => {
         await saveRsvp(g.teamId, g.id, response, await token());
         await load();
       } catch (e) {
-        setToast(e instanceof Error ? e.message : 'Try again.');
         await load();
+        // Full (the captain limits In to players needed): offer the waitlist.
+        if (e instanceof TeamsError && e.code === 'game_full') {
+          Alert.alert('This game is full', e.message, [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Join the waitlist', onPress: () => void waitAction(g, 'join') },
+          ]);
+          return;
+        }
+        setToast(e instanceof Error ? e.message : 'Try again.');
       }
     },
     [load],
   );
+
+  // A full game's waitlist: join, leave, pass an offer, or take it.
+  const waitAction = useCallback(
+    async (g: TeamGame, action: 'join' | 'leave' | 'pass' | 'accept') => {
+      try {
+        await gameWaitlist(g.teamId, g.id, action, await token());
+        setToast(
+          action === 'join' ? "You're on the waitlist" : action === 'leave' ? 'You left the waitlist' : action === 'pass' ? 'Passed to the next player' : "You're in",
+        );
+      } catch (e) {
+        setToast(e instanceof Error ? e.message : 'Try again.');
+      }
+      await load();
+    },
+    [load],
+  );
+
+  // A tapped notification about a team game: open that team.
+  const pushTarget = usePushTargetStore((st) => st.target);
+  useEffect(() => {
+    if (pushTarget?.kind !== 'team') return;
+    usePushTargetStore.getState().clear();
+    setOpenTeam(pushTarget.teamId);
+    void load();
+  }, [pushTarget, load]);
 
   const teamsById = useMemo(() => new Map((home?.teams ?? []).map((t) => [t.id, t])), [home]);
   const thisWeek = useMemo(() => nextGames(home?.games ?? []), [home]);
@@ -169,6 +213,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
                   game={g}
                   team={t}
                   onAnswer={(r) => void answer(g, r)}
+                  onWait={(a) => void waitAction(g, a)}
                   onManage={t && isCaptainRole(t.myRole) ? () => setOpenTeam(t.id) : undefined}
                 />
               );
@@ -212,6 +257,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
           games={(home?.games ?? []).filter((g) => g.teamId === team.id)}
           onClose={() => setOpenTeam(null)}
           onAnswer={(g, r) => void answer(g, r)}
+          onWait={(g, a) => void waitAction(g, a)}
           onChanged={load}
           onToast={setToast}
         />
@@ -233,8 +279,9 @@ const WeeklyRsvpCard: React.FC<{
   game: TeamGame;
   team?: MyTeam;
   onAnswer: (r: RsvpResponse | null) => void;
+  onWait: (a: WaitAction) => void;
   onManage?: () => void;
-}> = ({ game, team, onAnswer, onManage }) => {
+}> = ({ game, team, onAnswer, onWait, onManage }) => {
   const styles = useThemedStyles(makeStyles);
   const r = game.rsvp;
   const fill = r ? headcountFill(r) : null;
@@ -254,7 +301,7 @@ const WeeklyRsvpCard: React.FC<{
       </View>
       <Text style={styles.when}>{gameWhen(game.startsAt)}</Text>
       {gameWhere(game) ? <Text style={styles.small}>{gameWhere(game)}</Text> : null}
-      {canAnswer(game) ? <RsvpButtons value={game.myRsvp} onChange={onAnswer} /> : null}
+      {canAnswer(game) ? <GameAnswer game={game} onAnswer={onAnswer} onWait={onWait} /> : null}
       {r ? (
         <View style={styles.gapTop}>
           {fill !== null ? (
@@ -271,6 +318,54 @@ const WeeklyRsvpCard: React.FC<{
       ) : null}
     </View>
   );
+};
+
+type WaitAction = 'join' | 'leave' | 'pass' | 'accept';
+
+/** In / Out / Maybe, or on a full game the waitlist, or a place offered to me with its clock. */
+const GameAnswer: React.FC<{ game: TeamGame; onAnswer: (r: RsvpResponse | null) => void; onWait: (a: WaitAction) => void }> = ({
+  game,
+  onAnswer,
+  onWait,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  const [now, setNow] = useState(Date.now());
+  const offer = liveOffer(game.waitlist, now);
+  useEffect(() => {
+    if (!offer) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [offer]);
+  if (offer) {
+    return (
+      <View style={styles.offerBox} accessibilityLiveRegion="polite">
+        <Text style={styles.offerTitle}>A place opened up. It's yours for {offerClock(offer, now)}</Text>
+        <View style={styles.toolRow}>
+          <TouchableOpacity style={styles.inBtn} onPress={() => onWait('accept')} accessibilityRole="button">
+            <Text style={styles.inBtnText}>I'm in</Text>
+          </TouchableOpacity>
+          <Tool Icon={X} label="Pass" onPress={() => onWait('pass')} />
+        </View>
+      </View>
+    );
+  }
+  if (game.full && game.myRsvp !== 'in') {
+    const pos = game.waitlist?.position ?? 0;
+    return (
+      <View style={styles.toolRow}>
+        <Text style={styles.fullBadge}>Full</Text>
+        {pos ? (
+          <>
+            <Text style={[styles.body, styles.flex]}>{pos === 1 ? "You're next on the waitlist." : `You're number ${pos} on the waitlist.`}</Text>
+            <Tool Icon={X} label="Leave" onPress={() => onWait('leave')} />
+          </>
+        ) : (
+          <Tool Icon={UserPlus} label="Join the waitlist" onPress={() => onWait('join')} />
+        )}
+      </View>
+    );
+  }
+  return <RsvpButtons value={game.myRsvp} onChange={onAnswer} />;
 };
 
 const RsvpButtons: React.FC<{ value: RsvpResponse | null; onChange: (r: RsvpResponse | null) => void }> = ({ value, onChange }) => {
@@ -308,11 +403,31 @@ const TeamSheet: React.FC<{
   games: TeamGame[];
   onClose: () => void;
   onAnswer: (g: TeamGame, r: RsvpResponse | null) => void;
+  onWait: (g: TeamGame, a: WaitAction) => void;
   onChanged: () => Promise<void>;
   onToast: (text: string) => void;
-}> = ({ team, games, onClose, onAnswer, onChanged, onToast }) => {
+}> = ({ team, games, onClose, onAnswer, onWait, onChanged, onToast }) => {
   const styles = useThemedStyles(makeStyles);
   const cap = isCaptainRole(team.myRole);
+  // Records (facts, never a score) and, for captains, regular subs.
+  const [records, setRecords] = useState<Array<{ userId: string; name: string; isMe: boolean; history?: History }>>([]);
+  const [regs, setRegs] = useState<{ regulars: Regular[]; pastSubs: Regular[] } | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const tok = await token();
+      setRecords(await fetchTeamRecords(team.id, tok).catch(() => []));
+      if (cap) setRegs(await fetchRegulars(team.id, tok).catch(() => null));
+    })();
+  }, [team.id, cap]);
+  const mine = records.find((m) => m.isMe)?.history;
+  const regular = async (r: Regular, add: boolean) => {
+    try {
+      setRegs(await changeRegular(team.id, r.userId, add, await token()));
+      onToast(add ? `${r.name} is a regular` : `${r.name} removed`);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : 'Try again.');
+    }
+  };
   const [fillFor, setFillFor] = useState<TeamGame | null>(null);
   const [season, setSeason] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -366,7 +481,7 @@ const TeamSheet: React.FC<{
             <View key={g.id} style={styles.gameBlock}>
               <Text style={styles.when}>{gameWhen(g.startsAt)}</Text>
               {gameWhere(g) ? <Text style={styles.small}>{gameWhere(g)}</Text> : null}
-              {canAnswer(g) ? <RsvpButtons value={g.myRsvp} onChange={(x) => onAnswer(g, x)} /> : null}
+              {canAnswer(g) ? <GameAnswer game={g} onAnswer={(x) => onAnswer(g, x)} onWait={(a) => onWait(g, a)} /> : null}
               {r ? (
                 <Text style={[styles.count, styles.gapTopSm]}>
                   <Text style={styles.countStrong}>{headcountLabel(r)}</Text>
@@ -420,9 +535,61 @@ const TeamSheet: React.FC<{
           );
         })}
 
+        {mine ? (
+          <View style={styles.gameBlock}>
+            <Text style={styles.label}>Your record on this team</Text>
+            <Text style={styles.body}>{historyLine(mine)}</Text>
+            <Text style={styles.small}>Facts only, no score. Captains of this team see it.</Text>
+          </View>
+        ) : null}
+
+        {cap && records.length ? (
+          <View style={styles.gameBlock}>
+            <Text style={styles.label}>Players' records</Text>
+            {records.map((m) => (
+              <View key={m.userId} style={styles.whoRow}>
+                <Text style={[styles.body, styles.flex]} numberOfLines={1}>
+                  {m.name}
+                </Text>
+                <Text style={styles.small}>{historyLine(m.history)}</Text>
+              </View>
+            ))}
+            <Text style={styles.small}>Mark no-shows after a game on sublink.team.</Text>
+          </View>
+        ) : null}
+
+        {cap && regs ? (
+          <View style={styles.gameBlock}>
+            <Text style={styles.label}>Regular subs</Text>
+            <Text style={styles.small}>They see your sub requests first when you give them a head start, and get a notification.</Text>
+            {regs.regulars.length === 0 ? <Text style={styles.body}>No regulars yet.</Text> : null}
+            {regs.regulars.map((r) => (
+              <View key={r.userId} style={styles.whoRow}>
+                <View style={styles.flex}>
+                  <Text style={styles.body}>{r.name}</Text>
+                  <Text style={styles.small}>{regularLine(r)}</Text>
+                </View>
+                <TouchableOpacity onPress={() => void regular(r, false)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={styles.link}>Remove</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+            {regs.pastSubs.length ? <Text style={[styles.small, styles.gapTopSm]}>Subbed for you before</Text> : null}
+            {regs.pastSubs.map((r) => (
+              <View key={r.userId} style={styles.whoRow}>
+                <View style={styles.flex}>
+                  <Text style={styles.body}>{r.name}</Text>
+                  <Text style={styles.small}>{regularLine(r)}</Text>
+                </View>
+                <Tool Icon={Plus} label="Add" onPress={() => void regular(r, true)} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <TouchableOpacity onPress={() => void Linking.openURL(PORTAL_URL).catch(() => undefined)} accessibilityRole="link">
           <Text style={[styles.link, styles.gapTop]}>
-            {cap ? 'Roster, waivers, dues and check-in QR on sublink.team' : 'Open the team page on sublink.team'}
+            {cap ? 'Roster, waivers, dues, no-shows and check-in QR on sublink.team' : 'Open the team page on sublink.team'}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -431,6 +598,7 @@ const TeamSheet: React.FC<{
         <FillSheet
           team={team}
           game={fillFor}
+          regulars={regs?.regulars.length ?? 0}
           onClose={() => setFillFor(null)}
           onDone={async () => {
             setFillFor(null);
@@ -457,12 +625,14 @@ const TeamSheet: React.FC<{
 // ---- Fill a shortage --------------------------------------------------------------------------
 
 /** "Need a sub" from the app, prefilled from the RSVPs. Where: the game's place, found by search. */
-const FillSheet: React.FC<{ team: MyTeam; game: TeamGame; onClose: () => void; onDone: () => Promise<void> }> = ({
+const FillSheet: React.FC<{ team: MyTeam; game: TeamGame; regulars: number; onClose: () => void; onDone: () => Promise<void> }> = ({
   team,
   game,
+  regulars,
   onClose,
   onDone,
 }) => {
+  const [headStart, setHeadStart] = useState<'0' | '15' | '30' | '60'>(regulars ? '15' : '0');
   const styles = useThemedStyles(makeStyles);
   const pre = shortagePrefill(game.rsvp);
   const [spots, setSpots] = useState(pre.spots);
@@ -503,7 +673,7 @@ const FillSheet: React.FC<{ team: MyTeam; game: TeamGame; onClose: () => void; o
     setSaving(true);
     setErr(null);
     try {
-      await postTeamSub(team.id, game.id, { spots, gender, level, note: note.trim(), place }, await token());
+      await postTeamSub(team.id, game.id, { spots, gender, level, note: note.trim(), place, headStartMin: +headStart }, await token());
       await onDone();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Try again.');
@@ -569,6 +739,21 @@ const FillSheet: React.FC<{ team: MyTeam; game: TeamGame; onClose: () => void; o
               </TouchableOpacity>
             ))
           : null}
+        {regulars ? (
+          <>
+            <Text style={[styles.label, styles.gapTop]}>{`Head start for your ${regulars} ${regulars === 1 ? 'regular' : 'regulars'}`}</Text>
+            <Chips
+              value={headStart}
+              options={[
+                ['0', 'Off'],
+                ['15', '15 min'],
+                ['30', '30 min'],
+                ['60', '60 min'],
+              ]}
+              onChange={setHeadStart}
+            />
+          </>
+        ) : null}
         <Text style={[styles.label, styles.gapTop]}>
           Note <Text style={styles.small}>(optional, everyone sees it)</Text>
         </Text>
@@ -582,7 +767,11 @@ const FillSheet: React.FC<{ team: MyTeam; game: TeamGame; onClose: () => void; o
         />
         {err ? <Text style={styles.err}>{err}</Text> : null}
         <Button label={saving ? 'Posting…' : 'Post sub request'} onPress={() => void post()} disabled={saving} />
-        <Text style={[styles.small, styles.gapTopSm]}>It shows on Discover and the map until it's filled.</Text>
+        <Text style={[styles.small, styles.gapTopSm]}>
+          {headStart !== '0' && regulars
+            ? `Your regulars get a notification and see it first. After ${headStart} minutes it shows on Discover and the map.`
+            : "It shows on Discover and the map until it's filled."}
+        </Text>
       </ScrollView>
     </SheetFrame>
   );
@@ -882,6 +1071,20 @@ const makeStyles = (c: ThemeColors) =>
     dayTop: { color: c.textMuted, fontSize: 12, fontWeight: '800' },
     dayNum: { color: c.text, fontSize: 18, fontWeight: '900' },
     dayTextOn: { color: BRAND_COLORS.navy },
+    offerBox: { marginTop: 12, borderRadius: 14, borderWidth: 2, borderColor: BRAND_COLORS.lime, padding: 12 },
+    offerTitle: { color: c.text, fontSize: 15, fontWeight: '800' },
+    inBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: BRAND_COLORS.lime },
+    inBtnText: { color: BRAND_COLORS.navy, fontSize: 14, fontWeight: '900' },
+    fullBadge: {
+      color: '#9A3412',
+      backgroundColor: '#FFEDD5',
+      fontSize: 12,
+      fontWeight: '900',
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      overflow: 'hidden',
+    },
     toast: { position: 'absolute', left: 24, right: 24, backgroundColor: BRAND_COLORS.navy, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16 },
     toastText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
   });

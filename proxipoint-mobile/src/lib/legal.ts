@@ -153,7 +153,8 @@ const PRIVACY: LegalDoc = {
         'Date of birth, to check you’re 16 or older. Other players never see it.',
         'Gender, if you give it (asked when you take a Women’s or Men’s spot), and phone number, if you add one. Neither is shown to other players.',
         'Profile and preferences: name, home city, the sports you play and your level, and your alert settings.',
-        `What you post or do: teams, sub requests, events, spots you take or drop, game check-ins, posts, comments, photos and ${GROUP.one} memberships.`,
+        `What you post or do: teams, sub requests, events, spots you take or drop, game RSVPs (In, Out, Maybe), waitlists you join, game check-ins, posts, comments, photos and ${GROUP.one} memberships.`,
+        'No-shows: a captain can mark that you said you’d play (or took a sub spot) and didn’t come. We email you when they do, and they can undo it for a week.',
         'Waivers you accept: which waiver and the exact text you saw, when, and from which device, browser and IP address.',
         'Messages you send to support.',
       ],
@@ -179,6 +180,7 @@ const PRIVACY: LegalDoc = {
       title: 'Collected automatically',
       points: [
         'Device and app details: device type, operating system, app version, language and crash reports.',
+        'If you allow notifications, your phone’s push token, so we can send the alerts you’ve chosen (like a spot opening up). Signing out on that phone stops them.',
         'Network details such as IP address, used for security, to stop abuse, and in waiver records.',
       ],
     },
@@ -196,6 +198,7 @@ const PRIVACY: LegalDoc = {
       title: 'Who we share it with',
       points: [
         'Captains: when you take a spot or join a team, the captain sees your name. They see your email only if you choose to share it with your team (never for players under 18; captains see the parent or guardian’s email instead).',
+        'Your record with a team: its captains see facts about you on that team (games played, games you answered, how many times you subbed for them, and no-shows a captain marked). You see your own. It’s facts only: SubLink doesn’t give anyone a score or rating, and captains of other teams don’t see it.',
         `Other players see what you make public: your name on posts and in public ${GROUP.many}, and teams and games you post.`,
         'Leagues, facilities and partners may get reports built from totals (for example, how many people looked for volleyball in Erie on Tuesdays). These never name or identify you.',
         `Service providers who run ${APP_NAME} for us, such as cloud hosting, email and map providers, under contracts that limit how they use it.`,

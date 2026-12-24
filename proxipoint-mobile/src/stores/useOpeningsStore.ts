@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { useWaiverStore } from './useWaiverStore';
-import { claimOpening, ClaimError, fetchLeagueSignups, fetchOpenings, fetchRecPickups } from '../services/sublinkApi';
+import { claimOpening, ClaimError, openingWaitlist, fetchLeagueSignups, fetchOpenings, fetchRecPickups } from '../services/sublinkApi';
 import { DEFAULT_OPENING_FILTERS, withClaim } from '../lib/sublinkOpenings';
 import { useAuthStore } from './useAuthStore';
 import type { ClaimErrorCode, LeagueSignup, OpeningFilterState, RecPickup, SportOpening } from '../types/sublink';
@@ -25,6 +25,8 @@ interface OpeningsState {
   resetFilters: () => void;
   /** Take a spot. Shows as taken at once; undone if the server says no. Resolves to null or why not. */
   claim: (id: string, acceptWaivers: string[]) => Promise<ClaimErrorCode | null>;
+  /** Join or leave a full opening's waitlist, or pass a spot offered to me (waitlist.go). */
+  waitlist: (id: string, action: 'join' | 'leave' | 'pass') => Promise<ClaimErrorCode | null>;
   /** Openings you saved (the card's Save button). Kept on this phone for now. */
   saved: Record<string, true>;
   loadSaved: () => Promise<void>;
@@ -101,6 +103,16 @@ export const useOpeningsStore = create<OpeningsState>((set, get) => ({
 
   setFilters: (patch) => set({ filters: { ...get().filters, ...patch } }),
   resetFilters: () => set({ filters: DEFAULT_OPENING_FILTERS }),
+
+  waitlist: async (id, action) => {
+    try {
+      const updated = await openingWaitlist(id, action, await tokenOrNull());
+      set((s) => ({ openings: s.openings.map((o) => (o.id === id ? updated : o)) }));
+      return null;
+    } catch (error) {
+      return error instanceof ClaimError ? error.code : 'unknown';
+    }
+  },
 
   claim: async (id, acceptWaivers) => {
     const before = get().openings.find((o) => o.id === id);

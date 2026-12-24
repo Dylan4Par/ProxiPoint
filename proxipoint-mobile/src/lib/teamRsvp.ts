@@ -43,6 +43,44 @@ export interface TeamGame {
   sub: { id: string; status: 'open' | 'filled'; spotsTotal: number; spotsFilled: number } | null;
   rsvp: RsvpCount | null;
   myRsvp: RsvpResponse | null;
+  /** The team limits In to players needed and the game is full (waitlist.go). */
+  full?: boolean;
+  waitlist?: { count: number; position: number; offerExpiresAt?: string | null } | null;
+}
+
+/** A member's facts on one team (regulars.go). Never a score. */
+export interface History {
+  games: number;
+  answered: number;
+  played: number;
+  noShows: number;
+  subbed: number;
+}
+
+/** "Played 5 of 6 · answered 6 · 1 no-show". */
+export function historyLine(h: History | null | undefined): string {
+  if (!h) return '';
+  if (!h.games && !h.subbed && !h.noShows) return 'No games yet';
+  const parts: string[] = [];
+  if (h.games) parts.push(`Played ${h.played} of ${h.games}`, `answered ${h.answered}`);
+  if (h.subbed) parts.push(`subbed ${h.subbed}`);
+  if (h.noShows) parts.push(`${h.noShows} ${h.noShows === 1 ? 'no-show' : 'no-shows'}`);
+  return parts.join(' · ');
+}
+
+/** A regular sub, or a past sub who could become one. */
+export interface Regular {
+  userId: string;
+  name: string;
+  subbed: number;
+  noShows: number;
+  minor?: boolean;
+}
+
+/** "subbed 3 times · 1 no-show", or that their game hasn't been played. */
+export function regularLine(r: Regular): string {
+  if (!r.subbed && !r.noShows) return 'took a spot, game not played yet';
+  return `subbed ${r.subbed} ${r.subbed === 1 ? 'time' : 'times'}` + (r.noShows ? ` · ${r.noShows} ${r.noShows === 1 ? 'no-show' : 'no-shows'}` : '');
 }
 
 export interface MyTeam {
@@ -58,6 +96,7 @@ export interface MyTeam {
   memberCount: number;
   playersNeeded: number | null;
   womenNeeded: number | null;
+  capInAtNeeded?: boolean;
 }
 
 export interface TeamsHome {

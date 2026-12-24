@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { claimNotificationSlot } from '../lib/notificationCooldown';
 import { formatDistanceIn, getUnits } from '../lib/units';
 import type { ProximityAlertEvent } from '../types/telemetry';
@@ -82,4 +83,61 @@ export async function notifyProximityBreach(alert: ProximityAlertEvent) {
   } catch (err) {
     console.warn('Proximity notification failed:', err);
   }
+}
+
+// ---- SubLink push notifications (the server's push.go) ----------------------------------------
+
+/**
+ * The Expo project this build belongs to (app.json's extra.eas.projectId, set by `eas init`).
+ * Without it the phone can't get a push token, and SubLink falls back to email.
+ */
+export function pushProjectId(): string | null {
+  const extra = Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined;
+  return extra?.eas?.projectId ?? (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId ?? null;
+}
+
+let lastPushToken: string | null = null;
+
+/** The token this phone last registered (to turn it off at sign-out). */
+export function registeredPushToken(): string | null {
+  return lastPushToken;
+}
+
+/**
+ * Gets this phone's Expo push token, if notifications are allowed and the build has an Expo
+ * project, and hands it to `send` (the server). Asks for nothing. Null when push isn't possible.
+ */
+export async function registerPushToken(send: (token: string, platform: 'ios' | 'android') => Promise<void>): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const projectId = pushProjectId();
+  if (!projectId || !(await notificationsAllowed())) return null;
+  try {
+    await ensureNotificationHandler();
+    const Notifications = await loadNotifications();
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Spots and teams',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+      });
+    }
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    await send(token, Platform.OS === 'ios' ? 'ios' : 'android');
+    lastPushToken = token;
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+/** Calls `onTap` with each tapped notification's data, including the one that opened the app. */
+export async function onNotificationTap(onTap: (data: Record<string, unknown>) => void): Promise<() => void> {
+  if (Platform.OS === 'web') return () => undefined;
+  const Notifications = await loadNotifications();
+  const last = await Notifications.getLastNotificationResponseAsync().catch(() => null);
+  if (last) onTap((last.notification.request.content.data ?? {}) as Record<string, unknown>);
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+    onTap((r.notification.request.content.data ?? {}) as Record<string, unknown>);
+  });
+  return () => sub.remove();
 }

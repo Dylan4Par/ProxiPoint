@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import type { AccountDetails } from '../lib/accountDetails';
-import type { RsvpResponse, TeamsHome } from '../lib/teamRsvp';
+import type { History, Regular, RsvpResponse, TeamsHome } from '../lib/teamRsvp';
 import type {
   ClaimErrorCode,
   ClaimResponse,
@@ -108,6 +108,28 @@ export async function claimOpening(id: string, acceptWaivers: string[], token: s
   return body.opening;
 }
 
+/**
+ * The waitlist on a full opening (waitlist.go): join, leave, or pass a spot offered to me. Each
+ * answers the opening as it now stands.
+ */
+export async function openingWaitlist(id: string, action: 'join' | 'leave' | 'pass', token: string | null): Promise<SportOpening> {
+  if (!token) throw new ClaimError('not_signed_in');
+  const path = action === 'pass' ? 'offer/pass' : 'waitlist';
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/v1/sublink/openings/${encodeURIComponent(id)}/${path}`, {
+      method: action === 'leave' ? 'DELETE' : 'POST',
+      headers: headers(token, true),
+      body: '{}',
+    });
+  } catch {
+    throw new ClaimError('network');
+  }
+  const body = (await response.json().catch(() => ({}))) as Partial<ClaimResponse> & { error?: ClaimErrorCode; message?: string };
+  if (!response.ok || !body.opening) throw new ClaimError(body.error ?? 'unknown', body.message ?? `waitlist: ${response.status}`);
+  return body.opening;
+}
+
 /** Words for a claim that didn't go through. */
 export function claimErrorMessage(code: ClaimErrorCode): string {
   switch (code) {
@@ -140,6 +162,18 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return 'This spot is for players 18 and over.';
     case 'adults_only_action':
       return 'Posting and starting teams is for players 18 and over.';
+    case 'head_start':
+      return "The team's regular subs get first dibs on this one for now. Check back soon.";
+    case 'open':
+      return "There's a spot open. Take it now.";
+    case 'closed':
+      return 'This one is closed.';
+    case 'already_in':
+      return "You're already in.";
+    case 'cannot_rejoin':
+      return "You left this one, so you can't take it again.";
+    case 'not_waiting':
+      return "You're not on this waitlist.";
     case 'network':
       return "Couldn't reach SubLink. Check your connection and try again.";
     default:
@@ -379,7 +413,7 @@ export async function addSeason(
 export async function postTeamSub(
   teamId: string,
   gameId: string,
-  body: { spots: number; gender: 'any' | 'female' | 'male'; level: 'rec' | 'intermediate' | 'comp'; note: string; place: PlaceResult },
+  body: { spots: number; gender: 'any' | 'female' | 'male'; level: 'rec' | 'intermediate' | 'comp'; note: string; place: PlaceResult; headStartMin?: number },
   token: string | null,
 ): Promise<void> {
   const { place, ...rest } = body;
@@ -392,4 +426,62 @@ export async function postTeamSub(
       place: { venueId: place.venueId ?? '', name: place.name, address: place.address, lat: place.lat, lng: place.lng },
     }),
   });
+}
+
+// ---- Push tokens (the server's push.go) --------------------------------------------------------
+
+/** PUT /api/v1/sublink/me/push-token: this phone gets SubLink's notifications for this account. */
+export async function savePushToken(pushToken: string, platform: 'ios' | 'android', token: string | null): Promise<void> {
+  if (!token) return;
+  const response = await fetch(`${API_URL}/api/v1/sublink/me/push-token`, {
+    method: 'PUT',
+    headers: headers(token, true),
+    body: JSON.stringify({ token: pushToken, platform }),
+  });
+  if (!response.ok && response.status !== 404) throw new Error(`push token: ${response.status}`);
+}
+
+/** DELETE /api/v1/sublink/me/push-token: signing out on this phone. */
+export async function dropPushToken(pushToken: string, token: string | null): Promise<void> {
+  if (!token) return;
+  await fetch(`${API_URL}/api/v1/sublink/me/push-token`, {
+    method: 'DELETE',
+    headers: headers(token, true),
+    body: JSON.stringify({ token: pushToken }),
+  }).catch(() => undefined);
+}
+
+// ---- Teams Phase 2: game waitlists, records, regulars ------------------------------------------
+
+/** A full team game's waitlist: join, leave, pass an offer, or take it (answers In). */
+export async function gameWaitlist(teamId: string, gameId: string, action: 'join' | 'leave' | 'pass' | 'accept', token: string | null): Promise<void> {
+  const base = `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/games/${encodeURIComponent(gameId)}`;
+  const path = action === 'pass' ? '/offer/pass' : action === 'accept' ? '/offer/accept' : '/waitlist';
+  await teamsCall(base + path, token, { method: action === 'leave' ? 'DELETE' : 'POST', body: '{}' });
+}
+
+/** GET /teams/:id members with records: captains get everyone's, a player their own. */
+export async function fetchTeamRecords(teamId: string, token: string | null): Promise<Array<{ userId: string; name: string; isMe: boolean; history?: History }>> {
+  const out = await teamsCall<{ members?: Array<{ userId: string; name: string; isMe: boolean; history?: History }> }>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}`,
+    token,
+  );
+  return out.members ?? [];
+}
+
+/** Captains: the team's regular subs and past subs to add. */
+export async function fetchRegulars(teamId: string, token: string | null): Promise<{ regulars: Regular[]; pastSubs: Regular[] }> {
+  const out = await teamsCall<{ regulars?: Regular[]; pastSubs?: Regular[] }>(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/regulars`, token);
+  return { regulars: out.regulars ?? [], pastSubs: out.pastSubs ?? [] };
+}
+
+/** Captains: add a past sub as a regular, or remove one. Answers the new lists. */
+export async function changeRegular(teamId: string, userId: string, add: boolean, token: string | null): Promise<{ regulars: Regular[]; pastSubs: Regular[] }> {
+  const base = `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/regulars`;
+  const out = await teamsCall<{ regulars?: Regular[]; pastSubs?: Regular[] }>(
+    add ? base : `${base}/${encodeURIComponent(userId)}`,
+    token,
+    add ? { method: 'POST', body: JSON.stringify({ userId }) } : { method: 'DELETE' },
+  );
+  return { regulars: out.regulars ?? [], pastSubs: out.pastSubs ?? [] };
 }

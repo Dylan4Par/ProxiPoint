@@ -38,6 +38,8 @@ import { SubLinkDiscoverScreen } from './SubLinkDiscoverScreen';
 import { SubLinkMapScreen } from './SubLinkMapScreen';
 import { SubLinkProfileScreen } from './SubLinkProfileScreen';
 import { SubLinkTeamsScreen } from './SubLinkTeamsScreen';
+import { useSubLinkPush } from '../components/sublink/useSubLinkPush';
+import { usePushTargetStore } from '../stores/usePushTargetStore';
 import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
@@ -89,6 +91,13 @@ export const DiscoverScreen: React.FC = () => {
   useRemoteEvents(); // upcoming events from the backend (EXPO_PUBLIC_EVENTS_URL)
   // Opens on the Discover feed; the map lives on Explore Map.
   const [tab, setTab] = useState<ScreenTab>('discover');
+  // SubLink: push registration, and a tapped notification's screen (Discover's join sheet or Teams).
+  useSubLinkPush();
+  const pushTarget = usePushTargetStore((s) => s.target);
+  useEffect(() => {
+    if (!pushTarget || !FEATURES.sublinkDiscover) return;
+    setTab(pushTarget.kind === 'team' ? 'channels' : 'discover');
+  }, [pushTarget]);
   // Profile tab: the profile itself, or My Drops opened from it.
   // Profile tab: the profile itself, or a page opened from it (My Drops, alerts, My Series).
   const [profileView, setProfileView] = useState<'main' | 'drops' | 'alerts' | 'series' | 'insights'>('main');
