@@ -173,7 +173,10 @@ export function isLive(o: SportOpening, now: number): boolean {
 
 export function isUrgent(o: SportOpening, now: number): boolean {
   const t = startMs(o);
-  return o.opening_type === 'urgent_sub' && stillShown(o) && t > now && t - now <= DAY;
+  if (!stillShown(o) || t <= now) return false;
+  // A captain's urgent boost (Pro) counts as urgent while it lasts, whatever the start time.
+  if (o.boosted_until && Date.parse(o.boosted_until) > now) return true;
+  return o.opening_type === 'urgent_sub' && t - now <= DAY;
 }
 
 /** Pickup runs and tryouts/clinics: joined by anyone until full ("Join (6/12)"). */

@@ -47,6 +47,8 @@ import { DetailsFields } from '../components/sublink/DetailsFields';
 import { birthDateLabel, isMinor, looksLikeEmail, oldEnough } from '../lib/accountDetails';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SkillTier } from '../types/sublink';
+import { fetchPlan, type PlanView } from '../services/sublinkApi';
+import { useAuthStore } from '../stores/useAuthStore';
 
 interface Props {
   profile: MyProfile;
@@ -95,9 +97,12 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const [editingSport, setEditingSport] = useState<PlayerSport | null>(null);
   const [pushOk, setPushOk] = useState<boolean | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  // Your plan (plans.go). Shown here; bought and managed on sublink.team, not in the app.
+  const [plan, setPlan] = useState<PlanView | null>(null);
 
   useEffect(() => {
     void load();
+    void (async () => setPlan(await fetchPlan(await useAuthStore.getState().accessToken().catch(() => null))))();
   }, [load]);
 
   // Phone notification permission: check now and whenever the app comes back (from Settings).
@@ -223,6 +228,21 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
               : 'Only you see your sports and levels. Captains see your name when you take a spot.'}
           </Text>
         </View>
+
+        {plan ? (
+          <View style={styles.card} testID="plan-card">
+            <View style={styles.headRow}>
+              <Text style={styles.cardTitle}>{plan.plan === 'pro' ? 'SubLink Pro' : 'Your plan: Free'}</Text>
+            </View>
+            <Text style={styles.pushText}>
+              {`Holding ${plan.usage.claims} of ${plan.limits.claims} spots · ${plan.usage.requests} of ${plan.limits.requests} sub requests open · ${plan.usage.teams} of ${plan.limits.teams} teams`}
+              {plan.plan === 'pro' && plan.limits.boostsPerMonth ? ` · ${plan.limits.boostsPerMonth - plan.usage.boosts} boosts left this month` : ''}
+            </Text>
+            <Text style={styles.hint}>
+              {plan.plansOn ? 'See plans and manage yours at sublink.team/plan.' : 'Launch special: everyone gets Pro’s limits for now. Plans are at sublink.team/plan.'}
+            </Text>
+          </View>
+        ) : null}
 
         {/* 2. Sub & Game Alerts */}
         <View style={styles.card}>
