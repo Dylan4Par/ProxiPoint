@@ -162,7 +162,8 @@ AuthField.displayName = 'AuthField';
 export const AuthButton: React.FC<{
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'text';
+  /** strong: dark filled (Welcome's Get started); outline: dark outline (Welcome's Sign in). */
+  kind?: 'primary' | 'secondary' | 'text' | 'strong' | 'outline';
   disabled?: boolean;
   busy?: boolean;
   testID?: string;
@@ -173,7 +174,15 @@ export const AuthButton: React.FC<{
   return (
     <TouchableOpacity
       style={[
-        kind === 'primary' ? styles.primary : kind === 'secondary' ? styles.secondary : styles.textBtn,
+        kind === 'primary'
+          ? styles.primary
+          : kind === 'secondary'
+            ? styles.secondary
+            : kind === 'strong'
+              ? styles.strong
+              : kind === 'outline'
+                ? styles.outline
+                : styles.textBtn,
         off && kind !== 'text' && styles.btnOff,
       ]}
       onPress={onPress}
@@ -183,9 +192,19 @@ export const AuthButton: React.FC<{
       testID={testID}
     >
       {busy ? (
-        <ActivityIndicator color={kind === 'primary' ? c.onAccent : c.accent} />
+        <ActivityIndicator color={kind === 'primary' ? c.onAccent : kind === 'strong' ? c.base : c.accent} />
       ) : (
-        <Text style={kind === 'primary' ? styles.primaryText : kind === 'secondary' ? styles.secondaryText : styles.textBtnText}>
+        <Text
+          style={
+            kind === 'primary'
+              ? styles.primaryText
+              : kind === 'strong'
+                ? styles.strongText
+                : kind === 'secondary' || kind === 'outline'
+                  ? styles.secondaryText
+                  : styles.textBtnText
+          }
+        >
           {label}
         </Text>
       )}
@@ -251,6 +270,17 @@ export const createStyles = (c: ThemeColors) =>
       justifyContent: 'center',
     },
     secondaryText: { color: c.text, fontSize: 16, fontWeight: '700' },
+    // The app's darkest ink as the fill (navy-black in light mode, near-white in dark mode).
+    strong: { height: 56, borderRadius: 28, backgroundColor: c.text, alignItems: 'center', justifyContent: 'center' },
+    strongText: { color: c.base, fontSize: 17, fontWeight: '800' },
+    outline: {
+      height: 56,
+      borderRadius: 28,
+      borderWidth: 1.5,
+      borderColor: c.text,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     textBtn: { paddingVertical: 10, alignItems: 'center' },
     textBtnText: { color: c.accent, fontSize: 14, fontWeight: '700' },
     btnOff: { opacity: 0.45 },

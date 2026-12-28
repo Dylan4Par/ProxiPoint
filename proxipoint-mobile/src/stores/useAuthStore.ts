@@ -54,6 +54,18 @@ interface AuthState {
   clock: StoredClock | null;
   /** Why the app signed someone out on its own (60 days away, a year on this phone), for Welcome. */
   notice: string | null;
+  /** Signed out but looking around ("Explore open games & rosters first"): Discover and the map. */
+  browsing: boolean;
+  /** Set while a browsing guest is asked to sign in (why, e.g. "to take this spot"). */
+  signInAsk: string | null;
+  /** Which page the sign-in screens open on when a guest leaves browsing. */
+  authStart: 'welcome' | 'signUp' | 'signIn';
+  browse: () => void;
+  /** A browsing guest tried something that needs an account: ask them. True if they're a guest. */
+  askToSignIn: (why: string) => boolean;
+  closeSignInAsk: () => void;
+  /** Leave browsing for sign up or sign in. */
+  stopBrowsing: (page: 'welcome' | 'signUp' | 'signIn') => void;
   /** Read the saved session (once, at launch). */
   hydrate: () => Promise<void>;
   /** After sign-up or sign-in. */
@@ -104,6 +116,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   seed: null,
   clock: null,
   notice: null,
+  browsing: false,
+  signInAsk: null,
+  authStart: 'welcome',
+
+  browse: () => set({ browsing: true, signInAsk: null }),
+  askToSignIn: (why) => {
+    if (get().status === 'signedIn') return false;
+    set({ signInAsk: why });
+    return true;
+  },
+  closeSignInAsk: () => set({ signInAsk: null }),
+  stopBrowsing: (page) => set({ browsing: false, signInAsk: null, authStart: page }),
 
   hydrate: async () => {
     const [session, seed, savedClock] = await Promise.all([
@@ -152,7 +176,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session)),
       AsyncStorage.setItem(CLOCK_KEY, JSON.stringify(clock)),
     ]).catch(() => undefined);
-    set({ session, clock, notice: null, status: statusFor(session) });
+    set({ session, clock, notice: null, browsing: false, signInAsk: null, status: statusFor(session) });
   },
 
   finishOnboarding: async (profile, avatarUri = null) => {

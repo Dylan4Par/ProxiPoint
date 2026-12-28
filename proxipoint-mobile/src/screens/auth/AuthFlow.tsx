@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Check, Lock, MapPin, MessagesSquare } from 'lucide-react-native';
+import { Check, Handshake, Shirt, Trophy } from 'lucide-react-native';
 import { AppLogo } from '../../components/brand/AppLogo';
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../components/auth/AuthParts';
 import { LegalDocModal } from '../../components/auth/LegalDocModal';
@@ -17,7 +17,6 @@ import { AuthError as ApiError, requestPasswordReset, signIn, signUp, usingLocal
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import { OnboardingScreen } from './OnboardingScreen';
-import { GROUP } from '../../lib/brand';
 
 /**
  * Everything before Discover: welcome, sign up, sign in, password reset, then onboarding for new
@@ -39,7 +38,9 @@ function strengthColor(strength: PasswordStrength, c: ThemeColors): string {
 
 export const AuthFlow: React.FC = () => {
   const status = useAuthStore((s) => s.status);
-  const [page, setPage] = useState<Page>('welcome');
+  // A guest who was browsing comes back on the page they picked (sign up or sign in).
+  const [page, setPage] = useState<Page>(() => useAuthStore.getState().authStart);
+  const browse = useAuthStore((s) => s.browse);
   // Carried between sign-in, sign-up and reset so people don't retype it.
   const [email, setEmail] = useState('');
 
@@ -67,21 +68,21 @@ export const AuthFlow: React.FC = () => {
       />
     );
   if (page === 'forgot') return <ForgotPage email={email} onEmail={setEmail} onBack={() => setPage('signIn')} />;
-  return <WelcomePage onSignUp={() => setPage('signUp')} onSignIn={() => setPage('signIn')} />;
+  return <WelcomePage onSignUp={() => setPage('signUp')} onSignIn={() => setPage('signIn')} onBrowse={browse} />;
 };
 
 // ---- Welcome --------------------------------------------------------------------------------
 
 const VALUE_LINES = [
-  { Icon: MapPin, title: 'Discover & Host', text: 'Events pinned to real places around you' },
-  { Icon: MessagesSquare, title: `Local ${GROUP.Many}`, text: 'Connect with your town, crew, and shared scenes' },
-  { Icon: Lock, title: 'Complete Control', text: 'You decide what’s shared and who sees it' },
+  { Icon: Handshake, title: 'The All-in-One Sports Network', text: 'Connect leagues, pickup groups, and free agents on a single map.' },
+  { Icon: Shirt, title: 'Never Play Short-Handed', text: 'Teams post open spots; available players sub in instantly.' },
+  { Icon: Trophy, title: 'Find Your Next Game', text: 'Discover pickup runs, local leagues, and competitive matches near you.' },
 ];
 
 /** Welcome subtitle: one shade stronger than the usual muted text, for bright screens. */
 const TAGLINE_COLOR = { light: '#475569', dark: '#cbd5e1' } as const;
 
-const WelcomePage: React.FC<{ onSignUp: () => void; onSignIn: () => void }> = ({ onSignUp, onSignIn }) => {
+const WelcomePage: React.FC<{ onSignUp: () => void; onSignIn: () => void; onBrowse: () => void }> = ({ onSignUp, onSignIn, onBrowse }) => {
   const styles = useThemedStyles(createStyles);
   const { colors: c, mode } = useTheme();
   // Set when the app signed someone out on its own (60 days away, or a year on this phone).
@@ -91,8 +92,12 @@ const WelcomePage: React.FC<{ onSignUp: () => void; onSignIn: () => void }> = ({
       testID="auth-welcome"
       footer={
         <View style={styles.welcomeButtons}>
-          <AuthButton label="Create account" onPress={onSignUp} testID="welcome-sign-up" />
-          <AuthButton label="Sign in" kind="secondary" onPress={onSignIn} testID="welcome-sign-in" />
+          <AuthButton label="Get started" kind="strong" onPress={onSignUp} testID="welcome-sign-up" />
+          <AuthButton label="Sign in" kind="outline" onPress={onSignIn} testID="welcome-sign-in" />
+          {/* Look around first: Discover and the map without an account. */}
+          <TouchableOpacity onPress={onBrowse} hitSlop={8} style={styles.browse} accessibilityRole="button" testID="welcome-browse">
+            <Text style={styles.browseText}>{'Explore open games & rosters first'}</Text>
+          </TouchableOpacity>
         </View>
       }
     >
@@ -104,11 +109,14 @@ const WelcomePage: React.FC<{ onSignUp: () => void; onSignIn: () => void }> = ({
       <View style={styles.hero}>
         {/* The logo carries the app's name, so there's no separate wordmark. */}
         <AppLogo size={150} variant={mode === 'light' ? 'tile' : 'transparent'} />
+        <Text style={styles.headline} accessibilityRole="header" textBreakStrategy="balanced">
+          Where teams find players, and players find games.
+        </Text>
         <Text
           style={[styles.tagline, { color: mode === 'light' ? TAGLINE_COLOR.light : TAGLINE_COLOR.dark }]}
           textBreakStrategy="balanced"
         >
-          See what’s happening around you, right now.
+          The ultimate sports network for local rosters, pickup runs, and last-minute subs.
         </Text>
       </View>
       <View style={styles.values}>
@@ -441,10 +449,11 @@ const ForgotPage: React.FC<{ email: string; onEmail: (email: string) => void; on
 
 const createStyles = (c: ThemeColors) =>
   StyleSheet.create({
-    hero: { alignItems: 'center', marginTop: 40, gap: 10 },
-    tagline: { color: c.textMuted, fontSize: 16, textAlign: 'center', lineHeight: 22, maxWidth: 280 },
+    hero: { alignItems: 'center', marginTop: 24, gap: 10 },
+    headline: { color: c.text, fontSize: 26, fontWeight: '800', lineHeight: 32, textAlign: 'center', maxWidth: 340, marginTop: 14 },
+    tagline: { color: c.textMuted, fontSize: 16, textAlign: 'center', lineHeight: 22, maxWidth: 320 },
     // Capped width and centered, so lines wrap evenly on wider phones instead of running long.
-    values: { marginTop: 40, gap: 28, width: '100%', maxWidth: 330, alignSelf: 'center' },
+    values: { marginTop: 32, gap: 22, width: '100%', maxWidth: 330, alignSelf: 'center' },
     valueRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     valueIcon: {
       width: 46,
@@ -457,7 +466,9 @@ const createStyles = (c: ThemeColors) =>
     valueCopy: { flex: 1, gap: 2 },
     valueTitle: { color: c.text, fontSize: 16, fontWeight: '800', lineHeight: 21 },
     valueText: { color: c.textSecondary, fontSize: 14.5, lineHeight: 20 },
-    welcomeButtons: { gap: 10, marginBottom: 6 },
+    welcomeButtons: { gap: 12, marginBottom: 6 },
+    browse: { alignSelf: 'center', paddingVertical: 8 },
+    browseText: { color: c.textSecondary, fontSize: 15, fontWeight: '600', textDecorationLine: 'underline' },
     formButtons: { gap: 2 },
     checks: { marginTop: 10, gap: 6 },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

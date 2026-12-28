@@ -91,6 +91,9 @@ export const DiscoverScreen: React.FC = () => {
   useRemoteEvents(); // upcoming events from the backend (EXPO_PUBLIC_EVENTS_URL)
   // Opens on the Discover feed; the map lives on Explore Map.
   const [tab, setTab] = useState<ScreenTab>('discover');
+  // A guest looking around (no account): Discover and the map only.
+  const guest = useAuthStore((s) => s.status !== 'signedIn');
+  const askToSignIn = useAuthStore((s) => s.askToSignIn);
   // SubLink: push registration, and a tapped notification's screen (Discover's join sheet or Teams).
   useSubLinkPush();
   const pushTarget = usePushTargetStore((s) => s.target);
@@ -524,6 +527,9 @@ export const DiscoverScreen: React.FC = () => {
   };
 
   const goTo = (next: ScreenTab) => {
+    // Guests stay on Discover and the map; Teams and Profile need an account.
+    if (guest && next === 'channels' && askToSignIn('Sign up to join teams, see your schedule and RSVP to games.')) return;
+    if (guest && next === 'profile' && askToSignIn('Sign up to set your sports, get alerts for open spots, and keep your profile.')) return;
     setDetailId(null);
     setHostHandle(null);
     setVenueTarget(null);
@@ -1162,6 +1168,7 @@ export const DiscoverScreen: React.FC = () => {
         unreadCount={tab === 'profile' && profileView === 'alerts' ? 0 : unread}
         dropActive={dropOpen || createChooser || createNew || createEvent}
         onDrop={() => {
+          if (guest && askToSignIn('Sign up to post a pickup run, find a sub, or start a team.')) return;
           if (FEATURES.sublinkDiscover) {
             setCreateNew((open) => !open);
             return;
