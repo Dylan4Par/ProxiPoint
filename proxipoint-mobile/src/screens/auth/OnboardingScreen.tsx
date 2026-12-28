@@ -4,7 +4,7 @@ import { Bell, Camera, Check, CircleX, LocateFixed, MapPin, Search, UserRound, X
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../components/auth/AuthParts';
 import { CircleCropHost } from '../../components/common/CircleCropHost';
 import { PhotoPolicyHost } from '../../components/safety/PhotoPolicyHost';
-import { SportIcon } from '../../components/sublink/SportIcon';
+import { SportBall } from '../../components/sublink/SportBall';
 import { TravelSlider } from '../../components/auth/TravelSlider';
 import { cityFromAddress } from '../../lib/cityFromAddress';
 import {
@@ -632,7 +632,7 @@ const SportsStep: React.FC<{ selected: string[]; onToggle: (sport: string) => vo
               accessibilityState={{ checked: on, disabled: full && !on }}
               testID={`onboarding-sport-${id}`}
             >
-              <SportIcon sport={id} size={18} color={on ? c.accent : c.textSecondary} cut={on ? c.accentTint : c.surface} />
+              <SportBall sport={id} size={22} cut={on ? c.accentTint : c.surface} />
               <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
             </TouchableOpacity>
           );
