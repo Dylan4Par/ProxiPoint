@@ -5,6 +5,8 @@ import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../com
 import { CircleCropHost } from '../../components/common/CircleCropHost';
 import { PhotoPolicyHost } from '../../components/safety/PhotoPolicyHost';
 import { SportIcon } from '../../components/sublink/SportIcon';
+import { TravelSlider } from '../../components/auth/TravelSlider';
+import { cityFromAddress } from '../../lib/cityFromAddress';
 import {
   ONBOARDING_STEPS,
   authErrorMessage,
@@ -19,7 +21,7 @@ import { pickCoverPhoto } from '../../lib/coverPhoto';
 import { cityAt, cityLabel, currentPosition, findCity, suggestCities, type CityPlace } from '../../lib/places';
 import { SPORT_PILLS } from '../../lib/sublinkOpenings';
 import { AuthError as ApiError, handleAvailable } from '../../services/authApi';
-import { savePlayerPrefs } from '../../services/sublinkApi';
+import { savePlayerPrefs, searchPlaces } from '../../services/sublinkApi';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { usePlayerPrefsStore } from '../../stores/usePlayerPrefsStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
@@ -29,9 +31,22 @@ import { APP_NAME } from '../../lib/brand';
 const SPORT_CHOICES = SPORT_PILLS.filter((p) => p.id !== 'all') as Array<{ id: string; label: string }>;
 /** The server keeps up to 12 sports per player. */
 const SPORT_LIMIT = 12;
-const MILE = 1609.34;
-/** "How far will you travel?" in miles (the server allows up to 80 km, so 50 mi is sent as 80 km). */
-const TRAVEL_MILES = [5, 15, 25, 50];
+const MILE = 1609.34; // 50 mi is sent as 80 km, the most the server allows
+
+/**
+ * A city or ZIP the phone's geocoder couldn't find (the Android emulator, and some phones, have
+ * none): ask the server's map search instead and read the town and state from the address.
+ */
+async function findCityOnline(text: string): Promise<CityPlace | null> {
+  const token = await useAuthStore.getState().accessToken().catch(() => null);
+  if (!token) return null;
+  const found = await searchPlaces(text, token).catch(() => []);
+  for (const place of found.filter((p) => p.source === 'osm')) {
+    const city = cityFromAddress(place.address);
+    if (city) return { ...city, latitude: place.lat, longitude: place.lng };
+  }
+  return null;
+}
 /** Shown under the search box before typing: the launch area first. */
 const POPULAR_CITIES = ['Denver', 'Boulder', 'Erie', 'Westminster', 'Lafayette', 'Thornton', 'Fort Collins', 'Colorado Springs'];
 
@@ -465,6 +480,12 @@ const HomeStep: React.FC<{
     ? suggestCities(text, 6)
     : POPULAR_CITIES.map((name) => suggestCities(name, 1)[0]).filter((p): p is CityPlace => !!p);
 
+  // A whole ZIP: look it up right away (no need to press Search).
+  const searchRef = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    if (/^\d{5}$/.test(text)) void searchRef.current();
+  }, [text]);
+
   const choose = (place: CityPlace) => {
     onPick(place);
     setQuery('');
@@ -480,11 +501,12 @@ const HomeStep: React.FC<{
     if (quick && quick.name.toLowerCase() === text.toLowerCase().replace(/,.*$/, '')) return choose(quick);
     setSearching(true);
     setNotFound(null);
-    const found = await findCity(text);
+    const found = (await findCity(text)) ?? (await findCityOnline(text));
     setSearching(false);
     if (found) choose(found);
-    else setNotFound(`Couldn’t find “${text}”. Try adding the state, e.g. “Moab, UT”.`);
+    else setNotFound(`Couldn’t find “${text}”. Try the city name, e.g. “Erie, CO”.`);
   };
+  searchRef.current = search;
 
   return (
     <View>
@@ -581,23 +603,7 @@ const HomeStep: React.FC<{
       )}
       {locateError ? <Text style={styles.avatarError}>{locateError}</Text> : null}
       <Text style={styles.section}>HOW FAR WILL YOU TRAVEL?</Text>
-      <View style={styles.travelRow} accessibilityRole="radiogroup">
-        {TRAVEL_MILES.map((m) => {
-          const on = m === miles;
-          return (
-            <TouchableOpacity
-              key={m}
-              style={[styles.travel, on && styles.travelOn]}
-              onPress={() => onMiles(m)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              testID={`onboarding-travel-${m}`}
-            >
-              <Text style={[styles.travelText, on && styles.travelTextOn]}>{m} mi</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <TravelSlider miles={miles} onChange={onMiles} testID="onboarding-travel" />
     </View>
   );
 };
@@ -805,20 +811,6 @@ const createStyles = (c: ThemeColors) =>
     },
     locateText: { color: c.accent, fontSize: 16, fontWeight: '700' },
     section: { color: c.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8, marginTop: 28, marginBottom: 10 },
-    travelRow: { flexDirection: 'row', gap: 8 },
-    travel: {
-      flex: 1,
-      height: 46,
-      borderRadius: 23,
-      borderWidth: 1,
-      borderColor: c.borderStrong,
-      backgroundColor: c.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    travelOn: { borderColor: c.accent, backgroundColor: c.accent },
-    travelText: { color: c.text, fontSize: 15, fontWeight: '700' },
-    travelTextOn: { color: c.onAccent },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chip: {
       flexDirection: 'row',
