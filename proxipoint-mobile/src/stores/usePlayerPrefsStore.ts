@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { DEFAULT_PLAYER_PREFS, type AlertWindow, type PlayerPrefs, type PlayerSport } from '../lib/playerPrefs';
 import type { OpeningType } from '../types/sublink';
+import { fetchPlayerPrefs, savePlayerPrefs } from '../services/sublinkApi';
+import { useAuthStore } from './useAuthStore';
 
 /** Where the settings are kept on the phone until the server stores them (migration 031). */
 const KEY = 'sublink.playerPrefs.v1';
@@ -22,12 +24,29 @@ interface State {
 
 /**
  * Your SubLink profile settings: who sees your profile, your sub and game alerts, and your sports.
- * Kept on the phone for now; sent to the server (PUT /api/v1/sublink/me/prefs) once that exists.
+ * Kept on the phone and on the server (GET/PUT /api/v1/sublink/me/prefs, the same settings
+ * sublink.team/me edits), which uses them to alert you about matching sub spots. Changes go up a
+ * moment after the last tap; when signed in, opening the app takes the server's copy.
  */
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+const pushSoon = (prefs: PlayerPrefs) => {
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    const auth = useAuthStore.getState();
+    if (auth.status !== 'signedIn') return;
+    void auth
+      .accessToken()
+      .then((token) => (token ? savePlayerPrefs(token, prefs) : false))
+      .catch(() => false);
+  }, 800);
+};
+
 export const usePlayerPrefsStore = create<State>((set, get) => {
   const save = (prefs: PlayerPrefs) => {
     set({ prefs });
     void AsyncStorage.setItem(KEY, JSON.stringify(prefs)).catch(() => undefined);
+    pushSoon(prefs);
   };
   return {
     prefs: DEFAULT_PLAYER_PREFS,
@@ -44,6 +63,24 @@ export const usePlayerPrefsStore = create<State>((set, get) => {
         // Unreadable: start from the defaults.
       }
       set({ loaded: true });
+      // The server's copy wins when it has your sports (it's what alerts use, and the website edits
+      // it); if it has none yet but the phone does, send the phone's up.
+      const auth = useAuthStore.getState();
+      if (auth.status !== 'signedIn') return;
+      const token = await auth.accessToken().catch(() => null);
+      const server = token ? await fetchPlayerPrefs(token) : null;
+      if (!server) return;
+      if (server.sports.length || !get().prefs.sports.length) {
+        const prefs: PlayerPrefs = {
+          ...DEFAULT_PLAYER_PREFS,
+          ...server,
+          windows: server.windows.map((w, i) => ({ ...w, id: w.id ?? `s${i}` })),
+        };
+        set({ prefs });
+        void AsyncStorage.setItem(KEY, JSON.stringify(prefs)).catch(() => undefined);
+      } else {
+        pushSoon(get().prefs);
+      }
     },
 
     update: (patch) => save({ ...get().prefs, ...patch }),
@@ -74,4 +111,18 @@ export const usePlayerPrefsStore = create<State>((set, get) => {
 
     removeSport: (sport) => save({ ...get().prefs, sports: get().prefs.sports.filter((s) => s.sport !== sport) }),
   };
+});
+
+// Another account on this phone (sign out, then sign in or sign up as someone else): start from
+// the defaults and let the next load take that account's settings from the server, so one
+// account's sports never carry over to the next.
+useAuthStore.subscribe((now, before) => {
+  const was = before.session?.account.userId ?? null;
+  const is = now.session?.account.userId ?? null;
+  if (was === is) return;
+  if (was === null && is !== null && !usePlayerPrefsStore.getState().loaded) return; // first sign-in on open
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = null;
+  usePlayerPrefsStore.setState({ prefs: DEFAULT_PLAYER_PREFS, loaded: false });
+  void AsyncStorage.removeItem(KEY).catch(() => undefined);
 });

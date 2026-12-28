@@ -1,33 +1,51 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { Bell, Camera, Check, LocateFixed, MapPin, X } from 'lucide-react-native';
+import { Bell, Camera, Check, LocateFixed, MapPin, Search, UserRound, X } from 'lucide-react-native';
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../components/auth/AuthParts';
 import { CircleCropHost } from '../../components/common/CircleCropHost';
 import { CityPickerSheet } from '../../components/discovery/CityPicker';
 import { PhotoPolicyHost } from '../../components/safety/PhotoPolicyHost';
+import { SportIcon } from '../../components/sublink/SportIcon';
 import {
   ONBOARDING_STEPS,
-  STARTER_INTERESTS,
   authErrorMessage,
   cleanDisplayName,
   cleanHandle,
   handleProblem,
   isValidDisplayName,
   suggestHandle,
-  toggleInterest,
   type OnboardingStep,
 } from '../../lib/authForm';
 import { pickCoverPhoto } from '../../lib/coverPhoto';
-import { INTEREST_TAG_LIMIT } from '../../lib/myProfile';
-import { cityLabel, type CityPlace } from '../../lib/places';
+import { cityAt, cityLabel, currentPosition, type CityPlace } from '../../lib/places';
+import { SPORT_PILLS } from '../../lib/sublinkOpenings';
 import { AuthError as ApiError, handleAvailable } from '../../services/authApi';
+import { savePlayerPrefs } from '../../services/sublinkApi';
 import { useAuthStore } from '../../stores/useAuthStore';
+import { usePlayerPrefsStore } from '../../stores/usePlayerPrefsStore';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
-import { APP_NAME, GROUP } from '../../lib/brand';
+import { APP_NAME } from '../../lib/brand';
+
+/** The sports offered on "What sports do you play?", in Discover's order. */
+const SPORT_CHOICES = SPORT_PILLS.filter((p) => p.id !== 'all') as Array<{ id: string; label: string }>;
+/** The server keeps up to 12 sports per player. */
+const SPORT_LIMIT = 12;
+const MILE = 1609.34;
+/** "How far will you travel?" in miles (the server allows up to 80 km, so 50 mi is sent as 80 km). */
+const TRAVEL_MILES = [5, 15, 25, 50];
+
+/** Split a saved display name into first and last (the last word is the last name). */
+function splitName(full: string | null | undefined): [string, string] {
+  const words = (full ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [words[0] ?? '', ''];
+  return [words.slice(0, -1).join(' '), words[words.length - 1]];
+}
 
 /**
- * New accounts land here once, before Discover: a name and @handle (required), a home area and
- * #interests (both skippable), then privacy choices, all off except notifications. Everything can
+ * New accounts land here once, before Discover: a first and last name and @handle (required), where
+ * they play and how far they'll travel, the sports they play (both skippable), then privacy
+ * choices, all off except notifications. Sports and travel distance are the player's SubLink
+ * settings (the same ones as Profile and sublink.team/me). Everything can
  * be changed later in Settings.
  */
 export const OnboardingScreen: React.FC = () => {
@@ -39,7 +57,9 @@ export const OnboardingScreen: React.FC = () => {
   const [stepIndex, setStepIndex] = useState(0);
   const step = ONBOARDING_STEPS[stepIndex];
 
-  const [displayName, setDisplayName] = useState(session?.account.displayName ?? '');
+  const [firstName, setFirstName] = useState(() => splitName(session?.account.displayName)[0]);
+  const [lastName, setLastName] = useState(() => splitName(session?.account.displayName)[1]);
+  const displayName = cleanDisplayName(`${firstName.trim()} ${lastName.trim()}`).trim();
   const [handle, setHandle] = useState(session?.account.handle ?? '');
   // Until you edit the handle yourself, it follows your name.
   const [handleEdited, setHandleEdited] = useState(!!session?.account.handle);
@@ -49,7 +69,10 @@ export const OnboardingScreen: React.FC = () => {
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [homeCity, setHomeCity] = useState<CityPlace | null>(null);
   const [pickingCity, setPickingCity] = useState(false);
-  const [interests, setInterests] = useState<string[]>([]);
+  const [travelMiles, setTravelMiles] = useState(15);
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const [sports, setSports] = useState<string[]>([]);
   const [trackLocation, setTrackLocation] = useState(false);
   const [notifications, setNotifications] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -88,7 +111,28 @@ export const OnboardingScreen: React.FC = () => {
     }
   };
 
-  const profileOk = isValidDisplayName(displayName) && !!handle && !problem && handleState === 'free';
+  const profileOk =
+    isValidDisplayName(firstName) && isValidDisplayName(lastName) && !!handle && !problem && handleState === 'free';
+
+  // "Use my current location": the city you're in now (only the city is saved).
+  const useMyLocation = async () => {
+    if (locating) return;
+    setLocating(true);
+    setLocateError(null);
+    const fix = await currentPosition();
+    if (!fix.ok) {
+      setLocating(false);
+      setLocateError(
+        fix.reason === 'denied'
+          ? `Location is off for ${APP_NAME}. Search your city instead, or allow it in your phone’s settings.`
+          : 'Couldn’t get your location right now. Search your city instead.',
+      );
+      return;
+    }
+    const named = await cityAt(fix.latitude, fix.longitude);
+    setHomeCity(named ?? { name: 'Your location', latitude: fix.latitude, longitude: fix.longitude });
+    setLocating(false);
+  };
 
   // ---- Navigation ----------------------------------------------------------------------------
   const back = () => {
@@ -114,14 +158,23 @@ export const OnboardingScreen: React.FC = () => {
     setError(null);
     try {
       await finishOnboarding({
-        displayName: cleanDisplayName(displayName).trim(),
+        displayName,
         handle: cleanHandle(handle),
         homeCity,
-        interestTags: interests,
+        interestTags: [],
         trackLocation,
         countMeInInterests: false, // "Count me in" is turned off for now
         notifications,
       }, avatarUri);
+      // Sports and travel distance are SubLink player settings: keep them on the phone and send
+      // them to the server now, which uses them for sub alerts.
+      const store = usePlayerPrefsStore.getState();
+      store.update({
+        radiusM: Math.min(80_000, Math.round(travelMiles * MILE)),
+        sports: sports.map((sport) => ({ sport, tier: 'rec' as const, rating: null })),
+      });
+      const token = await useAuthStore.getState().accessToken().catch(() => null);
+      if (token) void savePlayerPrefs(token, usePlayerPrefsStore.getState().prefs);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'unknown';
       setError(authErrorMessage(code));
@@ -137,11 +190,11 @@ export const OnboardingScreen: React.FC = () => {
   const last = stepIndex === ONBOARDING_STEPS.length - 1;
   const canContinue = step.id === 'profile' ? profileOk : true;
   const skippable =
-    step.optional && ((step.id === 'home' && !homeCity) || (step.id === 'interests' && interests.length === 0));
+    step.optional && ((step.id === 'home' && !homeCity) || (step.id === 'interests' && sports.length === 0));
   const footer = (
     <View style={styles.footerButtons}>
       <AuthButton
-        label={last ? 'Start exploring' : skippable ? 'Skip for now' : 'Continue'}
+        label={last ? 'Start playing' : skippable ? 'Skip for now' : 'Continue'}
         kind={skippable ? 'secondary' : 'primary'}
         onPress={last ? () => void finish() : next}
         disabled={!canContinue}
@@ -167,7 +220,7 @@ export const OnboardingScreen: React.FC = () => {
       </AuthPage>
       <CityPickerSheet
         visible={pickingCity}
-        title="Your home area"
+        title="Where do you play?"
         home={homeCity}
         onPick={(place) => {
           setHomeCity(place);
@@ -186,7 +239,8 @@ export const OnboardingScreen: React.FC = () => {
       case 'profile':
         return (
           <ProfileStep
-            displayName={displayName}
+            firstName={firstName}
+            lastName={lastName}
             handle={handle}
             handleState={handleState}
             problem={problem}
@@ -195,10 +249,15 @@ export const OnboardingScreen: React.FC = () => {
             photoError={photoError}
             onPickAvatar={() => void pickAvatar()}
             onRemoveAvatar={() => setAvatarUri(null)}
-            onName={(text) => {
+            onFirst={(text) => {
               const name = cleanDisplayName(text);
-              setDisplayName(name);
-              if (!handleEdited) setHandle(suggestHandle(name, session?.account.email));
+              setFirstName(name);
+              if (!handleEdited) setHandle(suggestHandle(`${name}${lastName}`, session?.account.email));
+            }}
+            onLast={(text) => {
+              const name = cleanDisplayName(text);
+              setLastName(name);
+              if (!handleEdited) setHandle(suggestHandle(`${firstName}${name}`, session?.account.email));
             }}
             onHandle={(text) => {
               setHandleEdited(true);
@@ -207,12 +266,31 @@ export const OnboardingScreen: React.FC = () => {
           />
         );
       case 'home':
-        return <HomeStep city={homeCity} onPick={() => setPickingCity(true)} onClear={() => setHomeCity(null)} />;
+        return (
+          <HomeStep
+            city={homeCity}
+            onSearch={() => setPickingCity(true)}
+            onLocate={() => void useMyLocation()}
+            locating={locating}
+            locateError={locateError}
+            onClear={() => setHomeCity(null)}
+            miles={travelMiles}
+            onMiles={setTravelMiles}
+          />
+        );
       case 'interests':
         return (
-          <InterestsStep
-            selected={interests}
-            onToggle={(tag) => setInterests((current) => toggleInterest(current, tag, INTEREST_TAG_LIMIT))}
+          <SportsStep
+            selected={sports}
+            onToggle={(sport) =>
+              setSports((current) =>
+                current.includes(sport)
+                  ? current.filter((x) => x !== sport)
+                  : current.length >= SPORT_LIMIT
+                    ? current
+                    : [...current, sport],
+              )
+            }
           />
         );
       case 'privacy':
@@ -248,7 +326,8 @@ const Progress: React.FC<{ index: number }> = ({ index }) => {
 // ---- Steps ----------------------------------------------------------------------------------
 
 const ProfileStep: React.FC<{
-  displayName: string;
+  firstName: string;
+  lastName: string;
   handle: string;
   handleState: 'idle' | 'checking' | 'free' | 'taken';
   problem: string | null;
@@ -257,10 +336,12 @@ const ProfileStep: React.FC<{
   photoError: string | null;
   onPickAvatar: () => void;
   onRemoveAvatar: () => void;
-  onName: (text: string) => void;
+  onFirst: (text: string) => void;
+  onLast: (text: string) => void;
   onHandle: (text: string) => void;
 }> = ({
-  displayName,
+  firstName,
+  lastName,
   handle,
   handleState,
   problem,
@@ -269,26 +350,30 @@ const ProfileStep: React.FC<{
   photoError,
   onPickAvatar,
   onRemoveAvatar,
-  onName,
+  onFirst,
+  onLast,
   onHandle,
 }) => {
   const styles = useThemedStyles(createStyles);
   const { colors: c } = useTheme();
-  const initial = displayName.trim().charAt(0).toUpperCase();
+  const initial = firstName.trim().charAt(0).toUpperCase();
   const handleHint =
     handleState === 'checking' ? (
       <Text style={styles.hint}>Checking…</Text>
     ) : handleState === 'free' ? (
       <View style={styles.hintRow}>
         <Check size={13} color={c.green} strokeWidth={3} />
-        <Text style={[styles.hint, styles.hintOk]}>@{handle} is yours</Text>
+        <Text style={[styles.hint, styles.hintOk]}>@{handle} is available</Text>
       </View>
     ) : (
       <Text style={styles.hint}>Letters, numbers, _ and -. People find and invite you by this.</Text>
     );
   return (
     <View>
-      <AuthTitle title="What should people call you?" subtitle="Your name shows on your posts and Drop Points." />
+      <AuthTitle
+        title="What should people call you?"
+        subtitle="This is how teams and players see you on rosters, pickup games, and sub requests."
+      />
       <View style={styles.avatarRow}>
         <TouchableOpacity
           style={styles.avatar}
@@ -302,8 +387,10 @@ const ProfileStep: React.FC<{
             <ActivityIndicator color={c.accent} />
           ) : avatarUri ? (
             <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+          ) : initial ? (
+            <Text style={styles.avatarText}>{initial}</Text>
           ) : (
-            <Text style={styles.avatarText}>{initial || '•'}</Text>
+            <UserRound size={26} color={c.accent} strokeWidth={2} />
           )}
           <View style={styles.avatarBadge}>
             <Camera size={12} color={c.onAccent} strokeWidth={2.4} />
@@ -324,18 +411,29 @@ const ProfileStep: React.FC<{
         </View>
       </View>
       <AuthField
-        label="Name"
-        value={displayName}
-        onChangeText={onName}
-        placeholder="e.g. Sam Rivera"
+        label="First name"
+        value={firstName}
+        onChangeText={onFirst}
+        placeholder="e.g. Sam"
         autoCapitalize="words"
-        autoComplete="name"
-        textContentType="name"
-        maxLength={40}
-        testID="onboarding-name"
+        autoComplete="name-given"
+        textContentType="givenName"
+        maxLength={20}
+        testID="onboarding-first-name"
       />
       <AuthField
-        label="Handle"
+        label="Last name"
+        value={lastName}
+        onChangeText={onLast}
+        placeholder="e.g. Rivera"
+        autoCapitalize="words"
+        autoComplete="name-family"
+        textContentType="familyName"
+        maxLength={19}
+        testID="onboarding-last-name"
+      />
+      <AuthField
+        label="Username / handle"
         prefix="@"
         value={handle}
         onChangeText={onHandle}
@@ -351,64 +449,107 @@ const ProfileStep: React.FC<{
   );
 };
 
-const HomeStep: React.FC<{ city: CityPlace | null; onPick: () => void; onClear: () => void }> = ({ city, onPick, onClear }) => {
+const HomeStep: React.FC<{
+  city: CityPlace | null;
+  onSearch: () => void;
+  onLocate: () => void;
+  locating: boolean;
+  locateError: string | null;
+  onClear: () => void;
+  miles: number;
+  onMiles: (miles: number) => void;
+}> = ({ city, onSearch, onLocate, locating, locateError, onClear, miles, onMiles }) => {
   const styles = useThemedStyles(createStyles);
   const { colors: c } = useTheme();
   return (
     <View>
       <AuthTitle
-        title="Where’s home?"
-        subtitle="Discover opens here when you’re not sharing your location. Only the city is saved."
+        title="Where do you play?"
+        subtitle="We’ll show leagues, pickup games, and sub requests near your area. Only your city is saved."
       />
       {city ? (
         <View style={styles.cityCard}>
           <MapPin size={20} color={c.accent} strokeWidth={2.2} />
           <Text style={styles.cityName}>{cityLabel(city)}</Text>
-          <TouchableOpacity onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear home area">
+          <TouchableOpacity onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear your area">
             <X size={18} color={c.textMuted} />
           </TouchableOpacity>
         </View>
       ) : null}
-      <TouchableOpacity style={styles.pickCity} onPress={onPick} accessibilityRole="button" testID="onboarding-pick-city">
-        <LocateFixed size={18} color={c.accent} strokeWidth={2.2} />
-        <Text style={styles.pickCityText}>{city ? 'Change' : 'Use my location or search a city'}</Text>
+      {/* Looks like a search box; opens the city search sheet. */}
+      <TouchableOpacity style={styles.searchBox} onPress={onSearch} accessibilityRole="search" testID="onboarding-pick-city">
+        <Search size={20} color={c.textMuted} strokeWidth={2} />
+        <Text style={styles.searchText}>{city ? 'Search a different city or ZIP…' : 'Search your city or ZIP…'}</Text>
       </TouchableOpacity>
-    </View>
-  );
-};
-
-const InterestsStep: React.FC<{ selected: string[]; onToggle: (tag: string) => void }> = ({ selected, onToggle }) => {
-  const styles = useThemedStyles(createStyles);
-  const { colors: c } = useTheme();
-  const full = selected.length >= INTEREST_TAG_LIMIT;
-  return (
-    <View>
-      <AuthTitle
-        title="What are you into?"
-        subtitle={`We’ll point out nearby Points and ${GROUP.many} that match. Pick a few, or skip.`}
-      />
-      <View style={styles.chips}>
-        {STARTER_INTERESTS.map((tag) => {
-          const on = selected.includes(tag);
+      <TouchableOpacity
+        style={styles.locate}
+        onPress={onLocate}
+        disabled={locating}
+        accessibilityRole="button"
+        accessibilityState={{ busy: locating }}
+        testID="onboarding-locate"
+      >
+        {locating ? <ActivityIndicator color={c.accent} /> : <LocateFixed size={20} color={c.accent} strokeWidth={2.2} />}
+        <Text style={styles.locateText}>Use my current location</Text>
+      </TouchableOpacity>
+      {locateError ? <Text style={styles.avatarError}>{locateError}</Text> : null}
+      <Text style={styles.section}>HOW FAR WILL YOU TRAVEL?</Text>
+      <View style={styles.travelRow} accessibilityRole="radiogroup">
+        {TRAVEL_MILES.map((m) => {
+          const on = m === miles;
           return (
             <TouchableOpacity
-              key={tag}
-              style={[styles.chip, on && styles.chipOn, full && !on && styles.chipOff]}
-              onPress={() => onToggle(tag)}
-              disabled={full && !on}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on, disabled: full && !on }}
+              key={m}
+              style={[styles.travel, on && styles.travelOn]}
+              onPress={() => onMiles(m)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              testID={`onboarding-travel-${m}`}
             >
-              {on ? <Check size={13} color={c.accent} strokeWidth={3} /> : null}
-              <Text style={[styles.chipText, on && styles.chipTextOn]}>{tag}</Text>
+              <Text style={[styles.travelText, on && styles.travelTextOn]}>{m} mi</Text>
             </TouchableOpacity>
           );
         })}
       </View>
-      <Text style={styles.count}>
-        {selected.length} of {INTEREST_TAG_LIMIT}
-        {full ? ' · that’s the most you can follow' : ''}
-      </Text>
+    </View>
+  );
+};
+
+const SportsStep: React.FC<{ selected: string[]; onToggle: (sport: string) => void }> = ({ selected, onToggle }) => {
+  const styles = useThemedStyles(createStyles);
+  const { colors: c } = useTheme();
+  const full = selected.length >= SPORT_LIMIT;
+  return (
+    <View>
+      <AuthTitle
+        title="What sports do you play?"
+        subtitle="Select sports you play, sub for, or want to discover. Pick a few to set up your feed."
+      />
+      <View style={styles.chips}>
+        {SPORT_CHOICES.map(({ id, label }) => {
+          const on = selected.includes(id);
+          return (
+            <TouchableOpacity
+              key={id}
+              style={[styles.chip, on && styles.chipOn, full && !on && styles.chipOff]}
+              onPress={() => onToggle(id)}
+              disabled={full && !on}
+              accessibilityRole="checkbox"
+              accessibilityLabel={label}
+              accessibilityState={{ checked: on, disabled: full && !on }}
+              testID={`onboarding-sport-${id}`}
+            >
+              <SportIcon sport={id} size={18} color={on ? c.accent : c.textSecondary} cut={on ? c.accentTint : c.surface} />
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      {selected.length ? (
+        <Text style={styles.count}>
+          {selected.length} picked{full ? ' · that’s the most you can pick' : ''}. You can set your level for each in Profile.
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -422,19 +563,22 @@ const PrivacyStep: React.FC<{
   const styles = useThemedStyles(createStyles);
   return (
     <View>
-      <AuthTitle title="You’re in control" subtitle="Off unless you turn it on. Change any of these later in Settings." />
+      <AuthTitle
+        title="You’re in control"
+        subtitle="Permissions are off unless you enable them. Change any of these later in Settings."
+      />
       <ChoiceRow
         Icon={LocateFixed}
-        title="Follow my location on Discover"
-        body="Discover opens where you are and follows you as you move. Off: it opens on your home area."
+        title="Follow my location on the map"
+        body="Find games and roster openings right where you are. When off, defaults to your set area."
         value={trackLocation}
         onChange={onTrack}
         testID="onboarding-track"
       />
       <ChoiceRow
         Icon={Bell}
-        title="Notifications"
-        body="Replies, invites and new Points that match your interests."
+        title="Game & Sub Alerts"
+        body="Get notified for game invites, substitute requests, and team replies."
         value={notifications}
         onChange={onNotifications}
         testID="onboarding-notifications"
@@ -527,24 +671,49 @@ const createStyles = (c: ThemeColors) =>
       marginBottom: 12,
     },
     cityName: { flex: 1, color: c.text, fontSize: 17, fontWeight: '700' },
-    pickCity: {
+    searchBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      height: 54,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+    },
+    searchText: { flex: 1, color: c.textMuted, fontSize: 16 },
+    locate: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 10,
       height: 52,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.accentBorder,
+      borderRadius: 26,
+      marginTop: 12,
       backgroundColor: c.accentWash,
     },
-    pickCityText: { color: c.accent, fontSize: 15, fontWeight: '700' },
+    locateText: { color: c.accent, fontSize: 16, fontWeight: '700' },
+    section: { color: c.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8, marginTop: 28, marginBottom: 10 },
+    travelRow: { flexDirection: 'row', gap: 8 },
+    travel: {
+      flex: 1,
+      height: 46,
+      borderRadius: 23,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    travelOn: { borderColor: c.accent, backgroundColor: c.accent },
+    travelText: { color: c.text, fontSize: 15, fontWeight: '700' },
+    travelTextOn: { color: c.onAccent },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 7,
       paddingHorizontal: 14,
       paddingVertical: 9,
       borderRadius: 20,
