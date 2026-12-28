@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { Bell, Camera, Check, LocateFixed, MapPin, Search, UserRound, X } from 'lucide-react-native';
+import { ActivityIndicator, BackHandler, Image, Keyboard, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Bell, Camera, Check, CircleX, LocateFixed, MapPin, Search, UserRound, X } from 'lucide-react-native';
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../components/auth/AuthParts';
 import { CircleCropHost } from '../../components/common/CircleCropHost';
-import { CityPickerSheet } from '../../components/discovery/CityPicker';
 import { PhotoPolicyHost } from '../../components/safety/PhotoPolicyHost';
 import { SportIcon } from '../../components/sublink/SportIcon';
 import {
@@ -17,7 +16,7 @@ import {
   type OnboardingStep,
 } from '../../lib/authForm';
 import { pickCoverPhoto } from '../../lib/coverPhoto';
-import { cityAt, cityLabel, currentPosition, type CityPlace } from '../../lib/places';
+import { cityAt, cityLabel, currentPosition, findCity, suggestCities, type CityPlace } from '../../lib/places';
 import { SPORT_PILLS } from '../../lib/sublinkOpenings';
 import { AuthError as ApiError, handleAvailable } from '../../services/authApi';
 import { savePlayerPrefs } from '../../services/sublinkApi';
@@ -33,6 +32,8 @@ const SPORT_LIMIT = 12;
 const MILE = 1609.34;
 /** "How far will you travel?" in miles (the server allows up to 80 km, so 50 mi is sent as 80 km). */
 const TRAVEL_MILES = [5, 15, 25, 50];
+/** Shown under the search box before typing: the launch area first. */
+const POPULAR_CITIES = ['Denver', 'Boulder', 'Erie', 'Westminster', 'Lafayette', 'Thornton', 'Fort Collins', 'Colorado Springs'];
 
 /** Split a saved display name into first and last (the last word is the last name). */
 function splitName(full: string | null | undefined): [string, string] {
@@ -68,7 +69,6 @@ export const OnboardingScreen: React.FC = () => {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [homeCity, setHomeCity] = useState<CityPlace | null>(null);
-  const [pickingCity, setPickingCity] = useState(false);
   const [travelMiles, setTravelMiles] = useState(15);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
@@ -218,16 +218,6 @@ export const OnboardingScreen: React.FC = () => {
         <AuthError message={error} />
         {renderStep(step.id)}
       </AuthPage>
-      <CityPickerSheet
-        visible={pickingCity}
-        title="Where do you play?"
-        home={homeCity}
-        onPick={(place) => {
-          setHomeCity(place);
-          setPickingCity(false);
-        }}
-        onClose={() => setPickingCity(false)}
-      />
       {/* Photo rules (first upload) and the circle cropper for the profile photo. */}
       <PhotoPolicyHost />
       <CircleCropHost />
@@ -269,7 +259,10 @@ export const OnboardingScreen: React.FC = () => {
         return (
           <HomeStep
             city={homeCity}
-            onSearch={() => setPickingCity(true)}
+            onPick={(place) => {
+              setHomeCity(place);
+              setLocateError(null);
+            }}
             onLocate={() => void useMyLocation()}
             locating={locating}
             locateError={locateError}
@@ -451,23 +444,55 @@ const ProfileStep: React.FC<{
 
 const HomeStep: React.FC<{
   city: CityPlace | null;
-  onSearch: () => void;
+  onPick: (place: CityPlace) => void;
   onLocate: () => void;
   locating: boolean;
   locateError: string | null;
   onClear: () => void;
   miles: number;
   onMiles: (miles: number) => void;
-}> = ({ city, onSearch, onLocate, locating, locateError, onClear, miles, onMiles }) => {
+}> = ({ city, onPick, onLocate, locating, locateError, onClear, miles, onMiles }) => {
   const styles = useThemedStyles(createStyles);
   const { colors: c } = useTheme();
+  // The city search lives on the page: tap the box and the list opens right under it.
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [notFound, setNotFound] = useState<string | null>(null);
+  const input = useRef<TextInput>(null);
+  const text = query.trim();
+  const list = text
+    ? suggestCities(text, 6)
+    : POPULAR_CITIES.map((name) => suggestCities(name, 1)[0]).filter((p): p is CityPlace => !!p);
+
+  const choose = (place: CityPlace) => {
+    onPick(place);
+    setQuery('');
+    setNotFound(null);
+    setOpen(false);
+    input.current?.blur();
+    Keyboard.dismiss();
+  };
+  // Enter, or "Search for …": any city or ZIP, through the phone's geocoder.
+  const search = async () => {
+    if (!text || searching) return;
+    const quick = suggestCities(text, 1)[0];
+    if (quick && quick.name.toLowerCase() === text.toLowerCase().replace(/,.*$/, '')) return choose(quick);
+    setSearching(true);
+    setNotFound(null);
+    const found = await findCity(text);
+    setSearching(false);
+    if (found) choose(found);
+    else setNotFound(`Couldn’t find “${text}”. Try adding the state, e.g. “Moab, UT”.`);
+  };
+
   return (
     <View>
       <AuthTitle
         title="Where do you play?"
         subtitle="We’ll show leagues, pickup games, and sub requests near your area. Only your city is saved."
       />
-      {city ? (
+      {city && !open ? (
         <View style={styles.cityCard}>
           <MapPin size={20} color={c.accent} strokeWidth={2.2} />
           <Text style={styles.cityName}>{cityLabel(city)}</Text>
@@ -476,22 +501,84 @@ const HomeStep: React.FC<{
           </TouchableOpacity>
         </View>
       ) : null}
-      {/* Looks like a search box; opens the city search sheet. */}
-      <TouchableOpacity style={styles.searchBox} onPress={onSearch} accessibilityRole="search" testID="onboarding-pick-city">
+      <View style={[styles.searchBox, open && styles.searchBoxOpen]}>
         <Search size={20} color={c.textMuted} strokeWidth={2} />
-        <Text style={styles.searchText}>{city ? 'Search a different city or ZIP…' : 'Search your city or ZIP…'}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.locate}
-        onPress={onLocate}
-        disabled={locating}
-        accessibilityRole="button"
-        accessibilityState={{ busy: locating }}
-        testID="onboarding-locate"
-      >
-        {locating ? <ActivityIndicator color={c.accent} /> : <LocateFixed size={20} color={c.accent} strokeWidth={2.2} />}
-        <Text style={styles.locateText}>Use my current location</Text>
-      </TouchableOpacity>
+        <TextInput
+          ref={input}
+          value={query}
+          onChangeText={(t) => {
+            setQuery(t);
+            setNotFound(null);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onSubmitEditing={() => void search()}
+          placeholder={city ? 'Search a different city or ZIP…' : 'Search your city or ZIP…'}
+          placeholderTextColor={c.textMuted}
+          autoCorrect={false}
+          autoCapitalize="words"
+          returnKeyType="search"
+          style={styles.searchInput}
+          accessibilityLabel="Search your city or ZIP"
+          testID="onboarding-city-search"
+        />
+        {searching ? (
+          <ActivityIndicator color={c.accent} />
+        ) : query ? (
+          <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+            <CircleX size={18} color={c.textMuted} strokeWidth={2} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {open ? (
+        <View style={styles.cityList} testID="onboarding-city-list">
+          {!text ? <Text style={styles.cityListLabel}>POPULAR NEAR YOU</Text> : null}
+          {list.map((place) => (
+            <TouchableOpacity key={cityLabel(place)} style={styles.cityRow} onPress={() => choose(place)} accessibilityRole="button">
+              <MapPin size={18} color={c.textSecondary} strokeWidth={2} />
+              <Text style={styles.cityRowText} numberOfLines={1}>
+                {cityLabel(place)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+          {text ? (
+            <TouchableOpacity style={styles.cityRow} onPress={() => void search()} accessibilityRole="button">
+              <Search size={18} color={c.accent} strokeWidth={2.2} />
+              <Text style={[styles.cityRowText, styles.cityRowAccent]} numberOfLines={1}>
+                {`Search for “${text}”`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {notFound ? <Text style={[styles.avatarError, styles.cityNotFound]}>{notFound}</Text> : null}
+          <TouchableOpacity
+            style={[styles.cityRow, styles.cityRowLast]}
+            onPress={() => {
+              setOpen(false);
+              setQuery('');
+              Keyboard.dismiss();
+              onLocate();
+            }}
+            disabled={locating}
+            accessibilityRole="button"
+            testID="onboarding-locate"
+          >
+            {locating ? <ActivityIndicator color={c.accent} /> : <LocateFixed size={18} color={c.accent} strokeWidth={2.2} />}
+            <Text style={[styles.cityRowText, styles.cityRowAccent]}>Use my current location</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity
+          style={styles.locate}
+          onPress={onLocate}
+          disabled={locating}
+          accessibilityRole="button"
+          accessibilityState={{ busy: locating }}
+          testID="onboarding-locate"
+        >
+          {locating ? <ActivityIndicator color={c.accent} /> : <LocateFixed size={20} color={c.accent} strokeWidth={2.2} />}
+          <Text style={styles.locateText}>Use my current location</Text>
+        </TouchableOpacity>
+      )}
       {locateError ? <Text style={styles.avatarError}>{locateError}</Text> : null}
       <Text style={styles.section}>HOW FAR WILL YOU TRAVEL?</Text>
       <View style={styles.travelRow} accessibilityRole="radiogroup">
@@ -682,7 +769,30 @@ const createStyles = (c: ThemeColors) =>
       borderColor: c.borderStrong,
       backgroundColor: c.surface,
     },
-    searchText: { flex: 1, color: c.textMuted, fontSize: 16 },
+    searchBoxOpen: { borderColor: c.accent, borderWidth: 1.5 },
+    searchInput: { flex: 1, color: c.text, fontSize: 16, paddingVertical: 0 },
+    cityList: {
+      marginTop: 8,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      overflow: 'hidden',
+    },
+    cityListLabel: { color: c.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+    cityRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 16,
+      minHeight: 48,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    cityRowLast: { borderBottomWidth: 0 },
+    cityRowText: { flex: 1, color: c.text, fontSize: 15, fontWeight: '600' },
+    cityRowAccent: { color: c.accent, fontWeight: '700' },
+    cityNotFound: { paddingHorizontal: 16, paddingVertical: 8 },
     locate: {
       flexDirection: 'row',
       alignItems: 'center',
