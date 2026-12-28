@@ -38,6 +38,7 @@ import {
   type WindowDays,
 } from '../lib/playerPrefs';
 import { SPORT_PILLS, sportName } from '../lib/sublinkOpenings';
+import { MAX_POSITIONS, SPORT_POSITIONS, togglePosition } from '../lib/findPlayers';
 import { useUnits } from '../lib/units';
 import { notificationsAllowed, requestNotificationPermissions } from '../services/notifications';
 import { registerSubLinkPush } from '../components/sublink/useSubLinkPush';
@@ -224,9 +225,24 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           ) : null}
           <Text style={styles.visNote}>
             {prefs.isPublic
-              ? 'Captains and leagues can see your sports and levels when they look for players.'
+              ? 'Captains can find you with Find Players when you play their sport and have sub alerts on: your first name and last initial, @handle, sports, level, positions, rough distance and games played.'
               : 'Only you see your sports and levels. Captains see your name when you take a spot.'}
           </Text>
+          {prefs.isPublic ? (
+            <View style={styles.lookingRow}>
+              <View style={styles.flex1}>
+                <Text style={styles.lookingTitle}>Looking for a team</Text>
+                <Text style={styles.visNote}>Show me to captains as a full-season free agent.</Text>
+              </View>
+              <Switch
+                value={!!prefs.lookingForTeam}
+                onValueChange={(v) => update({ lookingForTeam: v })}
+                trackColor={{ false: styles.switchOff.color, true: styles.accent.color }}
+                accessibilityLabel="Looking for a team"
+                testID="profile-looking-for-team"
+              />
+            </View>
+          ) : null}
         </View>
 
         {plan ? (
@@ -714,6 +730,7 @@ const SportSheet: React.FC<{
   const [sport, setSport] = useState<string | null>(null);
   const [tier, setTier] = useState<SkillTier>('rec');
   const [rating, setRating] = useState('');
+  const [positions, setPositions] = useState<string[]>([]);
   const [wasVisible, setWasVisible] = useState(false);
   // Each time it opens: start from the sport being edited, or a blank pick.
   if (visible !== wasVisible) {
@@ -722,8 +739,10 @@ const SportSheet: React.FC<{
       setSport(editing?.sport ?? null);
       setTier(editing?.tier ?? 'rec');
       setRating(editing?.rating ?? '');
+      setPositions(editing?.positions ?? []);
     }
   }
+  const positionChoices = sport ? SPORT_POSITIONS[sport] ?? [] : [];
   const choices = ADDABLE.filter((p) => !taken.includes(p.id));
   return (
     <Sheet visible={visible} title={editing ? sportName(editing.sport) : sport ? `Add ${sportName(sport)}` : 'Add a sport'} onClose={onClose}>
@@ -771,9 +790,31 @@ const SportSheet: React.FC<{
             accessibilityLabel="Your rating"
           />
           <Text style={styles.hint}>Shown on your sport, like "Pickleball · 3.5". Alerts go by your level.</Text>
+          {positionChoices.length ? (
+            <>
+              <Text style={styles.label}>{`POSITIONS (UP TO ${MAX_POSITIONS}, OPTIONAL)`}</Text>
+              <View style={styles.positionWrap}>
+                {positionChoices.map((pos) => {
+                  const on = positions.includes(pos.id);
+                  return (
+                    <TouchableOpacity
+                      key={pos.id}
+                      style={[styles.position, on && styles.pillOn]}
+                      onPress={() => setPositions((cur) => togglePosition(cur, pos.id))}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                    >
+                      <Text style={[styles.pillText, on && styles.pillTextOn]}>{pos.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text style={styles.hint}>Captains looking for players can filter by position.</Text>
+            </>
+          ) : null}
           <TouchableOpacity
             style={styles.primary}
-            onPress={() => onSave({ sport, tier, rating: rating.trim() || null })}
+            onPress={() => onSave({ sport, tier, rating: rating.trim() || null, positions: positionChoices.length ? positions : [] })}
             accessibilityRole="button"
           >
             <Text style={styles.primaryText}>{editing ? 'Save' : `Add ${sportName(sport)}`}</Text>
@@ -1007,6 +1048,11 @@ const makeStyles = (c: ThemeColors) =>
     },
     sportPickText: { maxWidth: '92%', color: c.textBody, fontSize: 12, fontWeight: '700' },
     tiers: { flexDirection: 'row', gap: 8 },
+    positionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    position: { paddingHorizontal: 14, height: 36, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
+    lookingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+    lookingTitle: { color: c.text, fontSize: 15, fontWeight: '800' },
+    flex1: { flex: 1 },
     tier: { flex: 1, height: 40, borderRadius: 999, borderWidth: 1, borderColor: c.borderStrong, alignItems: 'center', justifyContent: 'center' },
     input: {
       height: 46,

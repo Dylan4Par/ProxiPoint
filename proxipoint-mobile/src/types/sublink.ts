@@ -213,6 +213,8 @@ export type ClaimErrorCode =
   | 'adults_only_action'
   /** The team's regulars get it first until head_start_until (regulars.go). */
   | 'head_start'
+  /** A spot the captain held for the players they invited (Find Players). */
+  | 'invite_only'
   /** A plan limit (plans.go): how many spots a player can hold at once. */
   | 'quota_exceeded'
   /** Waitlist (waitlist.go). */

@@ -24,6 +24,8 @@ export interface PlayerSport {
   tier: SkillTier;
   /** Your own short label for your level, e.g. "3.5" (pickleball) or "B/BB" (volleyball). */
   rating: string | null;
+  /** Positions you play (findPlayers.ts SPORT_POSITIONS), up to 4. Captains can filter by them. */
+  positions?: string[];
 }
 
 export interface PlayerPrefs {
@@ -40,6 +42,8 @@ export interface PlayerPrefs {
   /** How far you'll travel for a game, in meters. */
   radiusM: number;
   sports: PlayerSport[];
+  /** "Looking for a team": you show on captains' Full-Season Free Agents list. */
+  lookingForTeam?: boolean;
 }
 
 export const ALL_ALERT_KINDS: OpeningType[] = ['urgent_sub', 'sub', 'free_agent_roster', 'pickup'];

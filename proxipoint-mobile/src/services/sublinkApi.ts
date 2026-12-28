@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import type { AccountDetails } from '../lib/accountDetails';
 import type { PlayerPrefs } from '../lib/playerPrefs';
+import type { FindPlayersResult, FoundFlag } from '../lib/findPlayers';
 import type { History, Regular, RsvpResponse, TeamsHome } from '../lib/teamRsvp';
 import type {
   ClaimErrorCode,
@@ -167,6 +168,8 @@ export function claimErrorMessage(code: ClaimErrorCode): string {
       return "You're holding as many spots as your plan allows. Drop one, or wait until a game is played. Plans are on sublink.team.";
     case 'head_start':
       return "The team's regular subs get first dibs on this one for now. Check back soon.";
+    case 'invite_only':
+      return 'This spot is held for the players the captain invited.';
     case 'open':
       return "There's a spot open. Take it now.";
     case 'closed':
@@ -487,6 +490,67 @@ export async function changeRegular(teamId: string, userId: string, add: boolean
     add ? { method: 'POST', body: JSON.stringify({ userId }) } : { method: 'DELETE' },
   );
   return { regulars: out.regulars ?? [], pastSubs: out.pastSubs ?? [] };
+}
+
+// ---- Find Players (the server's findplayers.go) -------------------------------------------------
+
+export interface FindPlayersQuery {
+  list: 'subs' | 'agents';
+  day: number | null;
+  withinM: number | null;
+  level: 'rec' | 'intermediate' | 'comp' | null;
+  position: string | null;
+  clean: boolean;
+}
+
+/** GET .../teams/:id/players: captains search for subs or full-season free agents. */
+export async function findPlayers(teamId: string, q: FindPlayersQuery, token: string | null): Promise<FindPlayersResult> {
+  const params = new URLSearchParams({ list: q.list });
+  if (q.day != null) params.set('day', String(q.day));
+  if (q.withinM) params.set('withinM', String(Math.round(q.withinM)));
+  if (q.level) params.set('level', q.level);
+  if (q.position) params.set('position', q.position);
+  if (q.clean) params.set('clean', '1');
+  const out = await teamsCall<Partial<FindPlayersResult>>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/players?${params.toString()}`,
+    token,
+  );
+  return {
+    team: out.team as FindPlayersResult['team'],
+    list: out.list ?? q.list,
+    players: out.players ?? [],
+    positions: out.positions ?? [],
+  };
+}
+
+/** POST .../games/:gid/invite: hold a spot for a player for holdHours. */
+export async function invitePlayer(teamId: string, gameId: string, userId: string, holdHours: number, token: string | null): Promise<{ expiresAt: string }> {
+  return teamsCall(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/games/${encodeURIComponent(gameId)}/invite`, token, {
+    method: 'POST',
+    body: JSON.stringify({ userId, holdHours }),
+  });
+}
+
+/** DELETE .../games/:gid/invite/:uid: take an invite back. */
+export async function cancelInvite(teamId: string, gameId: string, userId: string, token: string | null): Promise<void> {
+  await teamsCall(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/games/${encodeURIComponent(gameId)}/invite/${encodeURIComponent(userId)}`,
+    token,
+    { method: 'DELETE' },
+  );
+}
+
+/** POST .../teams/:id/flags: flag a player who played for or with the team (captains see it). */
+export async function flagPlayer(teamId: string, userId: string, reason: FoundFlag['reason'], note: string, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/flags`, token, {
+    method: 'POST',
+    body: JSON.stringify({ userId, reason, note }),
+  });
+}
+
+/** DELETE .../teams/:id/flags/:fid: clear this team's flag. */
+export async function clearFlag(teamId: string, flagId: string, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/teams/${encodeURIComponent(teamId)}/flags/${encodeURIComponent(flagId)}`, token, { method: 'DELETE' });
 }
 
 // ---- Teams Phase 3: plans and boosts (the server's plans.go, pings.go) -------------------------
