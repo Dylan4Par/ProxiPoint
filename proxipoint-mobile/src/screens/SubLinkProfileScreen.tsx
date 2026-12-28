@@ -113,7 +113,14 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
 
   // Phone notification permission: check now and whenever the app comes back (from Settings).
   useEffect(() => {
-    const check = () => void notificationsAllowed().then(setPushOk);
+    // Allowed but not registered yet (turned on in the phone's settings): register now, and show
+    // this phone's current status rather than the one from when the app opened.
+    const check = () =>
+      void notificationsAllowed().then(async (ok) => {
+        setPushOk(ok);
+        if (ok && !pushRegistration().registered) await registerSubLinkPush();
+        setPushReg(pushRegistration());
+      });
     check();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
     return () => sub.remove();
@@ -155,7 +162,10 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const turnOnPush = async () => {
     const ok = await requestNotificationPermissions();
     setPushOk(ok);
-    if (ok) void registerSubLinkPush();
+    if (ok) {
+      await registerSubLinkPush();
+      setPushReg(pushRegistration());
+    }
     // Already said no once: only the phone's settings can turn it on.
     if (!ok) void Linking.openSettings().catch(() => undefined);
   };
