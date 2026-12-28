@@ -447,6 +447,11 @@ export async function savePushToken(pushToken: string, platform: 'ios' | 'androi
   if (!response.ok && response.status !== 404) throw new Error(`push token: ${response.status}`);
 }
 
+/** POST /me/push-test: the server sends "SubLink test" to each of my phones and says what happened. */
+export async function sendPushTest(token: string | null): Promise<{ devices: Array<{ platform: string; token: string; sent: boolean; result: string }>; pushOff?: boolean }> {
+  return teamsCall('/api/v1/sublink/me/push-test', token, { method: 'POST' });
+}
+
 /** DELETE /api/v1/sublink/me/push-token: signing out on this phone. */
 export async function dropPushToken(pushToken: string, token: string | null): Promise<void> {
   if (!token) return;

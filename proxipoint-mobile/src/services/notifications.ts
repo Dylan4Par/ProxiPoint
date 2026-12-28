@@ -97,6 +97,17 @@ export function pushProjectId(): string | null {
 }
 
 let lastPushToken: string | null = null;
+/** Why this phone last failed to register for push, in plain words (null: it worked or never tried). */
+let lastPushProblem: string | null = null;
+
+/** This phone's push registration, for Profile: registered, or the reason it isn't. */
+export function pushRegistration(): { registered: boolean; problem: string | null } {
+  return { registered: !!lastPushToken, problem: lastPushProblem };
+}
+
+function errorText(e: unknown): string {
+  return (e instanceof Error ? e.message : String(e)).slice(0, 200);
+}
 
 /** The token this phone last registered (to turn it off at sign-out). */
 export function registeredPushToken(): string | null {
@@ -110,7 +121,15 @@ export function registeredPushToken(): string | null {
 export async function registerPushToken(send: (token: string, platform: 'ios' | 'android') => Promise<void>): Promise<string | null> {
   if (Platform.OS === 'web') return null;
   const projectId = pushProjectId();
-  if (!projectId || !(await notificationsAllowed())) return null;
+  if (!projectId) {
+    lastPushProblem = 'This build has no Expo project id (app.json extra.eas.projectId).';
+    return null;
+  }
+  if (!(await notificationsAllowed())) {
+    lastPushProblem = 'Notifications aren’t allowed for SubLink on this phone.';
+    return null;
+  }
+  let token: string;
   try {
     await ensureNotificationHandler();
     const Notifications = await loadNotifications();
@@ -121,13 +140,23 @@ export async function registerPushToken(send: (token: string, platform: 'ios' | 
         sound: 'default',
       });
     }
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    await send(token, Platform.OS === 'ios' ? 'ios' : 'android');
-    lastPushToken = token;
-    return token;
-  } catch {
+    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  } catch (e) {
+    // Often Firebase missing from the build (google-services.json) or no Google Play on the phone.
+    lastPushProblem = `The phone couldn’t get a push token: ${errorText(e)}`;
+    console.warn('SubLink push token:', e);
     return null;
   }
+  try {
+    await send(token, Platform.OS === 'ios' ? 'ios' : 'android');
+  } catch (e) {
+    lastPushProblem = `Got a push token but couldn’t save it to SubLink: ${errorText(e)}`;
+    console.warn('SubLink push token save:', e);
+    return null;
+  }
+  lastPushToken = token;
+  lastPushProblem = null;
+  return token;
 }
 
 /** Calls `onTap` with each tapped notification's data, including the one that opened the app. */
