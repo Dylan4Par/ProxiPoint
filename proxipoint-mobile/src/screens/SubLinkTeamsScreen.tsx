@@ -15,7 +15,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarPlus, ChevronRight, Mail, MapPin, Minus, Plus, RefreshCw, Share2, UserPlus, Users, X } from 'lucide-react-native';
+import { CalendarPlus, ChevronRight, Mail, MapPin, Minus, Plus, RefreshCw, Search, Share2, UserPlus, Users, X } from 'lucide-react-native';
+import { FindPlayersScreen } from '../components/sublink/FindPlayersScreen';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
 import { BRAND_COLORS } from '../lib/brand';
@@ -429,6 +430,7 @@ const TeamSheet: React.FC<{
   };
   const [fillFor, setFillFor] = useState<TeamGame | null>(null);
   const [season, setSeason] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const link = joinLink(team);
   const upcoming = games.filter((g) => !g.cancelled).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -456,6 +458,7 @@ const TeamSheet: React.FC<{
 
         {cap ? (
           <View style={styles.toolRow}>
+            <Tool Icon={Search} label="Find players" onPress={() => setFinding(true)} />
             <Tool Icon={CalendarPlus} label="Season schedule" onPress={() => setSeason(true)} />
             {link ? (
               <Tool
@@ -604,6 +607,17 @@ const TeamSheet: React.FC<{
             onToast('Sub request posted');
             await onChanged();
           }}
+        />
+      ) : null}
+      {finding ? (
+        <FindPlayersScreen
+          team={team}
+          games={games}
+          onClose={() => {
+            setFinding(false);
+            void (async () => setRegs(await fetchRegulars(team.id, await token()).catch(() => regs)))();
+          }}
+          onToast={onToast}
         />
       ) : null}
       {season ? (
