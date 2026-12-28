@@ -40,7 +40,7 @@ import {
 import { SPORT_PILLS, sportName } from '../lib/sublinkOpenings';
 import { MAX_POSITIONS, SPORT_POSITIONS, togglePosition } from '../lib/findPlayers';
 import { useUnits } from '../lib/units';
-import { notificationsAllowed, requestNotificationPermissions } from '../services/notifications';
+import { notificationsAllowed, pushRegistration, requestNotificationPermissions } from '../services/notifications';
 import { registerSubLinkPush } from '../components/sublink/useSubLinkPush';
 import { usePlayerPrefsStore } from '../stores/usePlayerPrefsStore';
 import { useDetailsStore } from '../stores/useDetailsStore';
@@ -48,7 +48,7 @@ import { DetailsFields } from '../components/sublink/DetailsFields';
 import { birthDateLabel, isMinor, looksLikeEmail, oldEnough } from '../lib/accountDetails';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SkillTier } from '../types/sublink';
-import { fetchPlan, type PlanView } from '../services/sublinkApi';
+import { fetchPlan, sendPushTest, type PlanView } from '../services/sublinkApi';
 import { useAuthStore } from '../stores/useAuthStore';
 
 interface Props {
@@ -97,6 +97,11 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const [sheet, setSheet] = useState<'window' | 'sport' | 'bio' | null>(null);
   const [editingSport, setEditingSport] = useState<PlayerSport | null>(null);
   const [pushOk, setPushOk] = useState<boolean | null>(null);
+  // Registration runs at sign-in; look again shortly after the screen opens.
+  useEffect(() => {
+    const id = setTimeout(() => setPushReg(pushRegistration()), 2500);
+    return () => clearTimeout(id);
+  }, []);
   const [photoBusy, setPhotoBusy] = useState(false);
   // Your plan (plans.go). Shown here; bought and managed on sublink.team, not in the app.
   const [plan, setPlan] = useState<PlanView | null>(null);
@@ -113,6 +118,39 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
     return () => sub.remove();
   }, []);
+
+  // This phone's push registration, and the server's push test (what Expo and Google said).
+  const [pushReg, setPushReg] = useState(pushRegistration());
+  const [pushCheck, setPushCheck] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const checkPush = async () => {
+    if (checking) return;
+    setChecking(true);
+    setPushCheck(null);
+    await registerSubLinkPush();
+    const reg = pushRegistration();
+    setPushReg(reg);
+    if (!reg.registered) {
+      setPushCheck(reg.problem ?? 'This phone isn’t registered for notifications.');
+      setChecking(false);
+      return;
+    }
+    try {
+      const out = await sendPushTest(await useAuthStore.getState().accessToken().catch(() => null));
+      if (out.pushOff) setPushCheck('Push notifications are switched off on the server (SUBLINK_PUSH=off).');
+      else if (!out.devices.length) setPushCheck('The server has no phone saved for your account. Close and reopen the app, then try again.');
+      else
+        setPushCheck(
+          out.devices
+            .map((d) => (d.result === 'delivered' ? 'Sent. It should appear in a few seconds.' : d.result === 'waiting' ? 'Sent; Google hasn’t answered yet.' : `Not delivered: ${d.result}`))
+            .join('\n'),
+        );
+    } catch (e) {
+      setPushCheck(e instanceof Error ? e.message : 'Couldn’t reach SubLink.');
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const turnOnPush = async () => {
     const ok = await requestNotificationPermissions();
@@ -281,6 +319,24 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
               <TouchableOpacity style={styles.pushButton} onPress={() => void turnOnPush()} accessibilityRole="button">
                 <Text style={styles.pushButtonText}>Turn on</Text>
               </TouchableOpacity>
+            </View>
+          ) : null}
+          {pushOk ? (
+            <View>
+              <View style={[styles.pushRow, pushReg.registered && styles.pushRowOk]}>
+                <Bell size={18} color={pushReg.registered ? styles.accent.color : BRAND_COLORS.urgent} />
+                <Text style={styles.pushText}>
+                  {pushReg.registered
+                    ? 'This phone is set up for notifications.'
+                    : pushReg.problem
+                      ? `Not set up yet: ${pushReg.problem}`
+                      : 'Checking this phone…'}
+                </Text>
+                <TouchableOpacity style={styles.pushButton} onPress={() => void checkPush()} disabled={checking} accessibilityRole="button" testID="push-test">
+                  <Text style={styles.pushButtonText}>{checking ? 'Testing…' : 'Send a test'}</Text>
+                </TouchableOpacity>
+              </View>
+              {pushCheck ? <Text style={styles.hint}>{pushCheck}</Text> : null}
             </View>
           ) : null}
 
@@ -943,6 +999,7 @@ const makeStyles = (c: ThemeColors) =>
     // Alerts
     switchLabel: { color: c.textBody, fontSize: 14, fontWeight: '700' },
     pushRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: 'rgba(249, 115, 22, 0.1)' },
+    pushRowOk: { backgroundColor: c.accentTint },
     pushText: { flex: 1, color: c.text, fontSize: 13, lineHeight: 18 },
     pushButton: { paddingHorizontal: 12, height: 32, borderRadius: 999, backgroundColor: BRAND_COLORS.urgent, justifyContent: 'center' },
     pushButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
