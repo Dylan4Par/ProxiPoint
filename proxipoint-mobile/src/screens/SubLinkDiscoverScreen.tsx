@@ -19,6 +19,8 @@ interface Props {
   center: { latitude: number; longitude: number };
   /** "Near me" or a city name. */
   placeLabel: string;
+  /** The area's own name for the top bar pill (the city you're in when it's Near me). */
+  areaName: string;
   /** Pick a different area (the same city picker the rest of the app uses). */
   onPickLocation: () => void;
   /** Explore Map, zoomed to show these spots. */
@@ -40,6 +42,7 @@ const LIST_TITLE: Record<OpeningSegment, string> = {
   sub: 'OPEN SUB SPOTS',
   league: 'FREE-AGENT ROSTERS',
   pickup: 'PICKUP RUNS',
+  tournament: 'TOURNAMENTS',
 };
 
 /**
@@ -51,6 +54,7 @@ const LIST_TITLE: Record<OpeningSegment, string> = {
 export const SubLinkDiscoverScreen: React.FC<Props> = ({
   center,
   placeLabel,
+  areaName,
   onPickLocation,
   onOpenMap,
   onShowOnMap,
@@ -128,8 +132,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
       {/* Rec centers' open play (Pickup and All tabs): the city's page has the details. */}
       {shownPickups.length ? (
         <>
-          <Text style={styles.section}>REC CENTER OPEN PLAY</Text>
-          <Text style={styles.sectionNote}>Drop-in sessions run by city rec centers. Check the city's page before you go.</Text>
+          <Text style={styles.section}>OPEN PLAY</Text>
           {shownPickups.slice(0, pickupLimit).map((p) => (
             <View key={p.id} style={[styles.listItem, styles.recItem]}>
               <PickupCard
@@ -148,7 +151,6 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
       {shownLeagues.length ? (
         <>
           <Text style={styles.section}>LEAGUE SIGNUPS</Text>
-          <Text style={styles.sectionNote}>From city rec departments. Sign up on the city's site.</Text>
           {shownLeagues.slice(0, leagueLimit).map((l) => (
             <View key={l.id} style={[styles.listItem, styles.recItem]}>
               <LeagueCard
@@ -179,6 +181,8 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         unreadAlerts={unreadAlerts}
         onOpenAlerts={onOpenAlerts}
         onOpenSettings={onOpenSettings}
+        areaName={areaName}
+        onPickLocation={onPickLocation}
       />
       <FlatList
         data={list}
@@ -266,7 +270,6 @@ const makeStyles = (c: ThemeColors) =>
     empty: { marginHorizontal: 16, color: c.textMuted, fontSize: 14 },
     listItem: { marginHorizontal: 16 },
     recItem: { marginBottom: 12 },
-    sectionNote: { marginHorizontal: 16, marginTop: -4, marginBottom: 10, color: c.textMuted, fontSize: 12.5 },
     more: { alignSelf: 'center', marginBottom: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: c.border },
     moreText: { color: c.textBody, fontSize: 13, fontWeight: '800' },
   });

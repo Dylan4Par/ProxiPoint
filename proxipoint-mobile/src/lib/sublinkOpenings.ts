@@ -65,9 +65,18 @@ export const TIER_PILLS: Array<{ id: SkillTier | 'all'; label: string }> = [
 export const SEGMENTS: Array<{ id: OpeningSegment; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'sub', label: 'Sub Spots' },
-  { id: 'league', label: 'League' },
   { id: 'pickup', label: 'Pickup' },
+  { id: 'league', label: 'Leagues' },
+  { id: 'tournament', label: 'Tournaments' },
 ];
+
+/**
+ * Tournaments have no type of their own yet: anything whose name says tournament (or tourney,
+ * classic, shootout) counts, from sub requests and pickup to rec centers' leagues and open play.
+ */
+export function isTournament(...names: Array<string | null | undefined>): boolean {
+  return names.some((n) => !!n && /\b(tournament|tourney|shootout|classic)s?\b/i.test(n));
+}
 
 /** How many of the Filters sheet's settings (gender, skill tier) differ from the default. */
 export function activeFilterCount(f: OpeningFilterState): number {
@@ -190,6 +199,7 @@ export function inSegment(o: SportOpening, segment: OpeningSegment): boolean {
   if (segment === 'league') return o.opening_type === 'free_agent_roster';
   // Tryouts and clinics sit with the pickup runs.
   if (segment === 'pickup') return isRun(o);
+  if (segment === 'tournament') return isTournament(o.title, o.league?.league_name, o.team_name);
   return o.opening_type === segment;
 }
 

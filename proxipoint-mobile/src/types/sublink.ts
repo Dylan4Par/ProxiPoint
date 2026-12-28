@@ -163,7 +163,7 @@ export interface Waitlist {
 
 
 /** The list's segment bar under OPEN SUB SPOTS & PICKUP RUNS. */
-export type OpeningSegment = 'all' | 'sub' | 'league' | 'pickup';
+export type OpeningSegment = 'all' | 'sub' | 'pickup' | 'league' | 'tournament';
 
 /** Everything Discover filters openings by. */
 export interface OpeningFilterState {

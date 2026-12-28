@@ -734,6 +734,7 @@ export const DiscoverScreen: React.FC = () => {
         <SubLinkDiscoverScreen
           center={{ latitude: discoverPlace.latitude, longitude: discoverPlace.longitude }}
           placeLabel={discoverLabel}
+          areaName={discoverPlace.name ? cityLabel(discoverPlace) : cityLabel(home)}
           onPickLocation={() => setCityPickerFor('discover')}
           onOpenMap={(fit) => {
             goTo('map');
