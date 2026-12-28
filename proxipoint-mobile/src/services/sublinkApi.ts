@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import type { AccountDetails } from '../lib/accountDetails';
+import type { PlayerPrefs } from '../lib/playerPrefs';
 import type { History, Regular, RsvpResponse, TeamsHome } from '../lib/teamRsvp';
 import type {
   ClaimErrorCode,
@@ -514,4 +515,38 @@ export async function boostOpening(id: string, token: string | null): Promise<st
     body: '{}',
   });
   return out.message ?? 'Boosted.';
+}
+
+/**
+ * GET /api/v1/sublink/me/prefs: your sports, travel distance and sub alert settings as the server
+ * keeps them (the same ones sublink.team/me edits). null when it can't be reached.
+ */
+export async function fetchPlayerPrefs(token: string): Promise<PlayerPrefs | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/v1/sublink/me/prefs`, { headers: headers(token) });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { prefs?: PlayerPrefs };
+    return body.prefs ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** PUT /api/v1/sublink/me/prefs: replace them all. True when the server saved them. */
+export async function savePlayerPrefs(token: string, prefs: PlayerPrefs): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}/api/v1/sublink/me/prefs`, {
+      method: 'PUT',
+      headers: headers(token, true),
+      body: JSON.stringify({
+        ...prefs,
+        // The server allows 1–80 km.
+        radiusM: Math.min(80_000, Math.max(1_000, Math.round(prefs.radiusM))),
+        windows: prefs.windows.map(({ days, start, end }) => ({ days, start, end })),
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

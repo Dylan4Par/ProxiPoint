@@ -130,8 +130,8 @@ export type OnboardingStep = 'profile' | 'home' | 'interests' | 'privacy';
 
 export const ONBOARDING_STEPS: Array<{ id: OnboardingStep; title: string; optional: boolean }> = [
   { id: 'profile', title: 'Your name', optional: false },
-  { id: 'home', title: 'Your area', optional: true },
-  { id: 'interests', title: 'What you’re into', optional: true },
+  { id: 'home', title: 'Where you play', optional: true },
+  { id: 'interests', title: 'Your sports', optional: true },
   { id: 'privacy', title: 'Your privacy', optional: false },
 ];
 
