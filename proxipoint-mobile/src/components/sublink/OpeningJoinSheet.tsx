@@ -143,6 +143,9 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
   }, [offer]);
   const state = joinState(o, Math.max(now, tickNow));
   const runWaitlist = useOpeningsStore((st) => st.waitlist);
+  // A guest looking around: they see the spot, and taking it asks them to sign up first.
+  const guest = useAuthStore((st) => st.status !== 'signedIn');
+  const askToSignIn = useAuthStore((st) => st.askToSignIn);
   const [waitBusy, setWaitBusy] = useState(false);
   const waitlistAction = async (action: 'join' | 'leave' | 'pass') => {
     setWaitBusy(true);
@@ -316,7 +319,7 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
             ) : null}
 
             {/* Waivers: SubLink's once per account, and the league's own if there is one. */}
-            {inAlready ? null : waivers.length === 0 ? (
+            {inAlready || guest ? null : waivers.length === 0 ? (
               <View style={styles.waiverDoneRow}>
                 <ShieldCheck size={18} color={styles.accent.color} strokeWidth={2.2} />
                 <Text style={styles.waiverDoneText}>{`You've accepted the ${SUBLINK_WAIVER.title}.`}</Text>
@@ -362,7 +365,7 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
               </>
             )}
           </View>
-          {!inAlready && (ask.length || !genderFits(pickedGender, o.gender_needed)) ? (
+          {!inAlready && !guest && (ask.length || !genderFits(pickedGender, o.gender_needed)) ? (
             <View style={styles.detailsBox}>
               <Text style={styles.section}>YOUR DETAILS</Text>
               {ask.length ? (
@@ -447,7 +450,23 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
           {o.first_dibs && o.head_start_until && !inAlready ? (
             <Text style={styles.notice}>{`You're one of this team's regulars, so you see it first (until ${clockAt(o.head_start_until)}).`}</Text>
           ) : null}
-          {full && !started && (state === 'waitlist_join' || state === 'waitlist_on') ? (
+          {guest ? (
+            <TouchableOpacity
+              style={[styles.submit, (started || o.status !== 'open') && !full && styles.submitOff]}
+              disabled={started && !full}
+              onPress={() =>
+                askToSignIn(
+                  full
+                    ? 'Sign up to join the waitlist. If a spot opens, you’ll get 15 minutes to take it.'
+                    : 'Sign up to take this spot. It’s free, and it takes about a minute.',
+                )
+              }
+              accessibilityRole="button"
+              testID="guest-join"
+            >
+              <Text style={styles.submitText}>{started && !full ? 'Already started' : full ? 'Sign up to join the waitlist' : 'Sign up to take this spot'}</Text>
+            </TouchableOpacity>
+          ) : full && !started && (state === 'waitlist_join' || state === 'waitlist_on') ? (
             <>
               <Text style={styles.notice}>
                 {state === 'waitlist_on'
