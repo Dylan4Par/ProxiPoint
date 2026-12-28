@@ -17,7 +17,9 @@ import {
   parseDateKey,
   weekStrip,
 } from '../../lib/sublinkOpenings';
+import { radiusLabel } from '../../lib/playerPrefs';
 import { searchRanges, useUnits } from '../../lib/units';
+import { usePlayerPrefsStore } from '../../stores/usePlayerPrefsStore';
 import { useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { OpeningFilterState } from '../../types/sublink';
 
@@ -47,7 +49,7 @@ const FULL_WEEKDAY: Record<string, string> = {
  *   1. Sport circles with names, edge to edge, scrolling sideways
  *   2. Tabs ALL · SUB SPOTS · LEAGUE · PICKUP, underlined
  *   3. The next 7 days (today first); tap one to see only that day, tap it again for any day
- *   4. Area ⌄ · distance ⌄ | Calendar (any date, months ahead) · Map (count) · Filters (gender and
+ *   4. "Near me (15 mi)" ⌄ (distance, and a way to change the area) | Calendar (any date, months ahead) · Map (count) · Filters (gender and
  *      skill tier, with a count of those set)
  * The top bar's search button opens a field under row 4 (it stays open while it has text).
  */
@@ -63,12 +65,15 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
   const days = weekStrip(now, filters.day);
   // The calendar button lights up when the picked day is past this week (the strip has moved).
   const farDay = !!filters.day && !weekStrip(now).some((d) => d.key === filters.day);
+  // Your travel distance (onboarding, Profile) is offered too, when it isn't one of the usual ones.
+  const travelM = usePlayerPrefsStore((st) => st.prefs.radiusM);
+  const choices =
+    ranges.some((r) => r.meters != null && Math.abs(r.meters - travelM) < 400)
+      ? ranges
+      : [...ranges.filter((r) => r.meters != null && r.meters < travelM), { label: radiusLabel(travelM, units), meters: travelM }, ...ranges.filter((r) => r.meters == null || r.meters > travelM)];
   const distanceLabel =
-    filters.maxDistanceMeters == null
-      ? narrow
-        ? 'Anywhere'
-        : 'Any distance'
-      : ranges.find((r) => r.meters === filters.maxDistanceMeters)?.label ?? 'Any distance';
+    filters.maxDistanceMeters == null ? (narrow ? 'any' : 'any distance') : radiusLabel(filters.maxDistanceMeters, units);
+  const areaLabel = `${placeLabel} (${distanceLabel})`;
 
   return (
     <View>
@@ -105,25 +110,15 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
         <View style={styles.dropdowns}>
           <TouchableOpacity
             style={[styles.dropdown, styles.placeDrop]}
-            onPress={onPickLocation}
-            accessibilityRole="button"
-            accessibilityLabel={`Area: ${placeLabel}`}
-          >
-            <Text style={styles.placeText} numberOfLines={1}>
-              {placeLabel}
-            </Text>
-            <ChevronDown size={16} color={styles.body.color} strokeWidth={2.4} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.dropdown, styles.distanceDrop]}
             onPress={() => setSheet('distance')}
             accessibilityRole="button"
-            accessibilityLabel={`Distance: ${distanceLabel}`}
+            accessibilityLabel={`Area: ${placeLabel}, ${distanceLabel === 'any' ? 'any distance' : `within ${distanceLabel}`}`}
+            testID="discover-area-distance"
           >
-            <Text style={styles.distanceText} numberOfLines={1}>
-              {distanceLabel}
+            <Text style={styles.placeText} numberOfLines={1}>
+              {areaLabel}
             </Text>
-            <ChevronDown size={15} color={styles.muted.color} />
+            <ChevronDown size={16} color={styles.body.color} strokeWidth={2.4} />
           </TouchableOpacity>
         </View>
         <TouchableOpacity
@@ -186,7 +181,8 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
       <Modal visible={sheet === 'distance'} transparent animationType="fade" onRequestClose={() => setSheet(null)}>
         <Pressable style={styles.centerBackdrop} onPress={() => setSheet(null)}>
           <View style={styles.menu}>
-            {ranges.map((r) => {
+            <Text style={styles.menuHead}>{`How far from ${placeLabel === 'Near me' ? 'you' : placeLabel}`}</Text>
+            {choices.map((r) => {
               const on = filters.maxDistanceMeters === r.meters;
               return (
                 <TouchableOpacity
@@ -198,12 +194,22 @@ export const TopFilterHeader: React.FC<Props> = ({ filters, setFilters, placeLab
                   }}
                 >
                   <Text style={[styles.menuText, on && styles.menuTextOn]}>
-                    {r.meters == null ? 'Any distance' : `Within ${r.label}`}
+                    {r.meters == null ? 'Any distance' : `Within ${r.label}${r.meters === travelM ? ' (your travel distance)' : ''}`}
                   </Text>
                   {on ? <Check size={18} color={styles.menuTextOn.color} /> : null}
                 </TouchableOpacity>
               );
             })}
+            <TouchableOpacity
+              style={[styles.menuRow, styles.menuArea]}
+              onPress={() => {
+                setSheet(null);
+                onPickLocation();
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.menuAreaText}>Change area…</Text>
+            </TouchableOpacity>
           </View>
         </Pressable>
       </Modal>
@@ -318,7 +324,12 @@ export const SportPillRow: React.FC<RowProps> = ({ filters, setFilters, compact 
 export const SegmentTabs: React.FC<RowProps> = ({ filters, setFilters, compact }) => {
   const styles = useThemedStyles(makeStyles);
   return (
-  <View style={[styles.tabs, compact && styles.tabsCompact]}>
+  <ScrollView
+    horizontal
+    showsHorizontalScrollIndicator={false}
+    style={[styles.tabsScroll, compact && styles.tabsCompact]}
+    contentContainerStyle={styles.tabs}
+  >
     {SEGMENTS.map((t) => {
       const on = filters.segment === t.id;
       return (
@@ -336,7 +347,7 @@ export const SegmentTabs: React.FC<RowProps> = ({ filters, setFilters, compact }
         </TouchableOpacity>
       );
     })}
-  </View>
+  </ScrollView>
   );
 };
 
@@ -499,9 +510,10 @@ const makeStyles = (c: ThemeColors) =>
     sportLabelOn: { color: c.text, fontWeight: '900' },
 
     // 2. Tabs
-    tabs: { flexDirection: 'row', marginTop: 14, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: c.border },
+    tabsScroll: { flexGrow: 0, marginTop: 14, borderBottomWidth: 1, borderBottomColor: c.border },
+    tabs: { flexGrow: 1, flexDirection: 'row', paddingHorizontal: 8 },
     tabsCompact: { marginTop: 0 },
-    tab: { flex: 1, alignItems: 'center', paddingTop: 6 },
+    tab: { flexGrow: 1, alignItems: 'center', paddingTop: 6, paddingHorizontal: 10 },
     tabText: { color: c.textMuted, fontSize: 13, fontWeight: '800', letterSpacing: 0.6, paddingBottom: 9 },
     tabTextOn: { color: c.text, fontWeight: '900' },
     underline: { alignSelf: 'stretch', marginHorizontal: 6, height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3, marginBottom: -1 },
@@ -532,9 +544,7 @@ const makeStyles = (c: ThemeColors) =>
     dropdown: { flexDirection: 'row', alignItems: 'center', gap: 3, minWidth: 0, height: ROUND },
     // When space runs out, the area name gives way before the distance.
     placeDrop: { flexShrink: 2 },
-    distanceDrop: { flexShrink: 1 },
     placeText: { flexShrink: 1, color: c.text, fontSize: 15, fontWeight: '900' },
-    distanceText: { flexShrink: 1, color: c.textBody, fontSize: 14, fontWeight: '700' },
     round: {
       flexShrink: 0,
       width: ROUND,
@@ -585,6 +595,9 @@ const makeStyles = (c: ThemeColors) =>
     menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, height: 48 },
     menuText: { color: c.textBody, fontSize: 15, fontWeight: '600' },
     menuTextOn: { color: c.accent, fontWeight: '800' },
+    menuHead: { color: c.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 0.6, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 4 },
+    menuArea: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, marginTop: 4 },
+    menuAreaText: { color: c.accent, fontSize: 15, fontWeight: '800' },
 
     // Filters sheet
     sheetWrap: { flex: 1, justifyContent: 'flex-end' },

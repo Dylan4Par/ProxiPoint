@@ -1,4 +1,4 @@
-import { distanceMeters, localDateKey, parseDateKey, sportName } from './sublinkOpenings';
+import { distanceMeters, isTournament, localDateKey, parseDateKey, sportName } from './sublinkOpenings';
 import type { Facility, LeagueSignup, OpeningFilterState, RecPickup } from '../types/sublink';
 
 /**
@@ -129,7 +129,10 @@ export function visibleRecPickups(
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 }
 
-/** The rec listings a Discover tab shows: open play on Pickup and All, leagues on League and All. */
+/**
+ * The rec listings a Discover tab shows: open play on Pickup and All, leagues on Leagues and All,
+ * and on Tournaments whichever of either is named as one.
+ */
 export function recForTab(
   leagues: LeagueSignup[],
   pickups: RecPickup[],
@@ -137,6 +140,12 @@ export function recForTab(
   center: { latitude: number; longitude: number } | null,
   now: number,
 ): { leagues: LeagueSignup[]; pickups: RecPickup[] } {
+  if (f.segment === 'tournament') {
+    return {
+      leagues: visibleLeagues(leagues, f, center).filter((l) => isTournament(l.league_name, l.division)),
+      pickups: visibleRecPickups(pickups, f, center, now).filter((p) => isTournament(p.title)),
+    };
+  }
   return {
     leagues: f.segment === 'league' || f.segment === 'all' ? visibleLeagues(leagues, f, center) : [],
     pickups: f.segment === 'pickup' || f.segment === 'all' ? visibleRecPickups(pickups, f, center, now) : [],
