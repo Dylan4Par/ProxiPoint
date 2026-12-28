@@ -29,7 +29,7 @@ async function ensureNotificationHandler() {
     await Notifications.setNotificationChannelAsync(PROXIMITY_CHANNEL_ID, {
       name: 'Proximity alerts',
       importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
+      // No sound name: Android plays its default sound for high-importance channels ('default' is read as a missing custom file).
     });
   }
   handlerReady = true;
@@ -137,7 +137,7 @@ export async function registerPushToken(send: (token: string, platform: 'ios' | 
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Spots and teams',
         importance: Notifications.AndroidImportance.HIGH,
-        sound: 'default',
+        // No sound name: Android plays its default sound for high-importance channels ('default' is read as a missing custom file).
       });
     }
     token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
