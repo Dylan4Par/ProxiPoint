@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import type { AccountDetails } from '../lib/accountDetails';
 import type { PlayerPrefs } from '../lib/playerPrefs';
 import type { FindPlayersResult, FoundFlag } from '../lib/findPlayers';
+import type { JoinAsk, TeamOpening } from '../lib/teamOpenings';
 import type { History, Regular, RsvpResponse, TeamsHome } from '../lib/teamRsvp';
 import type {
   ClaimErrorCode,
@@ -495,6 +496,50 @@ export async function changeRegular(teamId: string, userId: string, add: boolean
     add ? { method: 'POST', body: JSON.stringify({ userId }) } : { method: 'DELETE' },
   );
   return { regulars: out.regulars ?? [], pastSubs: out.pastSubs ?? [] };
+}
+
+// ---- Need Players (the server's teamopenings.go) -------------------------------------------------
+
+/** GET /team-openings: teams looking for players near a point (signed out too). */
+export async function fetchTeamOpenings(center: { latitude: number; longitude: number } | null, token: string | null): Promise<TeamOpening[]> {
+  const q = center ? `?lat=${center.latitude}&lng=${center.longitude}&radius_m=80000` : '';
+  // Signed out (looking around) works too: the token only adds my own request's status.
+  const res = await fetch(`${API_URL}/api/v1/sublink/team-openings${q}`, { headers: headers(token) });
+  if (!res.ok) throw new TeamsError('Couldn’t load teams looking for players.');
+  const out = (await res.json().catch(() => ({}))) as { openings?: TeamOpening[] };
+  return out.openings ?? [];
+}
+
+/** POST /team-openings/:id/request: ask to join (the captains approve). */
+export async function askToJoinTeam(openingId: string, note: string, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/team-openings/${encodeURIComponent(openingId)}/request`, token, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+}
+
+/** DELETE /team-openings/:id/request: take my request back. */
+export async function withdrawJoinAsk(openingId: string, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/team-openings/${encodeURIComponent(openingId)}/request`, token, { method: 'DELETE' });
+}
+
+/** GET /teams/:id/need-players: the team's open request and who asked to join (captains). */
+export async function fetchNeedPlayers(teamId: string, token: string | null): Promise<{ opening: TeamOpening | null; requests: JoinAsk[] }> {
+  const out = await teamsCall<{ opening?: TeamOpening | null; requests?: JoinAsk[] }>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/need-players`,
+    token,
+  );
+  return { opening: out.opening ?? null, requests: out.requests ?? [] };
+}
+
+/** POST /teams/:id/join-requests/:rid/approve|decline. "joined": on the roster now. */
+export async function decideJoinAsk(teamId: string, requestId: string, approve: boolean, token: string | null): Promise<'joined' | 'approved' | 'declined'> {
+  const out = await teamsCall<{ status: 'joined' | 'approved' | 'declined' }>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/join-requests/${encodeURIComponent(requestId)}/${approve ? 'approve' : 'decline'}`,
+    token,
+    { method: 'POST' },
+  );
+  return out.status;
 }
 
 // ---- Find Players (the server's findplayers.go) -------------------------------------------------
