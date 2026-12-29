@@ -3,6 +3,7 @@ import { LEGAL_VERSION } from '../lib/legal';
 import {
   RESERVED_HANDLES,
   cleanHandle,
+  isValidEmail,
   isValidPassword,
   normalizeEmail,
   type AuthErrorCode,
@@ -30,6 +31,8 @@ export interface AuthAccount {
   /** Version of the Terms / Privacy / Guidelines agreed to (see lib/legal.ts), and when. */
   termsVersion?: string | null;
   termsAcceptedAt?: string | null;
+  /** False until the 6-digit code from the sign-up email is entered (missing: confirmed). */
+  emailConfirmed?: boolean;
 }
 
 export interface AuthSession {
@@ -154,6 +157,8 @@ export async function signUp(emailRaw: string, password: string, acceptedTermsVe
     onboarded: false,
     termsVersion: acceptedTermsVersion,
     termsAcceptedAt: new Date().toISOString(),
+    // The stand-in has no email to send a code to.
+    emailConfirmed: true,
     check: weakDigest(`${email}:${password}`),
   };
   await saveLocal({ ...accounts, [email]: account });
@@ -194,6 +199,29 @@ export async function requestPasswordReset(emailRaw: string): Promise<void> {
     return;
   }
   await pause();
+}
+
+// ---- Confirming the email (the server's accounts/emailcode.go) ------------------------------
+
+/** Sends a new code (once a minute). resendIn: seconds before another can be sent. */
+export async function sendEmailCode(accessToken: string): Promise<{ sentTo: string; resendIn: number }> {
+  if (usingLocalAuth) return { sentTo: '', resendIn: 60 };
+  return call<{ sentTo: string; resendIn: number }>('/v1/me/email/code', {}, accessToken);
+}
+
+/** Checks the code; the account comes back with emailConfirmed true. */
+export async function verifyEmailCode(accessToken: string, code: string): Promise<AuthAccount> {
+  if (usingLocalAuth) throw new AuthError('unknown');
+  const data = await call<{ account: AuthAccount }>('/v1/me/email/verify', { code }, accessToken);
+  return data.account;
+}
+
+/** Fixes a mistyped address (only before it's confirmed) and sends a code there. */
+export async function changeUnconfirmedEmail(accessToken: string, emailRaw: string): Promise<{ account: AuthAccount; sentTo: string }> {
+  const email = normalizeEmail(emailRaw);
+  if (!isValidEmail(email)) throw new AuthError('invalid_request');
+  if (usingLocalAuth) throw new AuthError('unknown');
+  return call<{ account: AuthAccount; sentTo: string }>('/v1/me/email', { email }, accessToken);
 }
 
 /** Is this handle free? (Format problems are checked first with handleProblem.) */

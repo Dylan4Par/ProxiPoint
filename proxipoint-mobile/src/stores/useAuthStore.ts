@@ -13,6 +13,7 @@ import {
   deleteAccount as serverDeleteAccount,
   disableAccount as serverDisableAccount,
   signOut as serverSignOut,
+  type AuthAccount,
   type AuthSession,
   type OnboardingProfile,
 } from '../services/authApi';
@@ -92,6 +93,14 @@ interface AuthState {
    * thrown. `retry: false` for calls where a second try would count against a limit (delete).
    */
   authed: <T>(fn: (accessToken: string) => Promise<T>, options?: { retry?: boolean }) => Promise<T>;
+  /** The account changed on the server (email confirmed or fixed): keep the session, swap the account. */
+  updateAccount: (account: AuthAccount) => Promise<void>;
+  /** "Later" on the email code page after sign-up (this launch only): onboarding goes on. */
+  emailCodeLater: boolean;
+  setEmailCodeLater: (later: boolean) => void;
+  /** A SubLink action answered "email_unconfirmed": the code sheet opens (DiscoverScreen). */
+  emailCodeAsk: boolean;
+  setEmailCodeAsk: (ask: boolean) => void;
 }
 
 const statusFor = (session: AuthSession | null): AuthStatus =>
@@ -166,6 +175,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const touched = touchSession(clock, now);
     await AsyncStorage.setItem(CLOCK_KEY, JSON.stringify(touched)).catch(() => undefined);
     set({ session, seed, clock: touched, status: statusFor(session) });
+  },
+
+  emailCodeLater: false,
+  setEmailCodeLater: (later) => set({ emailCodeLater: later }),
+  emailCodeAsk: false,
+  setEmailCodeAsk: (ask) => set({ emailCodeAsk: ask }),
+  updateAccount: async (account) => {
+    const session = get().session;
+    if (!session || session.account.userId !== account.userId) return;
+    const next = { ...session, account: { ...session.account, ...account } };
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next)).catch(() => undefined);
+    set({ session: next });
   },
 
   setSession: async (session) => {

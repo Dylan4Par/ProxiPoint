@@ -183,6 +183,10 @@ export type AuthErrorCode =
   | 'weak_password'
   | 'terms_required'
   | 'rate_limited'
+  | 'wrong_code'
+  | 'expired_code'
+  | 'already_confirmed'
+  | 'invalid_request'
   | 'network'
   | 'unknown';
 
@@ -201,9 +205,28 @@ export function authErrorMessage(code: AuthErrorCode): string {
       return 'Please agree to the Terms, Privacy Policy and Community Guidelines to continue.';
     case 'rate_limited':
       return 'Too many tries. Wait a minute and try again.';
+    case 'wrong_code':
+      return 'That code isn’t right. Check the email and try again.';
+    case 'expired_code':
+      return 'That code has run out. Send a new one.';
+    case 'already_confirmed':
+      return 'Your email is already confirmed.';
+    case 'invalid_request':
+      return 'Check what you typed and try again.';
     case 'network':
       return `Can’t reach ${APP_NAME}. Check your connection.`;
     default:
       return 'Something went wrong. Try again.';
   }
+}
+
+/** The 6 digits from what was typed or pasted ("123 456", "123-456"), or null. */
+export function cleanEmailCode(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  return digits.length === 6 ? digits : null;
+}
+
+/** An account still waiting on its sign-up code. Older sessions (no field) count as confirmed. */
+export function needsEmailCode(account: { emailConfirmed?: boolean } | null | undefined): boolean {
+  return account?.emailConfirmed === false;
 }
