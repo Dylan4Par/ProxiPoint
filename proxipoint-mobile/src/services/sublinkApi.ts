@@ -404,6 +404,12 @@ async function teamsCall<T>(path: string, token: string | null, init: RequestIni
   return out;
 }
 
+/** GET /me/openings "requests": sub requests I was told about and can still take. */
+export async function fetchMySubRequests(token: string | null): Promise<SportOpening[]> {
+  const out = await teamsCall<{ requests?: SportOpening[] }>('/api/v1/sublink/me/openings', token);
+  return out.requests ?? [];
+}
+
 /** GET /api/v1/sublink/me/home: your teams and their upcoming games, with RSVPs. */
 export async function fetchTeamsHome(token: string | null): Promise<TeamsHome> {
   const out = await teamsCall<Partial<TeamsHome>>('/api/v1/sublink/me/home', token);

@@ -41,6 +41,8 @@ import { SubLinkTeamsScreen } from './SubLinkTeamsScreen';
 import { useSubLinkPush } from '../components/sublink/useSubLinkPush';
 import { usePushTargetStore } from '../stores/usePushTargetStore';
 import { useTeamOpeningsStore } from '../stores/useTeamOpeningsStore';
+import { useSubRequestsStore } from '../stores/useSubRequestsStore';
+import { unseenCount } from '../lib/subRequests';
 import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
@@ -97,6 +99,8 @@ export const DiscoverScreen: React.FC = () => {
   const askToSignIn = useAuthStore((s) => s.askToSignIn);
   // SubLink: push registration, and a tapped notification's screen (Discover's join sheet or Teams).
   useSubLinkPush();
+  // New sub requests for me: a count on the Teams tab until the Teams page is opened.
+  const subRequestsNew = useSubRequestsStore((st) => unseenCount(st.requests.map((r) => r.id), st.seen));
   const pushTarget = usePushTargetStore((s) => s.target);
   useEffect(() => {
     if (!pushTarget || !FEATURES.sublinkDiscover) return;
@@ -1176,6 +1180,7 @@ export const DiscoverScreen: React.FC = () => {
         // Unread alerts now sit on Profile (View alerts).
         badgeTab="profile"
         unreadCount={tab === 'profile' && profileView === 'alerts' ? 0 : unread}
+        tabBadges={FEATURES.sublinkDiscover && tab !== 'channels' ? { channels: subRequestsNew } : undefined}
         dropActive={dropOpen || createChooser || createNew || createEvent}
         onDrop={() => {
           if (guest && askToSignIn('Sign up to post a pickup run, find a sub, or start a team.')) return;
