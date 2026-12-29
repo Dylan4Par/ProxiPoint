@@ -19,6 +19,9 @@ import { CalendarPlus, ChevronRight, Mail, MapPin, Minus, Plus, RefreshCw, Searc
 import { FindPlayersScreen } from '../components/sublink/FindPlayersScreen';
 import { TeamOpeningCard } from '../components/sublink/TeamOpeningCard';
 import { useTeamOpeningsStore } from '../stores/useTeamOpeningsStore';
+import { useSubRequestsStore } from '../stores/useSubRequestsStore';
+import { openingShareText, openingShareUrl } from '../lib/sublinkOpenings';
+import { OpeningCard } from '../components/sublink/OpeningCard';
 import { JoinRequestsCard } from '../components/sublink/JoinRequestsCard';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
@@ -113,7 +116,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([load(), useTeamOpeningsStore.getState().load()]);
+    await Promise.all([load(), useTeamOpeningsStore.getState().load(), useSubRequestsStore.getState().load()]);
     setRefreshing(false);
   }, [load]);
 
@@ -197,6 +200,16 @@ export const SubLinkTeamsScreen: React.FC = () => {
     void loadOpenings();
   }, [pushTarget, loadOpenings]);
 
+  // Sub requests for me (from notifications): listed first. Opening this page counts them as seen.
+  const subRequests = useSubRequestsStore((st) => st.requests);
+  useEffect(() => {
+    void useSubRequestsStore.getState().load();
+  }, []);
+  useEffect(() => {
+    useSubRequestsStore.getState().markSeen();
+  }, [subRequests]);
+  const nowMs = Date.now();
+
   const teamsById = useMemo(() => new Map((home?.teams ?? []).map((t) => [t.id, t])), [home]);
   const thisWeek = useMemo(() => nextGames(home?.games ?? []), [home]);
   const team = openTeam ? teamsById.get(openTeam) ?? null : null;
@@ -235,6 +248,26 @@ export const SubLinkTeamsScreen: React.FC = () => {
               Captains start a team on sublink.team and share its join link. Players join from the link, then RSVP to games here.
             </Text>
             <Button label="Start or join a team" onPress={() => void Linking.openURL(PORTAL_URL).catch(() => undefined)} />
+          </View>
+        ) : null}
+
+        {subRequests.length > 0 ? (
+          <View testID="sub-requests">
+            <Text style={styles.section}>Sub requests for you</Text>
+            {subRequests.map((o) => (
+              <View key={o.id} style={styles.subRequest}>
+                <OpeningCard
+                  opening={o}
+                  now={nowMs}
+                  distance={null}
+                  claiming={false}
+                  // The join screen (waivers, take the spot) lives on Discover.
+                  onAction={() => usePushTargetStore.getState().open({ kind: 'opening', id: o.id })}
+                  onPress={() => usePushTargetStore.getState().open({ kind: 'opening', id: o.id })}
+                  onShare={() => void Share.share({ message: openingShareText(o, nowMs), url: openingShareUrl(o.id), title: o.title })}
+                />
+              </View>
+            ))}
           </View>
         ) : null}
 
@@ -1016,6 +1049,7 @@ function Chips<T extends string>({ value, options, onChange }: { value: T; optio
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
+    subRequest: { marginBottom: 12 },
     ink: { color: c.text },
     cut: { color: c.surface },
     muted: { color: c.textMuted },

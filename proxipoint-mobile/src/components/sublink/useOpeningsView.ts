@@ -3,6 +3,7 @@ import { Share } from 'react-native';
 import { distanceMeters, listOpenings, openingShareText, openingShareUrl, urgentOpenings } from '../../lib/sublinkOpenings';
 import { formatDistanceIn, useUnits } from '../../lib/units';
 import { useOpeningsStore } from '../../stores/useOpeningsStore';
+import { useSubRequestsStore } from '../../stores/useSubRequestsStore';
 import { usePushTargetStore } from '../../stores/usePushTargetStore';
 import { fetchOpening } from '../../services/sublinkApi';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -57,7 +58,12 @@ export function useOpeningsView(center: { latitude: number; longitude: number })
     })();
   }, [pushTarget]);
   /** Take the spot, having accepted this waiver version. Resolves to null, or why not. */
-  const join = (o: SportOpening, acceptWaivers: string[]): Promise<ClaimErrorCode | null> => claim(o.id, acceptWaivers);
+  const join = async (o: SportOpening, acceptWaivers: string[]): Promise<ClaimErrorCode | null> => {
+    const why = await claim(o.id, acceptWaivers);
+    // Taken: it leaves "Sub requests for you" on the Teams page.
+    if (!why) void useSubRequestsStore.getState().load();
+    return why;
+  };
 
   const onShare = (o: SportOpening) => {
     void Share.share({ message: openingShareText(o, now), url: openingShareUrl(o.id), title: o.title });
