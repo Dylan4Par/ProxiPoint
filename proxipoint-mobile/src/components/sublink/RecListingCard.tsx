@@ -30,6 +30,8 @@ interface Props {
   url: string | null;
   actionLabel: string;
   facility: Facility | null;
+  /** "Registration closes Fri", "Full · waitlist"; `soon` stands out. Null for none. */
+  registration?: { text: string; soon: boolean } | null;
   /** On the map: tapping the card shows its spot, and the shown one is outlined. */
   onPress?: () => void;
   /** Tapping the photo (Discover: shows the listing on Explore Map). */
@@ -41,7 +43,7 @@ interface Props {
  * A rec department's listing (a league signup or an open play session), shaped like the opening
  * cards. Its button opens the city's own page: these are signed up for there, not claimed here.
  */
-export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility, onPress, onPhotoPress, selected }) => {
+export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title, where, timeTop, timeBottom, price, distance, url, actionLabel, facility, registration, onPress, onPhotoPress, selected }) => {
   const styles = useThemedStyles(makeStyles);
   const narrow = useWindowDimensions().width < 400;
   const photo = openingPhoto({ sport, photo_url: null, title, facility: facility ?? { name: where } });
@@ -94,6 +96,13 @@ export const RecListingCard: React.FC<Props> = ({ sport, badge, tone, tag, title
         <Text style={styles.where} numberOfLines={1}>
           {where}
         </Text>
+        {registration ? (
+          <View style={[styles.registration, registration.soon && styles.registrationSoon]}>
+            <Text style={[styles.registrationText, registration.soon && styles.registrationSoonText]} numberOfLines={1}>
+              {registration.text}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.bottom}>
           <View style={styles.time} accessibilityLabel={`${timeTop}, ${timeBottom}`}>
@@ -185,6 +194,10 @@ const makeStyles = (c: ThemeColors) =>
     distanceText: { color: c.textBody, fontSize: 12, fontWeight: '700' },
     title: { marginTop: 4, color: c.text, fontSize: 16, fontWeight: '900', lineHeight: 21 },
     where: { marginTop: 1, color: c.textSecondary, fontSize: 13 },
+    registration: { alignSelf: 'flex-start', maxWidth: '100%', marginTop: 5, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: c.surfaceDim },
+    registrationSoon: { backgroundColor: BRAND_COLORS.navy },
+    registrationText: { color: c.textBody, fontSize: 11.5, fontWeight: '800' },
+    registrationSoonText: { color: BRAND_COLORS.lime },
     bottom: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
     time: { flexShrink: 0, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 8, backgroundColor: c.surfaceDim },
     timeText: { color: c.textBody, fontSize: 11.5, lineHeight: 15, fontWeight: '800' },

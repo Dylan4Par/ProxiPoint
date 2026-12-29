@@ -228,11 +228,23 @@ export type ClaimErrorCode =
   | 'unknown';
 
 /**
+ * Where signing up stands on the city's page, from the server's weekly pull and daily check.
+ * Missing or null: an older server, or the page doesn't say.
+ */
+export interface RegistrationInfo {
+  registration_status?: 'open' | 'full' | 'waitlist' | 'closed' | 'not_open_yet' | 'broken' | null;
+  /** "2027-02-26", the last day to register. */
+  registration_deadline?: string | null;
+  /** ISO 8601 */
+  registration_checked_at?: string | null;
+}
+
+/**
  * A rec department's league, as the weekly rec-site pull lists it (GET /api/v1/sublink/leagues).
  * People sign up on the city's own page (`source_url`); it's never claimed in SubLink.
  * One row is one division on one night: a league with two nights comes as two.
  */
-export interface LeagueSignup {
+export interface LeagueSignup extends RegistrationInfo {
   id: string;
   league_name: string;
   /** e.g. "Spring 2027" */
@@ -260,7 +272,7 @@ export interface LeagueSignup {
 }
 
 /** A rec center's open play or drop-in session (GET /api/v1/sublink/rec-pickups). */
-export interface RecPickup {
+export interface RecPickup extends RegistrationInfo {
   id: string;
   title: string;
   sport: SportSlug;

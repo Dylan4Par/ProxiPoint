@@ -1,6 +1,6 @@
 import React from 'react';
 import { RecListingCard } from './RecListingCard';
-import { clock24, leagueBadge, leagueFee, leagueTag, leagueWhere, seasonDates } from '../../lib/recListings';
+import { clock24, leagueBadge, leagueFee, leagueTag, leagueWhere, registrationBadge, seasonDates } from '../../lib/recListings';
 import { clockLabel, dayLabel, sportName } from '../../lib/sublinkOpenings';
 import type { LeagueSignup, RecPickup } from '../../types/sublink';
 
@@ -31,6 +31,7 @@ export const LeagueCard: React.FC<Common & { league: LeagueSignup }> = ({ league
     distance={distance}
     url={l.source_url}
     actionLabel="Sign up"
+    registration={registrationBadge(l, Date.now())}
     facility={l.facility}
     onPress={onPress}
     onPhotoPress={onPhotoPress}
@@ -53,6 +54,7 @@ export const PickupCard: React.FC<Common & { pickup: RecPickup; now: number }> =
     distance={distance}
     url={p.source_url}
     actionLabel="Details"
+    registration={registrationBadge(p, now)}
     facility={p.facility}
     onPress={onPress}
     onPhotoPress={onPhotoPress}
