@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Map as MapLibreMap, Marker, type StyleSpecification } from '@maplibre/maplibre-react-native';
@@ -45,6 +45,7 @@ import {
 import { SUBLINK_WAIVER, waiversToAccept } from '../../lib/sublinkWaiver';
 import { useWaiverStore } from '../../stores/useWaiverStore';
 import { useOpeningsStore } from '../../stores/useOpeningsStore';
+import { useSubRequestsStore } from '../../stores/useSubRequestsStore';
 import { clockAt, joinState, liveOffer, offerClock, waitlistLine } from '../../lib/waitlist';
 import { boostOpening, fetchOpening } from '../../services/sublinkApi';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -54,6 +55,9 @@ import { genderFits, guardianBlocks, isMinor, looksLikeEmail, missingForSpot, ol
 import { claimErrorMessage } from '../../services/sublinkApi';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../theme/ThemeContext';
 import type { ClaimErrorCode, SportOpening } from '../../types/sublink';
+
+/** How long "Passed" shows before the sheet closes itself. */
+const PASS_CLOSE_MS = 1500;
 
 interface Props {
   opening: SportOpening;
@@ -154,8 +158,18 @@ export const OpeningJoinSheet: React.FC<Props> = ({ opening: o, now, claiming, s
     setWaitBusy(false);
     if (why) setError(why);
     else if (action === 'join') setNotice("You're on the waitlist. If a spot opens, you'll get a notification and 15 minutes to take it.");
-    else setNotice(action === 'pass' ? 'Passed. The next player gets the spot.' : 'You left the waitlist.');
+    else if (action === 'pass') {
+      // Done with it: off "Sub requests for you", and the sheet closes after a moment.
+      setNotice('Passed. The next player gets the spot.');
+      useSubRequestsStore.getState().drop(o.id);
+      void useSubRequestsStore.getState().load();
+      closeTimer.current = setTimeout(onClose, PASS_CLOSE_MS);
+    } else setNotice('You left the waitlist.');
   };
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
   const full = !inAlready && !offer && (spotsLeft(o) === 0 || o.status === 'filled');
   const regularsFirst = state === 'regulars_first';
   const started = !inAlready && Date.parse(o.starts_at) <= now;

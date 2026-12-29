@@ -14,6 +14,8 @@ interface State {
   load: () => Promise<void>;
   /** The Teams page is open: everything listed now counts as seen. */
   markSeen: () => void;
+  /** Passed on (or otherwise done with): off the list now, before the server says so. */
+  drop: (id: string) => void;
 }
 
 /**
@@ -36,6 +38,7 @@ export const useSubRequestsStore = create<State>((set, get) => ({
       // Offline or the server is busy: keep what's shown.
     }
   },
+  drop: (id) => set((st) => ({ requests: st.requests.filter((r) => r.id !== id) })),
   markSeen: () => {
     const seen = get().requests.map((r) => r.id);
     set({ seen });
