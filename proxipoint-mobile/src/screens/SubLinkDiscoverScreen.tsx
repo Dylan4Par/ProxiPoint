@@ -1,9 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DiscoverAppHeader } from '../components/sublink/DiscoverAppHeader';
 import { OpeningCard } from '../components/sublink/OpeningCard';
 import { OpeningJoinSheet } from '../components/sublink/OpeningJoinSheet';
 import { LeagueCard, PickupCard } from '../components/sublink/recCards';
+import { TeamOpeningRow, TeamsNeedStrip } from '../components/sublink/TeamOpeningCard';
+import { visibleTeamOpenings } from '../lib/teamOpenings';
+import { useTeamOpeningsStore, type TeamsFocus } from '../stores/useTeamOpeningsStore';
 import { TopFilterHeader } from '../components/sublink/TopFilterHeader';
 import { URGENT_CARD_WIDTH, UrgentSubCarouselCard } from '../components/sublink/UrgentSubCarouselCard';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
@@ -27,6 +30,8 @@ interface Props {
   onOpenMap: (fit?: Array<{ latitude: number; longitude: number }>) => void;
   /** Explore Map with this rec listing picked (its place in the middle, its card first). */
   onShowOnMap: (listing: { id: string; facility: Facility }) => void;
+  /** The Teams page's "Teams looking for players", for one league or one request (or all). */
+  onOpenTeams: (focus: TeamsFocus) => void;
   /** The top bar: alerts bell (with unread count) and Settings. */
   unreadAlerts: number;
   onOpenAlerts: () => void;
@@ -58,6 +63,7 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   onPickLocation,
   onOpenMap,
   onShowOnMap,
+  onOpenTeams,
   unreadAlerts,
   onOpenAlerts,
   onOpenSettings,
@@ -72,6 +78,16 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
   const { leagues: shownLeagues, pickups: shownPickups } = useMemo(
     () => recForTab(leagues, recPickups, filters, center, now),
     [leagues, recPickups, filters, center, now],
+  );
+  // Teams looking for players (Need Players) around Discover's place: the league cards' badges and
+  // their own section, both opening the Teams page.
+  const teamOpenings = useTeamOpeningsStore((st) => st.openings);
+  useEffect(() => {
+    void useTeamOpeningsStore.getState().load({ latitude: center.latitude, longitude: center.longitude });
+  }, [center.latitude, center.longitude]);
+  const shownTeamOpenings = useMemo(
+    () => (filters.segment === 'all' || filters.segment === 'league' ? visibleTeamOpenings(teamOpenings, filters) : []),
+    [teamOpenings, filters],
   );
   // How many of each list show before "Show more" (All shows a few of each).
   const page = filters.segment === 'all' ? 5 : REC_PAGE;
@@ -147,6 +163,23 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
         </>
       ) : null}
 
+      {/* Teams looking for players (All and League tabs): asking to join happens on the Teams page. */}
+      {shownTeamOpenings.length ? (
+        <>
+          <Text style={styles.section}>TEAMS LOOKING FOR PLAYERS</Text>
+          {shownTeamOpenings.slice(0, 3).map((o) => (
+            <View key={o.id} style={[styles.listItem, styles.recItem]}>
+              <TeamOpeningRow opening={o} distance={formatDistanceIn(o.distanceM, units)} onPress={() => onOpenTeams({ openingId: o.id })} />
+            </View>
+          ))}
+          {shownTeamOpenings.length > 3 ? (
+            <TouchableOpacity onPress={() => onOpenTeams(null)} accessibilityRole="button" style={styles.listItem}>
+              <Text style={styles.teamNeedMore}>{`See all ${shownTeamOpenings.length} on the Teams page`}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </>
+      ) : null}
+
       {/* Rec departments' leagues (League and All tabs): signed up for on the city's page. */}
       {shownLeagues.length ? (
         <>
@@ -159,6 +192,9 @@ export const SubLinkDiscoverScreen: React.FC<Props> = ({
                 // A league without a venue has no spot on the map.
                 onPhotoPress={l.facility ? () => onShowOnMap({ id: `league-${l.id}`, facility: l.facility! }) : undefined}
               />
+              {l.team_openings ? (
+                <TeamsNeedStrip count={l.team_openings} onPress={() => onOpenTeams({ leagueId: l.id, leagueName: l.league_name })} />
+              ) : null}
             </View>
           ))}
           <ShowMore total={shownLeagues.length} limit={leagueLimit} onMore={() => setLeaguesShown(leagueLimit + REC_PAGE)} styles={styles} />
@@ -270,6 +306,7 @@ const makeStyles = (c: ThemeColors) =>
     empty: { marginHorizontal: 16, color: c.textMuted, fontSize: 14 },
     listItem: { marginHorizontal: 16 },
     recItem: { marginBottom: 12 },
+    teamNeedMore: { color: c.accent, fontSize: 14, fontWeight: '800', marginBottom: 12 },
     more: { alignSelf: 'center', marginBottom: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, borderWidth: 1, borderColor: c.border },
     moreText: { color: c.textBody, fontSize: 13, fontWeight: '800' },
   });

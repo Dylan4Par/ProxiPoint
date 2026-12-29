@@ -9,7 +9,9 @@ import { OpeningMapPins } from '../components/sublink/OpeningMapPins';
 import { useOpeningsView } from '../components/sublink/useOpeningsView';
 import { LeagueCard, PickupCard } from '../components/sublink/recCards';
 import { BRAND_COLORS } from '../lib/brand';
-import { isRecMapItem, recForTab, recMapItems, type RecMapItem } from '../lib/recListings';
+import { isRecMapItem, recForTab, recMapItems, teamOpeningMapItems, type RecMapItem } from '../lib/recListings';
+import { TeamOpeningRow, TeamsNeedStrip } from '../components/sublink/TeamOpeningCard';
+import { useTeamOpeningsStore, type TeamsFocus } from '../stores/useTeamOpeningsStore';
 import { clusterPins, distanceMeters, facilityGroups, type MapPinItem, type PinCluster } from '../lib/sublinkOpenings';
 import { formatDistanceIn, useUnits } from '../lib/units';
 import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
@@ -25,6 +27,8 @@ interface Props {
   selectRequest?: { id: string; facilityId: string; latitude: number; longitude: number; key: number } | null;
   /** Back to Discover's list (no longer shown here: the bottom bar's Discover does it). */
   onShowList?: () => void;
+  /** The Teams page's "Teams looking for players" (a league's, or one request first). */
+  onOpenTeams?: (focus: TeamsFocus) => void;
 }
 
 /** How much of the card list shows: just its header, about one card, or the whole area. */
@@ -39,7 +43,7 @@ const COLLAPSED_GUESS = 54;
  * and a shared pin zooms in so its places separate. Tap a card: the map moves to its spot.
  * ProxiPoint's Points and posts are hidden here.
  */
-export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, selectRequest = null }) => {
+export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitRequest, selectRequest = null, onOpenTeams }) => {
   const styles = useThemedStyles(makeStyles);
   const { claiming, saved, toggleSave, now, all: openings, leagues, recPickups, filters, setFilters, onShare, distanceOf, joining, openJoin, closeJoin, join } =
     useOpeningsView(center);
@@ -49,10 +53,13 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
   const units = useUnits();
   // The openings plus the rec departments' open play and leagues Discover shows (same tab and
   // filters), each at its place. Rec cards link out to the city's page; they're never claimed.
+  // Teams looking for players: a listed league's show as its pin's badge; ones with a league typed
+  // in get their own pin. Either opens the Teams page.
+  const teamOpenings = useTeamOpeningsStore((st) => st.openings);
   const rec = useMemo(() => {
     const { leagues: l, pickups: p } = recForTab(leagues, recPickups, filters, center, now);
-    return recMapItems(l, p);
-  }, [leagues, recPickups, filters, center, now]);
+    return [...recMapItems(l, p), ...teamOpeningMapItems(teamOpenings, filters)];
+  }, [leagues, recPickups, filters, center, now, teamOpenings]);
   const all = useMemo<Array<SportOpening | RecMapItem>>(() => [...openings, ...rec], [openings, rec]);
   const groups = useMemo(() => facilityGroups<MapPinItem & (SportOpening | RecMapItem)>(all), [all]);
   // What the map shows, so pins that would overlap share one (worked out again as it zooms).
@@ -236,12 +243,22 @@ export const SubLinkMapScreen: React.FC<Props> = ({ center, placeLabel, fitReque
             renderItem={({ item }) =>
               isRecMapItem(item) ? (
                 item.kind === 'league' ? (
-                  <LeagueCard
-                    league={item.league}
-                    distance={formatDistanceIn(distanceMeters(center, item.facility), units)}
-                    onPress={() => showOnMap(item)}
-                    selected={picked.length === 1 && item.facility.id === picked[0]}
-                  />
+                  <View>
+                    <LeagueCard
+                      league={item.league}
+                      distance={formatDistanceIn(distanceMeters(center, item.facility), units)}
+                      onPress={() => showOnMap(item)}
+                      selected={picked.length === 1 && item.facility.id === picked[0]}
+                    />
+                    {item.league.team_openings ? (
+                      <TeamsNeedStrip
+                        count={item.league.team_openings}
+                        onPress={() => onOpenTeams?.({ leagueId: item.league.id, leagueName: item.league.league_name })}
+                      />
+                    ) : null}
+                  </View>
+                ) : item.kind === 'team_opening' ? (
+                  <TeamOpeningRow opening={item.opening} distance={formatDistanceIn(item.opening.distanceM, units)} onPress={() => onOpenTeams?.({ openingId: item.opening.id })} />
                 ) : (
                   <PickupCard
                     pickup={item.pickup}

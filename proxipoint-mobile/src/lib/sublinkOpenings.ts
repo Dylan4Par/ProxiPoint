@@ -424,6 +424,8 @@ export interface MapPinItem {
   title: string;
   facility: SportOpening['facility'];
   pinTone?: CardBadgeTone;
+  /** Teams here looking for players (Need Players): the pin gets a "teams" badge. */
+  teamsNeeded?: number;
 }
 
 const toneOf = (o: MapPinItem): CardBadgeTone => o.pinTone ?? cardBadge(o as SportOpening).tone;

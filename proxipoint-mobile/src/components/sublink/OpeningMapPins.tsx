@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { Marker } from '@maplibre/maplibre-react-native';
+import { Users } from 'lucide-react-native';
 import { SportBall } from './SportBall';
 import { BRAND_COLORS } from '../../lib/brand';
 import type { CardBadgeTone, MapPinItem, PinCluster } from '../../lib/sublinkOpenings';
@@ -64,6 +65,8 @@ export const OpeningMapPins: React.FC<{
         const size = on ? 50 : 42;
         const sport = c.sports[still ? 0 : tick % c.sports.length];
         const places = c.facilityIds.length;
+        // Teams here looking for players: a lime ring outside and a people badge.
+        const teams = c.openings.reduce((sum, o) => sum + (o.teamsNeeded ?? 0), 0);
         return (
           <Marker
             key={`opening-${c.key}${on ? '-sel' : ''}`}
@@ -74,9 +77,15 @@ export const OpeningMapPins: React.FC<{
           >
             <View
               pointerEvents="none"
-              style={[styles.pin, { width: size, height: size, borderRadius: size / 2, borderColor: RING[c.tone] }, on && styles.pinOn]}
+              style={[
+                styles.pin,
+                { width: size, height: size, borderRadius: size / 2, borderColor: RING[c.tone] },
+                on && styles.pinOn,
+                teams > 0 && styles.pinTeams,
+              ]}
               accessible
               accessibilityRole="button"
+              accessibilityHint={teams ? `${teams === 1 ? '1 team needs' : `${teams} teams need`} players here` : undefined}
               accessibilityLabel={
                 n === 1
                   ? `${c.openings[0].facility.name}: ${c.openings[0].title}`
@@ -86,6 +95,11 @@ export const OpeningMapPins: React.FC<{
               }
             >
               <SportBall sport={sport} size={on ? 30 : 24} cut={styles.pin.backgroundColor as string} />
+              {teams > 0 ? (
+                <View style={styles.teams}>
+                  <Users size={11} color={BRAND_COLORS.navy} strokeWidth={3} />
+                </View>
+              ) : null}
               {n > 1 ? (
                 <View style={styles.count}>
                   <Text style={styles.countText}>{n > 99 ? '99+' : n}</Text>
@@ -113,6 +127,21 @@ const makeStyles = (c: ThemeColors) =>
       elevation: 4,
     },
     pinOn: { borderWidth: 4 },
+    // A lime halo around the ring (Android draws the shadow as elevation only, so the badge carries it too).
+    pinTeams: { shadowColor: BRAND_COLORS.lime, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+    teams: {
+      position: 'absolute',
+      bottom: -5,
+      left: -7,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: BRAND_COLORS.lime,
+      borderWidth: 1.5,
+      borderColor: c.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     count: {
       position: 'absolute',
       top: -5,

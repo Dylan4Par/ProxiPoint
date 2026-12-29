@@ -40,6 +40,7 @@ import { SubLinkProfileScreen } from './SubLinkProfileScreen';
 import { SubLinkTeamsScreen } from './SubLinkTeamsScreen';
 import { useSubLinkPush } from '../components/sublink/useSubLinkPush';
 import { usePushTargetStore } from '../stores/usePushTargetStore';
+import { useTeamOpeningsStore } from '../stores/useTeamOpeningsStore';
 import { FEATURES } from '../lib/brand';
 import { ChannelsScreen, type ChannelsSegment } from './ChannelsScreen';
 import { setTimeWindow, timeWindowLabel, useTimeWindow } from '../lib/timeWindow';
@@ -99,7 +100,7 @@ export const DiscoverScreen: React.FC = () => {
   const pushTarget = usePushTargetStore((s) => s.target);
   useEffect(() => {
     if (!pushTarget || !FEATURES.sublinkDiscover) return;
-    setTab(pushTarget.kind === 'team' ? 'channels' : 'discover');
+    setTab(pushTarget.kind === 'team' || pushTarget.kind === 'team_opening' ? 'channels' : 'discover');
   }, [pushTarget]);
   // Profile tab: the profile itself, or My Drops opened from it.
   // Profile tab: the profile itself, or a page opened from it (My Drops, alerts, My Series).
@@ -740,6 +741,10 @@ export const DiscoverScreen: React.FC = () => {
             goTo('map');
             if (fit?.length) setMapFit({ points: fit, key: Date.now() });
           }}
+          onOpenTeams={(focus) => {
+            useTeamOpeningsStore.getState().setFocus(focus);
+            goTo('channels');
+          }}
           onShowOnMap={({ id, facility }) => {
             goTo('map');
             setMapSelect({ id, facilityId: facility.id, latitude: facility.latitude, longitude: facility.longitude, key: Date.now() });
@@ -817,6 +822,10 @@ export const DiscoverScreen: React.FC = () => {
           fitRequest={mapFit}
           selectRequest={mapSelect}
           onShowList={() => goTo('discover')}
+          onOpenTeams={(focus) => {
+            useTeamOpeningsStore.getState().setFocus(focus);
+            goTo('channels');
+          }}
         />
       ) : null}
 

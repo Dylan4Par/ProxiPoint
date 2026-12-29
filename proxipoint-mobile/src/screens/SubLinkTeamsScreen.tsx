@@ -17,6 +17,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarPlus, ChevronRight, Mail, MapPin, Minus, Plus, RefreshCw, Search, Share2, UserPlus, Users, X } from 'lucide-react-native';
 import { FindPlayersScreen } from '../components/sublink/FindPlayersScreen';
+import { TeamOpeningCard } from '../components/sublink/TeamOpeningCard';
+import { useTeamOpeningsStore } from '../stores/useTeamOpeningsStore';
+import { JoinRequestsCard } from '../components/sublink/JoinRequestsCard';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
 import { BRAND_COLORS } from '../lib/brand';
@@ -110,7 +113,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), useTeamOpeningsStore.getState().load()]);
     setRefreshing(false);
   }, [load]);
 
@@ -162,6 +165,38 @@ export const SubLinkTeamsScreen: React.FC = () => {
     void load();
   }, [pushTarget, load]);
 
+  // Teams looking for players (Need Players), around Discover's place. Discover and the map send
+  // people here with a focus: one league's teams, or one request.
+  const openings = useTeamOpeningsStore((st) => st.openings);
+  const focus = useTeamOpeningsStore((st) => st.focus);
+  const loadOpenings = useTeamOpeningsStore((st) => st.load);
+  useEffect(() => {
+    void loadOpenings();
+  }, [loadOpenings]);
+  const myTeamIds = useMemo(() => new Set((home?.teams ?? []).map((t) => t.id)), [home]);
+  const shownOpenings = useMemo(() => {
+    const others = openings.filter((o) => !myTeamIds.has(o.teamId));
+    if (focus && 'leagueId' in focus) return others.filter((o) => o.leagueId === focus.leagueId);
+    if (focus && 'openingId' in focus) {
+      // The one tapped first, then the rest.
+      return [...others.filter((o) => o.id === focus.openingId), ...others.filter((o) => o.id !== focus.openingId)];
+    }
+    return others;
+  }, [openings, focus, myTeamIds]);
+  const scrollRef = React.useRef<ScrollView>(null);
+  const [openingsY, setOpeningsY] = useState<number | null>(null);
+  useEffect(() => {
+    if (focus && openingsY !== null) scrollRef.current?.scrollTo({ y: Math.max(0, openingsY - 8), animated: true });
+  }, [focus, openingsY]);
+
+  // A tapped notification about a team looking for players: show it here.
+  useEffect(() => {
+    if (pushTarget?.kind !== 'team_opening') return;
+    usePushTargetStore.getState().clear();
+    useTeamOpeningsStore.getState().setFocus({ openingId: pushTarget.openingId });
+    void loadOpenings();
+  }, [pushTarget, loadOpenings]);
+
   const teamsById = useMemo(() => new Map((home?.teams ?? []).map((t) => [t.id, t])), [home]);
   const thisWeek = useMemo(() => nextGames(home?.games ?? []), [home]);
   const team = openTeam ? teamsById.get(openTeam) ?? null : null;
@@ -176,6 +211,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingBottom: navHeight + 24 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
@@ -248,6 +284,28 @@ export const SubLinkTeamsScreen: React.FC = () => {
               <Text style={styles.link}>Start another team on sublink.team</Text>
             </TouchableOpacity>
           </>
+        ) : null}
+
+        {shownOpenings.length > 0 || (focus && 'leagueId' in focus) ? (
+          <View onLayout={(e) => setOpeningsY(e.nativeEvent.layout.y)} testID="teams-looking">
+            <View style={styles.row}>
+              <Text style={[styles.section, styles.flex]}>Teams looking for players</Text>
+              {focus ? (
+                <TouchableOpacity onPress={() => useTeamOpeningsStore.getState().setFocus(null)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={styles.link}>Show all</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {focus && 'leagueId' in focus ? <Text style={styles.small}>{focus.leagueName}</Text> : null}
+            {shownOpenings.length === 0 ? (
+              <Text style={styles.body}>No teams in this league are looking for players right now.</Text>
+            ) : null}
+            {shownOpenings.map((o) => (
+              <View key={o.id} style={styles.gapTop}>
+                <TeamOpeningCard opening={o} highlighted={!!focus && 'openingId' in focus && focus.openingId === o.id} onToast={setToast} />
+              </View>
+            ))}
+          </View>
         ) : null}
       </ScrollView>
 
@@ -469,6 +527,8 @@ const TeamSheet: React.FC<{
             ) : null}
           </View>
         ) : null}
+
+        {cap ? <JoinRequestsCard teamId={team.id} sport={team.sport} onChanged={onChanged} onToast={onToast} /> : null}
 
         {upcoming.length === 0 ? (
           <Text style={[styles.body, styles.gapTop]}>
