@@ -50,6 +50,7 @@ import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SkillTier } from '../types/sublink';
 import { fetchPlan, sendPushTest, type PlanView } from '../services/sublinkApi';
 import { useAuthStore } from '../stores/useAuthStore';
+import { needsEmailCode } from '../lib/authForm';
 
 interface Props {
   profile: MyProfile;
@@ -189,6 +190,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const handle = profile.handle.replace(/^@/, '');
   const initial = profile.displayName.trim().charAt(0).toUpperCase() || '?';
 
+  const emailPending = useAuthStore((st) => needsEmailCode(st.session?.account));
   return (
     <View style={styles.screen}>
       <View style={styles.bar}>
@@ -214,6 +216,19 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navHeight + 24 }]}>
+        {/* "Do this later" after sign-up: the email still needs its code. */}
+        {emailPending ? (
+          <TouchableOpacity
+            style={[styles.card, styles.emailCard]}
+            onPress={() => useAuthStore.getState().setEmailCodeAsk(true)}
+            accessibilityRole="button"
+            testID="profile-confirm-email"
+          >
+            <Text style={styles.cardTitle}>Confirm your email</Text>
+            <Text style={styles.detailLine}>Enter the 6-digit code we emailed you to take spots, join teams and post.</Text>
+            <Text style={styles.emailLink}>Enter the code</Text>
+          </TouchableOpacity>
+        ) : null}
         {/* 1. You */}
         <View style={styles.card}>
           <View style={styles.visibility} accessibilityRole="radiogroup">
@@ -960,6 +975,8 @@ const makeStyles = (c: ThemeColors) =>
 
     content: { paddingHorizontal: 16, gap: 14 },
     card: { borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, padding: 16 },
+    emailCard: { borderColor: c.accent, borderWidth: 2 },
+    emailLink: { color: c.accent, fontSize: 15, fontWeight: '900', marginTop: 10 },
     cardTitle: { flex: 1, color: c.text, fontSize: 18, fontWeight: '900' },
     detailLine: { color: c.textSecondary, fontSize: 14, marginTop: 4 },
     detailNeed: { color: c.text, fontSize: 14, fontWeight: '700', marginVertical: 6 },

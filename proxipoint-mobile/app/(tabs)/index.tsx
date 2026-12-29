@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { DiscoverScreen } from '../../src/screens/DiscoverScreen';
 import { AuthFlow } from '../../src/screens/auth/AuthFlow';
 import { GuestSignInSheet } from '../../src/components/auth/GuestSignInSheet';
+import { EmailCodeAsk } from '../../src/components/auth/EmailCodeForm';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { useColors } from '../../src/theme/ThemeContext';
 
@@ -30,5 +31,11 @@ export default function TabOneScreen() {
       </>
     );
   if (status !== 'signedIn') return <AuthFlow />;
-  return <DiscoverScreen />;
+  return (
+    <>
+      <DiscoverScreen />
+      {/* An action that needs a confirmed email opens the code sheet. */}
+      <EmailCodeAsk />
+    </>
+  );
 }

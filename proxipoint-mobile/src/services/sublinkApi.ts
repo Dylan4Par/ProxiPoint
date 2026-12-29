@@ -25,6 +25,31 @@ import type {
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.callsignsolutions.com';
 
 /**
+ * Called when an action answers "email_unconfirmed" (the sign-up code hasn't been entered): the
+ * app opens the code sheet (DiscoverScreen sets it). The call itself still fails as usual.
+ */
+let onEmailUnconfirmed: (() => void) | null = null;
+export function setEmailUnconfirmedHandler(fn: (() => void) | null): void {
+  onEmailUnconfirmed = fn;
+}
+
+// Every call in this file goes through here, so a 403 "email_unconfirmed" from any of them asks
+// for the code.
+const fetch = async (input: string, init?: RequestInit): Promise<Response> => {
+  const response = await globalThis.fetch(input, init);
+  if (response.status === 403 && onEmailUnconfirmed) {
+    response
+      .clone()
+      .json()
+      .then((body: { error?: string }) => {
+        if (body?.error === 'email_unconfirmed') onEmailUnconfirmed?.();
+      })
+      .catch(() => undefined);
+  }
+  return response;
+};
+
+/**
  * Sent with signed-in calls: the server keeps it with each waiver acceptance (overwatchcore-ingest
  * waiverrecords.go), so a record shows it was accepted in the app, and which version.
  */

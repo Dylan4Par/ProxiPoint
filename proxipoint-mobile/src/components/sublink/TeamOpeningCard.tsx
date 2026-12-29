@@ -250,7 +250,8 @@ const makeStyles = (c: ThemeColors) =>
     hint: { color: c.textMuted, fontSize: 12.5, marginTop: 6, lineHeight: 17 },
     error: { color: c.danger, fontSize: 13.5, marginTop: 8 },
     sheetWrap: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
+    // Edge to edge, written out (absoluteFillObject was removed in newer React Native).
+    backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: { backgroundColor: c.sheet, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 16 },
     sheetTitle: { color: c.text, fontSize: 19, fontWeight: '900' },
     input: {
