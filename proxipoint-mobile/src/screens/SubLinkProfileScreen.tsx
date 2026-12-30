@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   AppState,
+  KeyboardAvoidingView,
+  Platform,
   Image,
   Linking,
   Modal,
@@ -15,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '../components/common/KeyboardAwareScrollView';
 import { Bell, BellRing, Check, CircleCheck, Info, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
@@ -734,11 +737,17 @@ const SharingCard: React.FC = () => {
 const Sheet: React.FC<{ visible: boolean; title: string; onClose: () => void; children: React.ReactNode }> = ({ visible, title, onClose, children }) => {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  // The keyboard covers the bottom of the screen: lift the sheet above it so you can see what you
+  // type (Android: by the keyboard's height; iOS: KeyboardAvoidingView), like the city picker.
+  const keyboardHeight = useKeyboardHeight();
+  const lifted = Platform.OS === 'android' && keyboardHeight > 0;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetWrap}>
+      <KeyboardAvoidingView style={styles.sheetWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
+        <View
+          style={[styles.sheet, { paddingBottom: lifted ? 16 : 16 + insets.bottom }, lifted ? { marginBottom: keyboardHeight } : null]}
+        >
           <View style={styles.grabber} />
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle}>{title}</Text>
@@ -748,7 +757,7 @@ const Sheet: React.FC<{ visible: boolean; title: string; onClose: () => void; ch
           </View>
           {children}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

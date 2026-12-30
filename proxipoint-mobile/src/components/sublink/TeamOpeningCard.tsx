@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '../common/KeyboardAwareScrollView';
 import { ChevronRight, Users, X } from 'lucide-react-native';
 import { SportBall } from './SportBall';
 import { BRAND_COLORS } from '../../lib/brand';
@@ -119,14 +120,17 @@ export const TeamOpeningCard: React.FC<{ opening: TeamOpening; highlighted?: boo
 const AskSheet: React.FC<{ opening: TeamOpening; onClose: () => void; onSend: (note: string) => Promise<void> }> = ({ opening, onClose, onSend }) => {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  // Lift the sheet above the keyboard so what you type stays in view.
+  const kb = useKeyboardHeight();
+  const lifted = Platform.OS === 'android' && kb > 0;
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetWrap}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
+        <View style={[styles.sheet, { paddingBottom: lifted ? 16 : 16 + insets.bottom }, lifted ? { marginBottom: kb } : null]}>
           <View style={styles.row}>
             <Text style={[styles.sheetTitle, styles.flex]} numberOfLines={1}>{`Ask to join ${opening.teamName}`}</Text>
             <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
@@ -165,7 +169,7 @@ const AskSheet: React.FC<{ opening: TeamOpening; onClose: () => void; onSend: (n
             {busy ? <ActivityIndicator color={BRAND_COLORS.navy} /> : <Text style={styles.primaryText}>Send request</Text>}
           </TouchableOpacity>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

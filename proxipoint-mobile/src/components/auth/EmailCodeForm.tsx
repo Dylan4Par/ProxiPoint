@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '../common/KeyboardAwareScrollView';
 import { X } from 'lucide-react-native';
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from './AuthParts';
 import { authErrorMessage, cleanEmailCode, isValidEmail } from '../../lib/authForm';
@@ -165,11 +166,14 @@ export const EmailCodePage: React.FC<{ onLater: () => void }> = ({ onLater }) =>
 export const EmailCodeSheet: React.FC<{ onClose: () => void; onDone: () => void }> = ({ onClose, onDone }) => {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  // Lift the sheet above the keyboard so what you type stays in view.
+  const kb = useKeyboardHeight();
+  const lifted = Platform.OS === 'android' && kb > 0;
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.wrap}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.wrap}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]} testID="email-code-sheet">
+        <View style={[styles.sheet, { paddingBottom: lifted ? 16 : 16 + insets.bottom }, lifted ? { marginBottom: kb } : null]} testID="email-code-sheet">
           <View style={styles.head}>
             <Text style={styles.title}>Confirm your email</Text>
             <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
@@ -178,7 +182,7 @@ export const EmailCodeSheet: React.FC<{ onClose: () => void; onDone: () => void 
           </View>
           <EmailCodeForm onDone={onDone} />
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
