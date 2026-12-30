@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   AppState,
   Image,
   Linking,
@@ -14,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, BellRing, Check, CircleCheck, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
+import { Bell, BellRing, Check, CircleCheck, Info, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
 import { BRAND_COLORS } from '../lib/brand';
@@ -73,14 +74,19 @@ const BIO_MAX = 160;
  * SubLink's Profile: set up how captains and leagues reach you to fill their spots.
  *   1. You: photo, name, @handle · place, a line about how you play, Public / Private,
  *      and Verified Player once the server says so.
- *   2. Sub & Game Alerts: the master switch, phone notification status, the days and times
+ *   2. Sports and Skill: your sports with your level (and your own rating, like 3.5).
+ *   3. Sub & Game Alerts: the master switch, phone notification status, the days and times
  *      you can play, which kinds of openings alert you, and how far you'll go, ending with one
  *      sentence that says what you'll get.
- *   3. Desired Sports & Skill: your sports with your level (and your own rating, like 3.5).
  *   4. Your Details: birth date (18+), gender and phone, saved on the server.
  *   5. Help improve SubLink: the activity-sharing switch.
  * Settings save as you tap (on the phone for now; the server takes them with migration 031).
  */
+// What the Public/Private toggle means (the ⓘ beside it).
+const PUBLIC_NOTE =
+  'Captains can find you with Find Players when you play their sport and have sub alerts on. They see your first name and last initial, @handle, sports, level, positions, rough distance and games played.';
+const PRIVATE_NOTE = 'Only you see your sports and levels. Captains see your name when you take a spot.';
+
 export const SubLinkProfileScreen: React.FC<Props> = ({
   profile,
   placeLabel,
@@ -231,6 +237,19 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
         ) : null}
         {/* 1. You */}
         <View style={styles.card}>
+          <View style={styles.visRow}>
+            <TouchableOpacity
+              style={styles.infoBtn}
+              onPress={() =>
+                Alert.alert(prefs.isPublic ? 'Public profile' : 'Private profile', prefs.isPublic ? PUBLIC_NOTE : PRIVATE_NOTE)
+              }
+              accessibilityRole="button"
+              accessibilityLabel="What captains can see"
+              hitSlop={10}
+              testID="profile-visibility-info"
+            >
+              <Info size={20} color={styles.muted.color} strokeWidth={2.2} />
+            </TouchableOpacity>
           <View style={styles.visibility} accessibilityRole="radiogroup">
             {[true, false].map((pub) => {
               const on = prefs.isPublic === pub;
@@ -247,6 +266,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
                 </TouchableOpacity>
               );
             })}
+          </View>
           </View>
 
           <View style={styles.who}>
@@ -286,11 +306,6 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
               <Text style={styles.verifiedText}>Verified Player</Text>
             </View>
           ) : null}
-          <Text style={styles.visNote}>
-            {prefs.isPublic
-              ? 'Captains can find you with Find Players when you play their sport and have sub alerts on: your first name and last initial, @handle, sports, level, positions, rough distance and games played.'
-              : 'Only you see your sports and levels. Captains see your name when you take a spot.'}
-          </Text>
           {prefs.isPublic ? (
             <View style={styles.lookingRow}>
               <View style={styles.flex1}>
@@ -323,7 +338,56 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           </View>
         ) : null}
 
-        {/* 2. Sub & Game Alerts */}
+        {/* 2. Sports and Skill */}
+        <View style={styles.card}>
+          <View style={styles.headRow}>
+            <Text style={styles.cardTitle}>Sports and Skill</Text>
+            <TouchableOpacity
+              style={styles.headAdd}
+              onPress={() => {
+                setEditingSport(null);
+                setSheet('sport');
+              }}
+              accessibilityRole="button"
+            >
+              <Plus size={16} color={styles.accent.color} strokeWidth={2.6} />
+              <Text style={styles.headAddText}>Add Sport</Text>
+            </TouchableOpacity>
+          </View>
+          {prefs.sports.length === 0 ? (
+            <Text style={styles.hint}>Add the sports you play. Captains and leagues looking for your level will reach you.</Text>
+          ) : null}
+          <View style={[styles.wrap, { marginTop: 10 }]}>
+            {prefs.sports.map((s) => (
+              <TouchableOpacity
+                key={s.sport}
+                style={styles.sportChip}
+                onPress={() => {
+                  setEditingSport(s);
+                  setSheet('sport');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${sportChipLabel(s, sportName)}. Edit`}
+              >
+                <SportBall sport={s.sport} size={22} cut={styles.sportChip.backgroundColor as string} />
+                <Text style={styles.sportChipText}>{sportChipLabel(s, sportName)}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={styles.addChip}
+              onPress={() => {
+                setEditingSport(null);
+                setSheet('sport');
+              }}
+              accessibilityRole="button"
+            >
+              <Plus size={16} color={styles.muted.color} strokeWidth={2.4} />
+              <Text style={styles.addText}>Add Sport</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* 3. Sub & Game Alerts */}
         <View style={styles.card}>
           <View style={styles.headRow}>
             <Text style={styles.cardTitle}>Sub & Game Alerts</Text>
@@ -449,55 +513,6 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           <View style={styles.summary} accessibilityLiveRegion="polite">
             <Bell size={16} color={styles.accent.color} />
             <Text style={styles.summaryText}>{alertSummary(prefs, sportName, distance)}</Text>
-          </View>
-        </View>
-
-        {/* 3. Desired Sports & Skill */}
-        <View style={styles.card}>
-          <View style={styles.headRow}>
-            <Text style={styles.cardTitle}>Desired Sports & Skill</Text>
-            <TouchableOpacity
-              style={styles.headAdd}
-              onPress={() => {
-                setEditingSport(null);
-                setSheet('sport');
-              }}
-              accessibilityRole="button"
-            >
-              <Plus size={16} color={styles.accent.color} strokeWidth={2.6} />
-              <Text style={styles.headAddText}>Add Sport</Text>
-            </TouchableOpacity>
-          </View>
-          {prefs.sports.length === 0 ? (
-            <Text style={styles.hint}>Add the sports you play. Captains and leagues looking for your level will reach you.</Text>
-          ) : null}
-          <View style={[styles.wrap, { marginTop: 10 }]}>
-            {prefs.sports.map((s) => (
-              <TouchableOpacity
-                key={s.sport}
-                style={styles.sportChip}
-                onPress={() => {
-                  setEditingSport(s);
-                  setSheet('sport');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${sportChipLabel(s, sportName)}. Edit`}
-              >
-                <SportBall sport={s.sport} size={22} cut={styles.sportChip.backgroundColor as string} />
-                <Text style={styles.sportChipText}>{sportChipLabel(s, sportName)}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity
-              style={styles.addChip}
-              onPress={() => {
-                setEditingSport(null);
-                setSheet('sport');
-              }}
-              accessibilityRole="button"
-            >
-              <Plus size={16} color={styles.muted.color} strokeWidth={2.4} />
-              <Text style={styles.addText}>Add Sport</Text>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -1002,6 +1017,8 @@ const makeStyles = (c: ThemeColors) =>
     headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
     // You
+    visRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
+    infoBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     visibility: { alignSelf: 'flex-end', flexDirection: 'row', padding: 3, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceDim },
     visOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 9 },
     visOptionOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong },
