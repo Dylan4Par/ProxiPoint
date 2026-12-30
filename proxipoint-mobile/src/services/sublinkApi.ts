@@ -641,8 +641,17 @@ export interface PlanView {
   plan: 'free' | 'pro';
   paid: boolean;
   plansOn: boolean;
-  limits: { claims: number; requests: number; teams: number; boostsPerMonth: number; smsPerMonth: number; pings: number };
-  usage: { claims: number; requests: number; teams: number; boosts: number; sms: number };
+  limits: {
+    claims: number;
+    requests: number;
+    teams: number;
+    boostsPerMonth: number;
+    smsPerMonth: number;
+    pings: number;
+    events?: number;
+    eventMaxSpots?: number;
+  };
+  usage: { claims: number; requests: number; teams: number; boosts: number; sms: number; events?: number };
   renewsAt?: string;
   cancelsAtEnd?: boolean;
   status?: string;
