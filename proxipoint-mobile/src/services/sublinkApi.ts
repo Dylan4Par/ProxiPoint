@@ -504,8 +504,11 @@ export async function gameWaitlist(teamId: string, gameId: string, action: 'join
 }
 
 /** GET /teams/:id members with records: captains get everyone's, a player their own. */
-export async function fetchTeamRecords(teamId: string, token: string | null): Promise<Array<{ userId: string; name: string; isMe: boolean; history?: History }>> {
-  const out = await teamsCall<{ members?: Array<{ userId: string; name: string; isMe: boolean; history?: History }> }>(
+export async function fetchTeamRecords(
+  teamId: string,
+  token: string | null,
+): Promise<Array<{ userId: string; name: string; role?: string; isMe: boolean; history?: History }>> {
+  const out = await teamsCall<{ members?: Array<{ userId: string; name: string; role?: string; isMe: boolean; history?: History }> }>(
     `/api/v1/sublink/teams/${encodeURIComponent(teamId)}`,
     token,
   );

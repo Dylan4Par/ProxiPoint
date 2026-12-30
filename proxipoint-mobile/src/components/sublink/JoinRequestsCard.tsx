@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ArrowUpRight } from 'lucide-react-native';
 import { BRAND_COLORS } from '../../lib/brand';
 import { askerLine, askStatusLabel, needLine, leagueLine, type JoinAsk, type TeamOpening } from '../../lib/teamOpenings';
 import { decideJoinAsk, fetchNeedPlayers } from '../../services/sublinkApi';
@@ -69,7 +70,7 @@ export const JoinRequestsCard: React.FC<{
 
   return (
     <View style={styles.card} testID="join-requests">
-      <Text style={styles.title}>Need Players</Text>
+      {opening ? <Text style={styles.title}>Need players for the season</Text> : null}
       {opening ? (
         <>
           <Text style={styles.need}>{needLine(opening)}</Text>
@@ -81,15 +82,17 @@ export const JoinRequestsCard: React.FC<{
           </TouchableOpacity>
         </>
       ) : (
-        <>
-          <Text style={styles.small}>
-            Short on players for the season? Post a Need Players request on sublink.team. It shows on the Teams page and the map, and matching
-            players get an alert.
-          </Text>
-          <TouchableOpacity onPress={edit} accessibilityRole="link" hitSlop={6}>
-            <Text style={styles.link}>Post one on sublink.team</Text>
+        // Nothing posted: the ask, with the button to post it on sublink.team (league picked or typed).
+        <View style={styles.askRow}>
+          <View style={styles.askText}>
+            <Text style={styles.title}>Need players for the season?</Text>
+            <Text style={styles.small}>Post a public roster opening on the map and feed.</Text>
+          </View>
+          <TouchableOpacity style={styles.postBtn} onPress={edit} accessibilityRole="link" testID="post-listing">
+            <Text style={styles.postText}>Post listing</Text>
+            <ArrowUpRight size={15} color={BRAND_COLORS.navy} strokeWidth={2.6} />
           </TouchableOpacity>
-        </>
+        </View>
       )}
 
       {shown.length ? <Text style={styles.sub}>Asked to join</Text> : null}
@@ -125,7 +128,20 @@ export const JoinRequestsCard: React.FC<{
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
-    card: { marginTop: 14, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, padding: 14 },
+    // Lime-tinted, like the other "do this next" cards.
+    card: { marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(164,251,20,0.45)', backgroundColor: 'rgba(164,251,20,0.10)', padding: 14 },
+    askRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    askText: { flex: 1, minWidth: 0 },
+    postBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      height: 36,
+      paddingHorizontal: 14,
+      borderRadius: 18,
+      backgroundColor: BRAND_COLORS.lime,
+    },
+    postText: { color: BRAND_COLORS.navy, fontSize: 14, fontWeight: '900' },
     title: { color: c.text, fontSize: 16, fontWeight: '900' },
     need: { color: c.accent, fontSize: 14.5, fontWeight: '900', marginTop: 6 },
     small: { color: c.textSecondary, fontSize: 13.5, marginTop: 3, fontWeight: '400' },
