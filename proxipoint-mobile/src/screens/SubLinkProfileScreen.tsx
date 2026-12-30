@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from '../components/common/KeyboardAwareScrollView';
-import { Bell, BellRing, Check, CircleCheck, Info, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
+import { Bell, BellRing, Check, ChevronRight, CircleCheck, Info, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
 import { BRAND_COLORS } from '../lib/brand';
@@ -90,6 +90,21 @@ const PUBLIC_NOTE =
   'Captains can find you with Find Players when you play their sport and have sub alerts on. They see your first name and last initial, @handle, sports, level, positions, rough distance and games played.';
 const PRIVATE_NOTE = 'Only you see your sports and levels. Captains see your name when you take a spot.';
 
+/** What the plan sheet lists: how much of each limit you're using. */
+function planRows(plan: PlanView): Array<[string, string]> {
+  const rows: Array<[string, string]> = [
+    ['Spots you’re holding', `${plan.usage.claims} of ${plan.limits.claims}`],
+    ['Sub requests open', `${plan.usage.requests} of ${plan.limits.requests}`],
+    ['Teams', `${plan.usage.teams} of ${plan.limits.teams}`],
+  ];
+  if (plan.limits.events) rows.push(['Upcoming events at a time', `${plan.usage.events ?? 0} of ${plan.limits.events}`]);
+  if (plan.limits.eventMaxSpots) rows.push(['Spots per event', `Up to ${plan.limits.eventMaxSpots}`]);
+  if (plan.limits.boostsPerMonth) rows.push(['Urgent boosts this month', `${plan.limits.boostsPerMonth - plan.usage.boosts} left of ${plan.limits.boostsPerMonth}`]);
+  if (plan.limits.smsPerMonth) rows.push(['Text reminders this month', `${plan.usage.sms} of ${plan.limits.smsPerMonth}`]);
+  if (plan.limits.pings) rows.push(['Matching players alerted per post', `Up to ${plan.limits.pings}`]);
+  return rows;
+}
+
 export const SubLinkProfileScreen: React.FC<Props> = ({
   profile,
   placeLabel,
@@ -104,7 +119,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const navHeight = useNavBarHeight();
   const units = useUnits();
   const { prefs, load, update, toggleDay, toggleKind, removeWindow, addWindow, putSport, removeSport } = usePlayerPrefsStore();
-  const [sheet, setSheet] = useState<'window' | 'sport' | 'bio' | null>(null);
+  const [sheet, setSheet] = useState<'window' | 'sport' | 'bio' | 'plan' | null>(null);
   const [editingSport, setEditingSport] = useState<PlayerSport | null>(null);
   const [pushOk, setPushOk] = useState<boolean | null>(null);
   // Registration runs at sign-in; look again shortly after the screen opens.
@@ -241,6 +256,22 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
         {/* 1. You */}
         <View style={styles.card}>
           <View style={styles.visRow}>
+            {/* Your plan: a pill that opens what it includes (bought and managed on sublink.team). */}
+            {plan ? (
+              <TouchableOpacity
+                style={[styles.planPill, plan.plan === 'pro' && styles.planPillPro]}
+                onPress={() => setSheet('plan')}
+                accessibilityRole="button"
+                accessibilityLabel={`${plan.plan === 'pro' ? 'Pro' : 'Free'} plan. See what it includes`}
+                testID="plan-pill"
+              >
+                <Text style={[styles.planPillText, plan.plan === 'pro' && styles.planPillTextPro]}>
+                  {plan.plan === 'pro' ? 'Pro' : 'Free plan'}
+                </Text>
+                <ChevronRight size={14} color={plan.plan === 'pro' ? BRAND_COLORS.navy : styles.muted.color} strokeWidth={2.6} />
+              </TouchableOpacity>
+            ) : null}
+            <View style={styles.flex1} />
             <TouchableOpacity
               style={styles.infoBtn}
               onPress={() =>
@@ -325,21 +356,6 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
             </View>
           ) : null}
         </View>
-
-        {plan ? (
-          <View style={styles.card} testID="plan-card">
-            <View style={styles.headRow}>
-              <Text style={styles.cardTitle}>{plan.plan === 'pro' ? 'SubLink Pro' : 'Your plan: Free'}</Text>
-            </View>
-            <Text style={styles.pushText}>
-              {`Holding ${plan.usage.claims} of ${plan.limits.claims} spots · ${plan.usage.requests} of ${plan.limits.requests} sub requests open · ${plan.usage.teams} of ${plan.limits.teams} teams`}
-              {plan.plan === 'pro' && plan.limits.boostsPerMonth ? ` · ${plan.limits.boostsPerMonth - plan.usage.boosts} boosts left this month` : ''}
-            </Text>
-            <Text style={styles.hint}>
-              {plan.plansOn ? 'See plans and manage yours at sublink.team/plan.' : 'Launch special: everyone gets Pro’s limits for now. Plans are at sublink.team/plan.'}
-            </Text>
-          </View>
-        ) : null}
 
         {/* 2. Sports and Skill */}
         <View style={styles.card}>
@@ -544,6 +560,35 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           setSheet(null);
         }}
       />
+      {plan ? (
+        <Sheet visible={sheet === 'plan'} title={plan.plan === 'pro' ? 'SubLink Pro' : 'Your plan: Free'} onClose={() => setSheet(null)}>
+          <View testID="plan-sheet">
+            {planRows(plan).map(([label, value]) => (
+              <View key={label} style={styles.planRow}>
+                <Text style={styles.planLabel}>{label}</Text>
+                <Text style={styles.planValue}>{value}</Text>
+              </View>
+            ))}
+            {plan.renewsAt ? (
+              <Text style={styles.hint}>
+                {`${plan.cancelsAtEnd ? 'Ends' : 'Renews'} ${new Date(plan.renewsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}.`}
+              </Text>
+            ) : null}
+            <Text style={styles.hint}>
+              {plan.plansOn
+                ? 'Plans are bought and managed on sublink.team, not in the app.'
+                : 'Launch special: everyone gets Pro’s limits for now. Plans are bought and managed on sublink.team.'}
+            </Text>
+            <TouchableOpacity
+              style={styles.planButton}
+              onPress={() => void Linking.openURL('https://sublink.team/plan').catch(() => undefined)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.planButtonText}>{plan.plan === 'pro' ? 'Manage on sublink.team' : 'See plans on sublink.team'}</Text>
+            </TouchableOpacity>
+          </View>
+        </Sheet>
+      ) : null}
       <BioSheet
         visible={sheet === 'bio'}
         bio={profile.bio}
@@ -1027,6 +1072,33 @@ const makeStyles = (c: ThemeColors) =>
 
     // You
     visRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
+    planPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surfaceDim,
+    },
+    planPillPro: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    planPillText: { color: c.text, fontSize: 13.5, fontWeight: '800' },
+    planPillTextPro: { color: BRAND_COLORS.navy, fontWeight: '900' },
+    planRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    planLabel: { flex: 1, color: c.textBody, fontSize: 14.5 },
+    planValue: { color: c.text, fontSize: 14.5, fontWeight: '800' },
+    planButton: { marginTop: 16, height: 46, borderRadius: 23, backgroundColor: BRAND_COLORS.lime, alignItems: 'center', justifyContent: 'center' },
+    planButtonText: { color: BRAND_COLORS.navy, fontSize: 15, fontWeight: '900' },
     infoBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     visibility: { alignSelf: 'flex-end', flexDirection: 'row', padding: 3, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceDim },
     visOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 9 },
