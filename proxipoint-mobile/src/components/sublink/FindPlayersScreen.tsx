@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, ChevronDown, ChevronLeft, Flag, Star, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronUp, Flag, Star, X } from 'lucide-react-native';
 import { BRAND_COLORS } from '../../lib/brand';
 import {
   FLAG_REASONS,
@@ -88,6 +88,9 @@ export const FindPlayersScreen: React.FC<{
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu>(null);
+  // The filter pills stay tappable while a menu is open: another pill switches to its menu, the
+  // same pill closes it.
+  const toggleMenu = (m: Exclude<Menu, null>) => setMenu((cur) => (cur === m ? null : m));
   const [inviting, setInviting] = useState<FoundPlayer | null>(null);
   const [flagging, setFlagging] = useState<FoundPlayer | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -154,14 +157,14 @@ export const FindPlayersScreen: React.FC<{
         })}
       </View>
       <View style={styles.chips}>
-        <Chip label={dayChip(query.day)} on={query.day != null} onPress={() => setMenu('day')} />
-        <Chip label={withinLabel} on={!!query.withinM} onPress={() => setMenu('within')} />
-        <Chip label={query.level ? LEVEL_LABEL[query.level] : 'Any level'} on={!!query.level} onPress={() => setMenu('level')} />
+        <Chip label={dayChip(query.day)} on={query.day != null} open={menu === 'day'} onPress={() => toggleMenu('day')} />
+        <Chip label={withinLabel} on={!!query.withinM} open={menu === 'within'} onPress={() => toggleMenu('within')} />
+        <Chip label={query.level ? LEVEL_LABEL[query.level] : 'Any level'} on={!!query.level} open={menu === 'level'} onPress={() => toggleMenu('level')} />
         {positions.length ? (
           <Chip
             label={query.position ? positionLabel(team.sport, query.position) : 'Any position'}
             on={!!query.position}
-            onPress={() => setMenu('position')}
+            open={menu === 'position'} onPress={() => toggleMenu('position')}
           />
         ) : null}
         <Chip label="0 no-shows or flags" on={query.clean} toggle onPress={() => set({ clean: !query.clean })} />
@@ -172,7 +175,8 @@ export const FindPlayersScreen: React.FC<{
   );
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    // Android's back button closes an open filter menu first, then the screen.
+    <Modal visible animationType="slide" onRequestClose={() => (menu ? setMenu(null) : onClose())} statusBarTranslucent>
       <View style={[styles.screen, { paddingTop: insets.top + 6 }]} testID="find-players">
         <View style={styles.bar}>
           <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} style={styles.back}>
@@ -313,19 +317,29 @@ export const FindPlayersScreen: React.FC<{
   );
 };
 
-const Chip: React.FC<{ label: string; on: boolean; onPress: () => void; toggle?: boolean }> = ({ label, on, onPress, toggle }) => {
+const Chip: React.FC<{ label: string; on: boolean; onPress: () => void; toggle?: boolean; open?: boolean }> = ({
+  label,
+  on,
+  onPress,
+  toggle,
+  open,
+}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <TouchableOpacity
-      style={[styles.chip, on && styles.chipOn]}
+      style={[styles.chip, on && styles.chipOn, open && styles.chipOpen]}
       onPress={onPress}
       accessibilityRole={toggle ? 'switch' : 'button'}
-      accessibilityState={toggle ? { checked: on } : undefined}
+      accessibilityState={toggle ? { checked: on } : { expanded: !!open }}
     >
       <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
         {label}
       </Text>
-      {toggle ? on ? <Check size={15} color={styles.chipTextOn.color} strokeWidth={3} /> : null : <ChevronDown size={15} color={on ? styles.chipTextOn.color : styles.chipText.color} />}
+      {toggle ? on ? <Check size={15} color={styles.chipTextOn.color} strokeWidth={3} /> : null : open ? (
+        <ChevronUp size={15} color={on ? styles.chipTextOn.color : styles.chipText.color} />
+      ) : (
+        <ChevronDown size={15} color={on ? styles.chipTextOn.color : styles.chipText.color} />
+      )}
     </TouchableOpacity>
   );
 };
@@ -457,9 +471,20 @@ const ChoiceSheet: React.FC<{
   choices: Array<{ key: string; label: string; on: boolean; pick: () => void }>;
 }> = ({ title, onClose, choices }) => {
   const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  // A panel over the bottom of the screen, not a separate window, so the pills above it can
+  // still be tapped (a Modal would catch every touch until it closed).
   return (
-    <BottomSheet title={title} onClose={onClose}>
-      <ScrollView style={{ maxHeight: 420 }}>
+    <View style={[styles.sheet, styles.menuPanel, { paddingBottom: 16 + insets.bottom }]} testID="find-menu">
+      <View style={styles.sheetHead}>
+        <Text style={styles.sheetTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
+          <X size={22} color={styles.muted.color} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView style={{ maxHeight: 360 }}>
         {choices.map((ch) => (
           <TouchableOpacity
             key={ch.key}
@@ -476,7 +501,7 @@ const ChoiceSheet: React.FC<{
           </TouchableOpacity>
         ))}
       </ScrollView>
-    </BottomSheet>
+    </View>
   );
 };
 
@@ -625,6 +650,7 @@ const makeStyles = (c: ThemeColors) =>
       backgroundColor: c.surface,
     },
     chipOn: { borderColor: c.accent, backgroundColor: c.accentTint },
+    chipOpen: { borderWidth: 2, borderColor: c.accent },
     chipText: { color: c.textBody, fontSize: 14, fontWeight: '700' },
     chipTextOn: { color: c.text },
     count: { color: c.textMuted, fontSize: 13, marginTop: 12, marginBottom: 10 },
@@ -704,6 +730,17 @@ const makeStyles = (c: ThemeColors) =>
     footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 10, backgroundColor: c.nav, borderTopWidth: 1, borderTopColor: c.border },
     footerText: { color: c.textMuted, fontSize: 13, textAlign: 'center' },
     sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+    menuPanel: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      shadowColor: '#000',
+      shadowOpacity: 0.18,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: -4 },
+      elevation: 16,
+    },
     sheetBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: { backgroundColor: c.sheet, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 16 },
     sheetHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
