@@ -15,8 +15,14 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarPlus, ChevronRight, Mail, MapPin, Minus, Plus, RefreshCw, Search, Share2, UserPlus, Users, X } from 'lucide-react-native';
+import { ArrowUpRight, CalendarPlus, ChevronRight, CirclePlus, Mail, MapPin, Minus, Plus, RefreshCw, Search, Settings, Share2, UserPlus, Users, X } from 'lucide-react-native';
 import { FindPlayersScreen } from '../components/sublink/FindPlayersScreen';
+import { TeamOpeningCard } from '../components/sublink/TeamOpeningCard';
+import { useTeamOpeningsStore } from '../stores/useTeamOpeningsStore';
+import { useSubRequestsStore } from '../stores/useSubRequestsStore';
+import { openingShareText, openingShareUrl } from '../lib/sublinkOpenings';
+import { OpeningCard } from '../components/sublink/OpeningCard';
+import { JoinRequestsCard } from '../components/sublink/JoinRequestsCard';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
 import { BRAND_COLORS } from '../lib/brand';
@@ -110,7 +116,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), useTeamOpeningsStore.getState().load(), useSubRequestsStore.getState().load()]);
     setRefreshing(false);
   }, [load]);
 
@@ -162,6 +168,48 @@ export const SubLinkTeamsScreen: React.FC = () => {
     void load();
   }, [pushTarget, load]);
 
+  // Teams looking for players (Need Players), around Discover's place. Discover and the map send
+  // people here with a focus: one league's teams, or one request.
+  const openings = useTeamOpeningsStore((st) => st.openings);
+  const focus = useTeamOpeningsStore((st) => st.focus);
+  const loadOpenings = useTeamOpeningsStore((st) => st.load);
+  useEffect(() => {
+    void loadOpenings();
+  }, [loadOpenings]);
+  const myTeamIds = useMemo(() => new Set((home?.teams ?? []).map((t) => t.id)), [home]);
+  const shownOpenings = useMemo(() => {
+    const others = openings.filter((o) => !myTeamIds.has(o.teamId));
+    if (focus && 'leagueId' in focus) return others.filter((o) => o.leagueId === focus.leagueId);
+    if (focus && 'openingId' in focus) {
+      // The one tapped first, then the rest.
+      return [...others.filter((o) => o.id === focus.openingId), ...others.filter((o) => o.id !== focus.openingId)];
+    }
+    return others;
+  }, [openings, focus, myTeamIds]);
+  const scrollRef = React.useRef<ScrollView>(null);
+  const [openingsY, setOpeningsY] = useState<number | null>(null);
+  useEffect(() => {
+    if (focus && openingsY !== null) scrollRef.current?.scrollTo({ y: Math.max(0, openingsY - 8), animated: true });
+  }, [focus, openingsY]);
+
+  // A tapped notification about a team looking for players: show it here.
+  useEffect(() => {
+    if (pushTarget?.kind !== 'team_opening') return;
+    usePushTargetStore.getState().clear();
+    useTeamOpeningsStore.getState().setFocus({ openingId: pushTarget.openingId });
+    void loadOpenings();
+  }, [pushTarget, loadOpenings]);
+
+  // Sub requests for me (from notifications): listed first. Opening this page counts them as seen.
+  const subRequests = useSubRequestsStore((st) => st.requests);
+  useEffect(() => {
+    void useSubRequestsStore.getState().load();
+  }, []);
+  useEffect(() => {
+    useSubRequestsStore.getState().markSeen();
+  }, [subRequests]);
+  const nowMs = Date.now();
+
   const teamsById = useMemo(() => new Map((home?.teams ?? []).map((t) => [t.id, t])), [home]);
   const thisWeek = useMemo(() => nextGames(home?.games ?? []), [home]);
   const team = openTeam ? teamsById.get(openTeam) ?? null : null;
@@ -176,6 +224,7 @@ export const SubLinkTeamsScreen: React.FC = () => {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingBottom: navHeight + 24 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
@@ -199,6 +248,26 @@ export const SubLinkTeamsScreen: React.FC = () => {
               Captains start a team on sublink.team and share its join link. Players join from the link, then RSVP to games here.
             </Text>
             <Button label="Start or join a team" onPress={() => void Linking.openURL(PORTAL_URL).catch(() => undefined)} />
+          </View>
+        ) : null}
+
+        {subRequests.length > 0 ? (
+          <View testID="sub-requests">
+            <Text style={styles.section}>Sub requests for you</Text>
+            {subRequests.map((o) => (
+              <View key={o.id} style={styles.subRequest}>
+                <OpeningCard
+                  opening={o}
+                  now={nowMs}
+                  distance={null}
+                  claiming={false}
+                  // The join screen (waivers, take the spot) lives on Discover.
+                  onAction={() => usePushTargetStore.getState().open({ kind: 'opening', id: o.id })}
+                  onPress={() => usePushTargetStore.getState().open({ kind: 'opening', id: o.id })}
+                  onShare={() => void Share.share({ message: openingShareText(o, nowMs), url: openingShareUrl(o.id), title: o.title })}
+                />
+              </View>
+            ))}
           </View>
         ) : null}
 
@@ -248,6 +317,28 @@ export const SubLinkTeamsScreen: React.FC = () => {
               <Text style={styles.link}>Start another team on sublink.team</Text>
             </TouchableOpacity>
           </>
+        ) : null}
+
+        {shownOpenings.length > 0 || (focus && 'leagueId' in focus) ? (
+          <View onLayout={(e) => setOpeningsY(e.nativeEvent.layout.y)} testID="teams-looking">
+            <View style={styles.row}>
+              <Text style={[styles.section, styles.flex]}>Teams looking for players</Text>
+              {focus ? (
+                <TouchableOpacity onPress={() => useTeamOpeningsStore.getState().setFocus(null)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={styles.link}>Show all</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {focus && 'leagueId' in focus ? <Text style={styles.small}>{focus.leagueName}</Text> : null}
+            {shownOpenings.length === 0 ? (
+              <Text style={styles.body}>No teams in this league are looking for players right now.</Text>
+            ) : null}
+            {shownOpenings.map((o) => (
+              <View key={o.id} style={styles.gapTop}>
+                <TeamOpeningCard opening={o} highlighted={!!focus && 'openingId' in focus && focus.openingId === o.id} onToast={setToast} />
+              </View>
+            ))}
+          </View>
         ) : null}
       </ScrollView>
 
@@ -410,7 +501,7 @@ const TeamSheet: React.FC<{
   const styles = useThemedStyles(makeStyles);
   const cap = isCaptainRole(team.myRole);
   // Records (facts, never a score) and, for captains, regular subs.
-  const [records, setRecords] = useState<Array<{ userId: string; name: string; isMe: boolean; history?: History }>>([]);
+  const [records, setRecords] = useState<Array<{ userId: string; name: string; role?: string; isMe: boolean; history?: History }>>([]);
   const [regs, setRegs] = useState<{ regulars: Regular[]; pastSubs: Regular[] } | null>(null);
   useEffect(() => {
     void (async () => {
@@ -433,6 +524,7 @@ const TeamSheet: React.FC<{
   const [finding, setFinding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const link = joinLink(team);
+  const openTeamPage = () => void Linking.openURL(`https://sublink.team/team?id=${encodeURIComponent(team.id)}`).catch(() => undefined);
   const upcoming = games.filter((g) => !g.cancelled).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   const ask = async (g: TeamGame) => {
@@ -457,11 +549,13 @@ const TeamSheet: React.FC<{
         </Text>
 
         {cap ? (
-          <View style={styles.toolRow}>
-            <Tool Icon={Search} label="Find players" onPress={() => setFinding(true)} />
-            <Tool Icon={CalendarPlus} label="Season schedule" onPress={() => setSeason(true)} />
+          // Two by two: find players, the full team page, the season, the join link.
+          <View style={styles.toolGrid}>
+            <GridTool Icon={Users} label="Find players" onPress={() => setFinding(true)} />
+            <GridTool Icon={Settings} label="Manage team" external onPress={openTeamPage} />
+            <GridTool Icon={CalendarPlus} label="Season schedule" onPress={() => setSeason(true)} />
             {link ? (
-              <Tool
+              <GridTool
                 Icon={Share2}
                 label="Share join link"
                 onPress={() => void Share.share({ message: `Join ${team.name} on SubLink: ${link}` }).catch(() => undefined)}
@@ -470,10 +564,11 @@ const TeamSheet: React.FC<{
           </View>
         ) : null}
 
+        {cap ? <JoinRequestsCard teamId={team.id} sport={team.sport} onChanged={onChanged} onToast={onToast} /> : null}
+
+        <Text style={styles.sheetSection}>Schedule & Games</Text>
         {upcoming.length === 0 ? (
-          <Text style={[styles.body, styles.gapTop]}>
-            {cap ? 'No upcoming games. Add your season with Season schedule.' : 'No upcoming games yet.'}
-          </Text>
+          <Text style={styles.body}>{cap ? 'No upcoming games. Add your season with Season schedule.' : 'No upcoming games yet.'}</Text>
         ) : null}
 
         {upcoming.map((g) => {
@@ -538,33 +633,36 @@ const TeamSheet: React.FC<{
         })}
 
         {mine ? (
-          <View style={styles.gameBlock}>
-            <Text style={styles.label}>Your record on this team</Text>
+          <View style={styles.sheetBlock}>
+            <Text style={styles.sheetSectionTop}>Your record on this team</Text>
             <Text style={styles.body}>{historyLine(mine)}</Text>
             <Text style={styles.small}>Facts only, no score. Captains of this team see it.</Text>
           </View>
         ) : null}
 
         {cap && records.length ? (
-          <View style={styles.gameBlock}>
-            <Text style={styles.label}>Players' records</Text>
+          <View style={styles.sheetBlock}>
+            <Text style={styles.sheetSectionTop}>Players' records</Text>
             {records.map((m) => (
               <View key={m.userId} style={styles.whoRow}>
                 <Text style={[styles.body, styles.flex]} numberOfLines={1}>
                   {m.name}
+                  {isCaptainRole(m.role) ? <Text style={styles.roleTag}>{m.role === 'co_captain' ? ' (Co-captain)' : ' (Captain)'}</Text> : null}
                 </Text>
                 <Text style={styles.small}>{historyLine(m.history)}</Text>
               </View>
             ))}
-            <Text style={styles.small}>Mark no-shows after a game on sublink.team.</Text>
+            <ExternalLink label="Mark attendance & no-shows on sublink.team" onPress={openTeamPage} />
           </View>
         ) : null}
 
         {cap && regs ? (
-          <View style={styles.gameBlock}>
-            <Text style={styles.label}>Regular subs</Text>
+          <View style={styles.sheetBlock}>
+            <Text style={styles.sheetSectionTop}>Regular subs</Text>
             <Text style={styles.small}>They see your sub requests first when you give them a head start, and get a notification.</Text>
-            {regs.regulars.length === 0 ? <Text style={styles.body}>No regulars yet.</Text> : null}
+            {regs.regulars.length === 0 ? (
+              <Text style={[styles.body, styles.gapTopSm]}>No regulars yet. Tap Find players above to invite local subs.</Text>
+            ) : null}
             {regs.regulars.map((r) => (
               <View key={r.userId} style={styles.whoRow}>
                 <View style={styles.flex}>
@@ -586,12 +684,23 @@ const TeamSheet: React.FC<{
                 <Tool Icon={Plus} label="Add" onPress={() => void regular(r, true)} />
               </View>
             ))}
+            <TouchableOpacity style={styles.inviteBtn} onPress={() => setFinding(true)} accessibilityRole="button" testID="invite-regular">
+              <CirclePlus size={16} color={styles.ink.color} />
+              <Text style={styles.toolText}>Invite regular sub</Text>
+            </TouchableOpacity>
           </View>
         ) : null}
 
-        <TouchableOpacity onPress={() => void Linking.openURL(PORTAL_URL).catch(() => undefined)} accessibilityRole="link">
-          <Text style={[styles.link, styles.gapTop]}>
-            {cap ? 'Roster, waivers, dues, no-shows and check-in QR on sublink.team' : 'Open the team page on sublink.team'}
+        {/* Everything else lives on the team's page on sublink.team. */}
+        <TouchableOpacity style={styles.portalCard} onPress={openTeamPage} accessibilityRole="link" testID="team-portal-card">
+          <View style={styles.row}>
+            <Text style={[styles.portalTitle, styles.flex]}>{cap ? 'Full team management at sublink.team' : 'Team page on sublink.team'}</Text>
+            <ArrowUpRight size={18} color={styles.ink.color} strokeWidth={2.4} />
+          </View>
+          <Text style={styles.small}>
+            {cap
+              ? 'Manage roster, digital waivers, dues, attendance, no-shows, and check-in QR codes.'
+              : 'The roster, waivers and check-in for this team.'}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -915,6 +1024,31 @@ const Tool: React.FC<{ Icon: typeof Plus; label: string; onPress: () => void }> 
   );
 };
 
+/** One of the four captain tools at the top of the team sheet: outlined, half the width. */
+const GridTool: React.FC<{ Icon: typeof Plus; label: string; onPress: () => void; external?: boolean }> = ({ Icon, label, onPress, external }) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <TouchableOpacity style={styles.gridTool} onPress={onPress} accessibilityRole={external ? 'link' : 'button'}>
+      <Icon size={17} color={styles.ink.color} />
+      <Text style={styles.gridToolText} numberOfLines={1}>
+        {label}
+      </Text>
+      {external ? <ArrowUpRight size={15} color={styles.ink.color} strokeWidth={2.4} /> : null}
+    </TouchableOpacity>
+  );
+};
+
+/** "Mark attendance … on sublink.team ↗" */
+const ExternalLink: React.FC<{ label: string; onPress: () => void }> = ({ label, onPress }) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <TouchableOpacity style={[styles.row, styles.gapTopSm]} onPress={onPress} accessibilityRole="link" hitSlop={6}>
+      <Text style={styles.small}>{label}</Text>
+      <ArrowUpRight size={14} color={styles.small.color} strokeWidth={2.4} />
+    </TouchableOpacity>
+  );
+};
+
 const RoundBtn: React.FC<{ Icon: typeof Plus; label: string; onPress: () => void }> = ({ Icon, label, onPress }) => {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -956,6 +1090,7 @@ function Chips<T extends string>({ value, options, onChange }: { value: T; optio
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
+    subRequest: { marginBottom: 12 },
     ink: { color: c.text },
     cut: { color: c.surface },
     muted: { color: c.textMuted },
@@ -1015,6 +1150,48 @@ const makeStyles = (c: ThemeColors) =>
       overflow: 'hidden',
     },
     toolRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+    toolGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 14 },
+    gridTool: {
+      width: '48.5%',
+      height: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+      paddingHorizontal: 10,
+    },
+    gridToolText: { color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
+    sheetSection: { color: c.text, fontSize: 16, fontWeight: '900', marginTop: 18, marginBottom: 6 },
+    sheetBlock: { borderTopWidth: 1, borderTopColor: c.border, paddingTop: 12, marginTop: 16 },
+    sheetSectionTop: { color: c.text, fontSize: 16, fontWeight: '900', marginBottom: 6 },
+    roleTag: { color: c.textSecondary, fontWeight: '600' },
+    inviteBtn: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 38,
+      paddingHorizontal: 14,
+      marginTop: 12,
+      borderRadius: 19,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+    },
+    portalCard: {
+      marginTop: 20,
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderLeftWidth: 4,
+      borderLeftColor: BRAND_COLORS.lime,
+      backgroundColor: c.surfaceDim,
+    },
+    portalTitle: { color: c.text, fontSize: 15.5, fontWeight: '900' },
     tool: {
       flexDirection: 'row',
       alignItems: 'center',

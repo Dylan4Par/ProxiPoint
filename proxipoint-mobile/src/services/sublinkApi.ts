@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import type { AccountDetails } from '../lib/accountDetails';
 import type { PlayerPrefs } from '../lib/playerPrefs';
 import type { FindPlayersResult, FoundFlag } from '../lib/findPlayers';
+import type { JoinAsk, TeamOpening } from '../lib/teamOpenings';
 import type { History, Regular, RsvpResponse, TeamsHome } from '../lib/teamRsvp';
 import type {
   ClaimErrorCode,
@@ -22,6 +23,31 @@ import type {
  */
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.callsignsolutions.com';
+
+/**
+ * Called when an action answers "email_unconfirmed" (the sign-up code hasn't been entered): the
+ * app opens the code sheet (DiscoverScreen sets it). The call itself still fails as usual.
+ */
+let onEmailUnconfirmed: (() => void) | null = null;
+export function setEmailUnconfirmedHandler(fn: (() => void) | null): void {
+  onEmailUnconfirmed = fn;
+}
+
+// Every call in this file goes through here, so a 403 "email_unconfirmed" from any of them asks
+// for the code.
+const fetch = async (input: string, init?: RequestInit): Promise<Response> => {
+  const response = await globalThis.fetch(input, init);
+  if (response.status === 403 && onEmailUnconfirmed) {
+    response
+      .clone()
+      .json()
+      .then((body: { error?: string }) => {
+        if (body?.error === 'email_unconfirmed') onEmailUnconfirmed?.();
+      })
+      .catch(() => undefined);
+  }
+  return response;
+};
 
 /**
  * Sent with signed-in calls: the server keeps it with each waiver acceptance (overwatchcore-ingest
@@ -378,6 +404,12 @@ async function teamsCall<T>(path: string, token: string | null, init: RequestIni
   return out;
 }
 
+/** GET /me/openings "requests": sub requests I was told about and can still take. */
+export async function fetchMySubRequests(token: string | null): Promise<SportOpening[]> {
+  const out = await teamsCall<{ requests?: SportOpening[] }>('/api/v1/sublink/me/openings', token);
+  return out.requests ?? [];
+}
+
 /** GET /api/v1/sublink/me/home: your teams and their upcoming games, with RSVPs. */
 export async function fetchTeamsHome(token: string | null): Promise<TeamsHome> {
   const out = await teamsCall<Partial<TeamsHome>>('/api/v1/sublink/me/home', token);
@@ -472,8 +504,11 @@ export async function gameWaitlist(teamId: string, gameId: string, action: 'join
 }
 
 /** GET /teams/:id members with records: captains get everyone's, a player their own. */
-export async function fetchTeamRecords(teamId: string, token: string | null): Promise<Array<{ userId: string; name: string; isMe: boolean; history?: History }>> {
-  const out = await teamsCall<{ members?: Array<{ userId: string; name: string; isMe: boolean; history?: History }> }>(
+export async function fetchTeamRecords(
+  teamId: string,
+  token: string | null,
+): Promise<Array<{ userId: string; name: string; role?: string; isMe: boolean; history?: History }>> {
+  const out = await teamsCall<{ members?: Array<{ userId: string; name: string; role?: string; isMe: boolean; history?: History }> }>(
     `/api/v1/sublink/teams/${encodeURIComponent(teamId)}`,
     token,
   );
@@ -495,6 +530,50 @@ export async function changeRegular(teamId: string, userId: string, add: boolean
     add ? { method: 'POST', body: JSON.stringify({ userId }) } : { method: 'DELETE' },
   );
   return { regulars: out.regulars ?? [], pastSubs: out.pastSubs ?? [] };
+}
+
+// ---- Need Players (the server's teamopenings.go) -------------------------------------------------
+
+/** GET /team-openings: teams looking for players near a point (signed out too). */
+export async function fetchTeamOpenings(center: { latitude: number; longitude: number } | null, token: string | null): Promise<TeamOpening[]> {
+  const q = center ? `?lat=${center.latitude}&lng=${center.longitude}&radius_m=80000` : '';
+  // Signed out (looking around) works too: the token only adds my own request's status.
+  const res = await fetch(`${API_URL}/api/v1/sublink/team-openings${q}`, { headers: headers(token) });
+  if (!res.ok) throw new TeamsError('Couldn’t load teams looking for players.');
+  const out = (await res.json().catch(() => ({}))) as { openings?: TeamOpening[] };
+  return out.openings ?? [];
+}
+
+/** POST /team-openings/:id/request: ask to join (the captains approve). */
+export async function askToJoinTeam(openingId: string, note: string, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/team-openings/${encodeURIComponent(openingId)}/request`, token, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  });
+}
+
+/** DELETE /team-openings/:id/request: take my request back. */
+export async function withdrawJoinAsk(openingId: string, token: string | null): Promise<void> {
+  await teamsCall(`/api/v1/sublink/team-openings/${encodeURIComponent(openingId)}/request`, token, { method: 'DELETE' });
+}
+
+/** GET /teams/:id/need-players: the team's open request and who asked to join (captains). */
+export async function fetchNeedPlayers(teamId: string, token: string | null): Promise<{ opening: TeamOpening | null; requests: JoinAsk[] }> {
+  const out = await teamsCall<{ opening?: TeamOpening | null; requests?: JoinAsk[] }>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/need-players`,
+    token,
+  );
+  return { opening: out.opening ?? null, requests: out.requests ?? [] };
+}
+
+/** POST /teams/:id/join-requests/:rid/approve|decline. "joined": on the roster now. */
+export async function decideJoinAsk(teamId: string, requestId: string, approve: boolean, token: string | null): Promise<'joined' | 'approved' | 'declined'> {
+  const out = await teamsCall<{ status: 'joined' | 'approved' | 'declined' }>(
+    `/api/v1/sublink/teams/${encodeURIComponent(teamId)}/join-requests/${encodeURIComponent(requestId)}/${approve ? 'approve' : 'decline'}`,
+    token,
+    { method: 'POST' },
+  );
+  return out.status;
 }
 
 // ---- Find Players (the server's findplayers.go) -------------------------------------------------
@@ -565,8 +644,17 @@ export interface PlanView {
   plan: 'free' | 'pro';
   paid: boolean;
   plansOn: boolean;
-  limits: { claims: number; requests: number; teams: number; boostsPerMonth: number; smsPerMonth: number; pings: number };
-  usage: { claims: number; requests: number; teams: number; boosts: number; sms: number };
+  limits: {
+    claims: number;
+    requests: number;
+    teams: number;
+    boostsPerMonth: number;
+    smsPerMonth: number;
+    pings: number;
+    events?: number;
+    eventMaxSpots?: number;
+  };
+  usage: { claims: number; requests: number; teams: number; boosts: number; sms: number; events?: number };
   renewsAt?: string;
   cancelsAtEnd?: boolean;
   status?: string;

@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   AppState,
+  KeyboardAvoidingView,
+  Platform,
   Image,
   Linking,
   Modal,
@@ -14,7 +17,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, BellRing, Check, CircleCheck, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
+import { useKeyboardHeight } from '../components/common/KeyboardAwareScrollView';
+import { Bell, BellRing, Check, ChevronRight, CircleCheck, Info, Minus, Pencil, Plus, Settings, X } from 'lucide-react-native';
 import { useNavBarHeight } from '../components/discovery/BottomNavBar';
 import { SportBall } from '../components/sublink/SportBall';
 import { BRAND_COLORS } from '../lib/brand';
@@ -50,6 +54,7 @@ import { useThemedStyles, type ThemeColors } from '../theme/ThemeContext';
 import type { SkillTier } from '../types/sublink';
 import { fetchPlan, sendPushTest, type PlanView } from '../services/sublinkApi';
 import { useAuthStore } from '../stores/useAuthStore';
+import { needsEmailCode } from '../lib/authForm';
 
 interface Props {
   profile: MyProfile;
@@ -72,14 +77,34 @@ const BIO_MAX = 160;
  * SubLink's Profile: set up how captains and leagues reach you to fill their spots.
  *   1. You: photo, name, @handle · place, a line about how you play, Public / Private,
  *      and Verified Player once the server says so.
- *   2. Sub & Game Alerts: the master switch, phone notification status, the days and times
+ *   2. Sports and Skill: your sports with your level (and your own rating, like 3.5).
+ *   3. Sub & Game Alerts: the master switch, phone notification status, the days and times
  *      you can play, which kinds of openings alert you, and how far you'll go, ending with one
  *      sentence that says what you'll get.
- *   3. Desired Sports & Skill: your sports with your level (and your own rating, like 3.5).
  *   4. Your Details: birth date (18+), gender and phone, saved on the server.
  *   5. Help improve SubLink: the activity-sharing switch.
  * Settings save as you tap (on the phone for now; the server takes them with migration 031).
  */
+// What the Public/Private toggle means (the ⓘ beside it).
+const PUBLIC_NOTE =
+  'Captains can find you with Find Players when you play their sport and have sub alerts on. They see your first name and last initial, @handle, sports, level, positions, rough distance and games played.';
+const PRIVATE_NOTE = 'Only you see your sports and levels. Captains see your name when you take a spot.';
+
+/** What the plan sheet lists: how much of each limit you're using. */
+function planRows(plan: PlanView): Array<[string, string]> {
+  const rows: Array<[string, string]> = [
+    ['Spots you’re holding', `${plan.usage.claims} of ${plan.limits.claims}`],
+    ['Sub requests open', `${plan.usage.requests} of ${plan.limits.requests}`],
+    ['Teams', `${plan.usage.teams} of ${plan.limits.teams}`],
+  ];
+  if (plan.limits.events) rows.push(['Upcoming events at a time', `${plan.usage.events ?? 0} of ${plan.limits.events}`]);
+  if (plan.limits.eventMaxSpots) rows.push(['Spots per event', `Up to ${plan.limits.eventMaxSpots}`]);
+  if (plan.limits.boostsPerMonth) rows.push(['Urgent boosts this month', `${plan.limits.boostsPerMonth - plan.usage.boosts} left of ${plan.limits.boostsPerMonth}`]);
+  if (plan.limits.smsPerMonth) rows.push(['Text reminders this month', `${plan.usage.sms} of ${plan.limits.smsPerMonth}`]);
+  if (plan.limits.pings) rows.push(['Matching players alerted per post', `Up to ${plan.limits.pings}`]);
+  return rows;
+}
+
 export const SubLinkProfileScreen: React.FC<Props> = ({
   profile,
   placeLabel,
@@ -94,7 +119,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const navHeight = useNavBarHeight();
   const units = useUnits();
   const { prefs, load, update, toggleDay, toggleKind, removeWindow, addWindow, putSport, removeSport } = usePlayerPrefsStore();
-  const [sheet, setSheet] = useState<'window' | 'sport' | 'bio' | null>(null);
+  const [sheet, setSheet] = useState<'window' | 'sport' | 'bio' | 'plan' | null>(null);
   const [editingSport, setEditingSport] = useState<PlayerSport | null>(null);
   const [pushOk, setPushOk] = useState<boolean | null>(null);
   // Registration runs at sign-in; look again shortly after the screen opens.
@@ -189,6 +214,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
   const handle = profile.handle.replace(/^@/, '');
   const initial = profile.displayName.trim().charAt(0).toUpperCase() || '?';
 
+  const emailPending = useAuthStore((st) => needsEmailCode(st.session?.account));
   return (
     <View style={styles.screen}>
       <View style={styles.bar}>
@@ -214,8 +240,50 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navHeight + 24 }]}>
+        {/* "Do this later" after sign-up: the email still needs its code. */}
+        {emailPending ? (
+          <TouchableOpacity
+            style={[styles.card, styles.emailCard]}
+            onPress={() => useAuthStore.getState().setEmailCodeAsk(true)}
+            accessibilityRole="button"
+            testID="profile-confirm-email"
+          >
+            <Text style={styles.cardTitle}>Confirm your email</Text>
+            <Text style={styles.detailLine}>Enter the 6-digit code we emailed you to take spots, join teams and post.</Text>
+            <Text style={styles.emailLink}>Enter the code</Text>
+          </TouchableOpacity>
+        ) : null}
         {/* 1. You */}
         <View style={styles.card}>
+          <View style={styles.visRow}>
+            {/* Your plan: a pill that opens what it includes (bought and managed on sublink.team). */}
+            {plan ? (
+              <TouchableOpacity
+                style={[styles.planPill, plan.plan === 'pro' && styles.planPillPro]}
+                onPress={() => setSheet('plan')}
+                accessibilityRole="button"
+                accessibilityLabel={`${plan.plan === 'pro' ? 'Pro' : 'Free'} plan. See what it includes`}
+                testID="plan-pill"
+              >
+                <Text style={[styles.planPillText, plan.plan === 'pro' && styles.planPillTextPro]}>
+                  {plan.plan === 'pro' ? 'Pro' : 'Free plan'}
+                </Text>
+                <ChevronRight size={14} color={plan.plan === 'pro' ? BRAND_COLORS.navy : styles.muted.color} strokeWidth={2.6} />
+              </TouchableOpacity>
+            ) : null}
+            <View style={styles.flex1} />
+            <TouchableOpacity
+              style={styles.infoBtn}
+              onPress={() =>
+                Alert.alert(prefs.isPublic ? 'Public profile' : 'Private profile', prefs.isPublic ? PUBLIC_NOTE : PRIVATE_NOTE)
+              }
+              accessibilityRole="button"
+              accessibilityLabel="What captains can see"
+              hitSlop={10}
+              testID="profile-visibility-info"
+            >
+              <Info size={20} color={styles.muted.color} strokeWidth={2.2} />
+            </TouchableOpacity>
           <View style={styles.visibility} accessibilityRole="radiogroup">
             {[true, false].map((pub) => {
               const on = prefs.isPublic === pub;
@@ -232,6 +300,7 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
                 </TouchableOpacity>
               );
             })}
+          </View>
           </View>
 
           <View style={styles.who}>
@@ -271,11 +340,6 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
               <Text style={styles.verifiedText}>Verified Player</Text>
             </View>
           ) : null}
-          <Text style={styles.visNote}>
-            {prefs.isPublic
-              ? 'Captains can find you with Find Players when you play their sport and have sub alerts on: your first name and last initial, @handle, sports, level, positions, rough distance and games played.'
-              : 'Only you see your sports and levels. Captains see your name when you take a spot.'}
-          </Text>
           {prefs.isPublic ? (
             <View style={styles.lookingRow}>
               <View style={styles.flex1}>
@@ -293,22 +357,56 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           ) : null}
         </View>
 
-        {plan ? (
-          <View style={styles.card} testID="plan-card">
-            <View style={styles.headRow}>
-              <Text style={styles.cardTitle}>{plan.plan === 'pro' ? 'SubLink Pro' : 'Your plan: Free'}</Text>
-            </View>
-            <Text style={styles.pushText}>
-              {`Holding ${plan.usage.claims} of ${plan.limits.claims} spots · ${plan.usage.requests} of ${plan.limits.requests} sub requests open · ${plan.usage.teams} of ${plan.limits.teams} teams`}
-              {plan.plan === 'pro' && plan.limits.boostsPerMonth ? ` · ${plan.limits.boostsPerMonth - plan.usage.boosts} boosts left this month` : ''}
-            </Text>
-            <Text style={styles.hint}>
-              {plan.plansOn ? 'See plans and manage yours at sublink.team/plan.' : 'Launch special: everyone gets Pro’s limits for now. Plans are at sublink.team/plan.'}
-            </Text>
+        {/* 2. Sports and Skill */}
+        <View style={styles.card}>
+          <View style={styles.headRow}>
+            <Text style={styles.cardTitle}>Sports and Skill</Text>
+            <TouchableOpacity
+              style={styles.headAdd}
+              onPress={() => {
+                setEditingSport(null);
+                setSheet('sport');
+              }}
+              accessibilityRole="button"
+            >
+              <Plus size={16} color={styles.accent.color} strokeWidth={2.6} />
+              <Text style={styles.headAddText}>Add Sport</Text>
+            </TouchableOpacity>
           </View>
-        ) : null}
+          {prefs.sports.length === 0 ? (
+            <Text style={styles.hint}>Add the sports you play. Captains and leagues looking for your level will reach you.</Text>
+          ) : null}
+          <View style={[styles.wrap, { marginTop: 10 }]}>
+            {prefs.sports.map((s) => (
+              <TouchableOpacity
+                key={s.sport}
+                style={styles.sportChip}
+                onPress={() => {
+                  setEditingSport(s);
+                  setSheet('sport');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${sportChipLabel(s, sportName)}. Edit`}
+              >
+                <SportBall sport={s.sport} size={22} cut={styles.sportChip.backgroundColor as string} />
+                <Text style={styles.sportChipText}>{sportChipLabel(s, sportName)}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              style={styles.addChip}
+              onPress={() => {
+                setEditingSport(null);
+                setSheet('sport');
+              }}
+              accessibilityRole="button"
+            >
+              <Plus size={16} color={styles.muted.color} strokeWidth={2.4} />
+              <Text style={styles.addText}>Add Sport</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
-        {/* 2. Sub & Game Alerts */}
+        {/* 3. Sub & Game Alerts */}
         <View style={styles.card}>
           <View style={styles.headRow}>
             <Text style={styles.cardTitle}>Sub & Game Alerts</Text>
@@ -437,55 +535,6 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           </View>
         </View>
 
-        {/* 3. Desired Sports & Skill */}
-        <View style={styles.card}>
-          <View style={styles.headRow}>
-            <Text style={styles.cardTitle}>Desired Sports & Skill</Text>
-            <TouchableOpacity
-              style={styles.headAdd}
-              onPress={() => {
-                setEditingSport(null);
-                setSheet('sport');
-              }}
-              accessibilityRole="button"
-            >
-              <Plus size={16} color={styles.accent.color} strokeWidth={2.6} />
-              <Text style={styles.headAddText}>Add Sport</Text>
-            </TouchableOpacity>
-          </View>
-          {prefs.sports.length === 0 ? (
-            <Text style={styles.hint}>Add the sports you play. Captains and leagues looking for your level will reach you.</Text>
-          ) : null}
-          <View style={[styles.wrap, { marginTop: 10 }]}>
-            {prefs.sports.map((s) => (
-              <TouchableOpacity
-                key={s.sport}
-                style={styles.sportChip}
-                onPress={() => {
-                  setEditingSport(s);
-                  setSheet('sport');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${sportChipLabel(s, sportName)}. Edit`}
-              >
-                <SportBall sport={s.sport} size={22} cut={styles.sportChip.backgroundColor as string} />
-                <Text style={styles.sportChipText}>{sportChipLabel(s, sportName)}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity
-              style={styles.addChip}
-              onPress={() => {
-                setEditingSport(null);
-                setSheet('sport');
-              }}
-              accessibilityRole="button"
-            >
-              <Plus size={16} color={styles.muted.color} strokeWidth={2.4} />
-              <Text style={styles.addText}>Add Sport</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
         {/* 4. Your details: birth date (18+, once), gender, phone (saved on the server) */}
         <DetailsCard />
 
@@ -511,6 +560,35 @@ export const SubLinkProfileScreen: React.FC<Props> = ({
           setSheet(null);
         }}
       />
+      {plan ? (
+        <Sheet visible={sheet === 'plan'} title={plan.plan === 'pro' ? 'SubLink Pro' : 'Your plan: Free'} onClose={() => setSheet(null)}>
+          <View testID="plan-sheet">
+            {planRows(plan).map(([label, value]) => (
+              <View key={label} style={styles.planRow}>
+                <Text style={styles.planLabel}>{label}</Text>
+                <Text style={styles.planValue}>{value}</Text>
+              </View>
+            ))}
+            {plan.renewsAt ? (
+              <Text style={styles.hint}>
+                {`${plan.cancelsAtEnd ? 'Ends' : 'Renews'} ${new Date(plan.renewsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}.`}
+              </Text>
+            ) : null}
+            <Text style={styles.hint}>
+              {plan.plansOn
+                ? 'Plans are bought and managed on sublink.team, not in the app.'
+                : 'Launch special: everyone gets Pro’s limits for now. Plans are bought and managed on sublink.team.'}
+            </Text>
+            <TouchableOpacity
+              style={styles.planButton}
+              onPress={() => void Linking.openURL('https://sublink.team/plan').catch(() => undefined)}
+              accessibilityRole="link"
+            >
+              <Text style={styles.planButtonText}>{plan.plan === 'pro' ? 'Manage on sublink.team' : 'See plans on sublink.team'}</Text>
+            </TouchableOpacity>
+          </View>
+        </Sheet>
+      ) : null}
       <BioSheet
         visible={sheet === 'bio'}
         bio={profile.bio}
@@ -704,11 +782,17 @@ const SharingCard: React.FC = () => {
 const Sheet: React.FC<{ visible: boolean; title: string; onClose: () => void; children: React.ReactNode }> = ({ visible, title, onClose, children }) => {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  // The keyboard covers the bottom of the screen: lift the sheet above it so you can see what you
+  // type (Android: by the keyboard's height; iOS: KeyboardAvoidingView), like the city picker.
+  const keyboardHeight = useKeyboardHeight();
+  const lifted = Platform.OS === 'android' && keyboardHeight > 0;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetWrap}>
+      <KeyboardAvoidingView style={styles.sheetWrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]}>
+        <View
+          style={[styles.sheet, { paddingBottom: lifted ? 16 : 16 + insets.bottom }, lifted ? { marginBottom: keyboardHeight } : null]}
+        >
           <View style={styles.grabber} />
           <View style={styles.sheetHead}>
             <Text style={styles.sheetTitle}>{title}</Text>
@@ -718,7 +802,7 @@ const Sheet: React.FC<{ visible: boolean; title: string; onClose: () => void; ch
           </View>
           {children}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -960,6 +1044,8 @@ const makeStyles = (c: ThemeColors) =>
 
     content: { paddingHorizontal: 16, gap: 14 },
     card: { borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, padding: 16 },
+    emailCard: { borderColor: c.accent, borderWidth: 2 },
+    emailLink: { color: c.accent, fontSize: 15, fontWeight: '900', marginTop: 10 },
     cardTitle: { flex: 1, color: c.text, fontSize: 18, fontWeight: '900' },
     detailLine: { color: c.textSecondary, fontSize: 14, marginTop: 4 },
     detailNeed: { color: c.text, fontSize: 14, fontWeight: '700', marginVertical: 6 },
@@ -985,6 +1071,35 @@ const makeStyles = (c: ThemeColors) =>
     headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
     // You
+    visRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
+    planPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surfaceDim,
+    },
+    planPillPro: { backgroundColor: BRAND_COLORS.lime, borderColor: BRAND_COLORS.lime },
+    planPillText: { color: c.text, fontSize: 13.5, fontWeight: '800' },
+    planPillTextPro: { color: BRAND_COLORS.navy, fontWeight: '900' },
+    planRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    planLabel: { flex: 1, color: c.textBody, fontSize: 14.5 },
+    planValue: { color: c.text, fontSize: 14.5, fontWeight: '800' },
+    planButton: { marginTop: 16, height: 46, borderRadius: 23, backgroundColor: BRAND_COLORS.lime, alignItems: 'center', justifyContent: 'center' },
+    planButtonText: { color: BRAND_COLORS.navy, fontSize: 15, fontWeight: '900' },
+    infoBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     visibility: { alignSelf: 'flex-end', flexDirection: 'row', padding: 3, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceDim },
     visOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 9 },
     visOptionOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong },

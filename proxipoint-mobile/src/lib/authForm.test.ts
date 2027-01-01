@@ -70,3 +70,16 @@ test('the interests step only offers tags from the allowed list, with no repeats
   const keys = STARTER_INTERESTS.map((tag) => tag.toLowerCase());
   assert.equal(new Set(keys).size, keys.length);
 });
+
+import { cleanEmailCode, needsEmailCode } from './authForm';
+
+test('email codes', () => {
+  assert.equal(cleanEmailCode('123 456'), '123456');
+  assert.equal(cleanEmailCode('123-456'), '123456');
+  assert.equal(cleanEmailCode('12345'), null);
+  assert.equal(needsEmailCode({ emailConfirmed: false }), true);
+  assert.equal(needsEmailCode({ emailConfirmed: true }), false);
+  // Older sessions and the local stand-in have no field: confirmed.
+  assert.equal(needsEmailCode({}), false);
+  assert.equal(needsEmailCode(null), false);
+});

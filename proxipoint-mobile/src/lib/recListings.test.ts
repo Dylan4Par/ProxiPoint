@@ -149,4 +149,8 @@ test('closed and broken listings are left out; full ones stay', () => {
   const want = ['full', 'not_open_yet', 'null', 'open', 'waitlist'];
   assert.deepEqual(shown.leagues.map((l) => l.id).sort(), want);
   assert.deepEqual(shown.pickups.map((p) => p.id).sort(), want);
+  // A closed league whose teams still need players stays, and says it's closed.
+  const needs = league({ registration_status: 'closed', team_openings: 2 });
+  assert.equal(visibleLeagues([needs], DEFAULT_OPENING_FILTERS, erie).length, 1);
+  assert.equal(registrationBadge(needs, now)?.text, 'Registration closed');
 });

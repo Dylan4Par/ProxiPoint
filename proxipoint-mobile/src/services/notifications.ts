@@ -170,3 +170,13 @@ export async function onNotificationTap(onTap: (data: Record<string, unknown>) =
   });
   return () => sub.remove();
 }
+
+/** A notification arrived while the app is open (it still shows as a banner). */
+export async function onNotificationReceived(onReceive: (data: Record<string, unknown>) => void): Promise<() => void> {
+  if (Platform.OS === 'web') return () => undefined;
+  const Notifications = await loadNotifications();
+  const sub = Notifications.addNotificationReceivedListener((n) => {
+    onReceive((n.request.content.data ?? {}) as Record<string, unknown>);
+  });
+  return () => sub.remove();
+}

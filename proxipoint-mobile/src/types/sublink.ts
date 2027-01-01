@@ -269,6 +269,8 @@ export interface LeagueSignup extends RegistrationInfo {
   /** Where it plays; null when the city didn't say. */
   facility: Facility | null;
   distance_m: number | null;
+  /** Teams in this league looking for players (Need Players); 0 or missing for none. */
+  team_openings?: number;
 }
 
 /** A rec center's open play or drop-in session (GET /api/v1/sublink/rec-pickups). */

@@ -4,11 +4,13 @@ import { Check, Handshake, Shirt, Trophy } from 'lucide-react-native';
 import { AppLogo } from '../../components/brand/AppLogo';
 import { AuthButton, AuthError, AuthField, AuthPage, AuthTitle } from '../../components/auth/AuthParts';
 import { LegalDocModal } from '../../components/auth/LegalDocModal';
+import { EmailCodePage } from '../../components/auth/EmailCodeForm';
 import { LEGAL_VERSION, MINIMUM_AGE, type LegalDocId } from '../../lib/legal';
 import {
   authErrorMessage,
   isValidEmail,
   isValidPassword,
+  needsEmailCode,
   passwordChecks,
   passwordStrength,
   type PasswordStrength,
@@ -41,6 +43,9 @@ export const AuthFlow: React.FC = () => {
   // A guest who was browsing comes back on the page they picked (sign up or sign in).
   const [page, setPage] = useState<Page>(() => useAuthStore.getState().authStart);
   const browse = useAuthStore((s) => s.browse);
+  const account = useAuthStore((s) => s.session?.account ?? null);
+  const emailLater = useAuthStore((s) => s.emailCodeLater);
+  const setEmailLater = useAuthStore((s) => s.setEmailCodeLater);
   // Carried between sign-in, sign-up and reset so people don't retype it.
   const [email, setEmail] = useState('');
 
@@ -54,6 +59,8 @@ export const AuthFlow: React.FC = () => {
     return () => sub.remove();
   }, [page, status]);
 
+  // Right after sign-up: the code from the email first (or "Do this later" and look around).
+  if (status === 'onboarding' && needsEmailCode(account) && !emailLater) return <EmailCodePage onLater={() => setEmailLater(true)} />;
   if (status === 'onboarding') return <OnboardingScreen />;
   if (page === 'signUp')
     return <SignUpPage email={email} onEmail={setEmail} onBack={() => setPage('welcome')} onSignIn={() => setPage('signIn')} />;

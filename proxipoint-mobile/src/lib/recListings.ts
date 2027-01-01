@@ -1,5 +1,6 @@
 import { distanceMeters, isTournament, localDateKey, parseDateKey, sportName } from './sublinkOpenings';
 import type { Facility, LeagueSignup, OpeningFilterState, RecPickup, RegistrationInfo } from '../types/sublink';
+import { openingFacility, visibleTeamOpenings, type TeamOpening } from './teamOpenings';
 
 /**
  * Rec-department listings on Discover: league signups (League tab) and open play (Pickup tab).
@@ -54,7 +55,10 @@ export function leagueTag(l: LeagueSignup): string {
   return `#${sportName(l.sport).replace(/\s+/g, '')}${l.division ? ` · ${l.division}` : ''}`;
 }
 
-/** Registration has closed, or the signup link is broken: Discover and the map leave it out. */
+/**
+ * Registration has closed, or the signup link is broken: Discover and the map leave it out, except
+ * a league with teams looking for players (Need Players), which they can still join.
+ */
 export function signupOver(r: RegistrationInfo): boolean {
   return r.registration_status === 'closed' || r.registration_status === 'broken';
 }
@@ -73,8 +77,9 @@ export function registrationBadge(r: RegistrationInfo, now: number): { text: str
     case 'not_open_yet':
       return { text: 'Registration not open yet', soon: false };
     case 'closed':
+      return { text: 'Registration closed', soon: false };
     case 'broken':
-      return { text: 'Closed', soon: false };
+      return { text: 'Signup page not working', soon: false };
     default:
   }
   if (!r.registration_deadline) return null;
@@ -125,7 +130,7 @@ export function visibleLeagues(
   const dist = (l: LeagueSignup) => (l.facility && center ? distanceMeters(center, l.facility) : null);
   return all
     .filter((l) => {
-      if (signupOver(l)) return false;
+      if (signupOver(l) && !l.team_openings) return false;
       if (f.sport !== 'all' && l.sport !== f.sport) return false;
       if (f.tier !== 'all' && l.skill_tier !== f.tier) return false;
       if (!genderOk(l, f)) return false;
@@ -188,8 +193,10 @@ export function recForTab(
 
 /** A rec listing as a map pin (and the map's list): leagues navy, open play lime, like their cards. */
 export type RecMapItem =
-  | { kind: 'league'; id: string; sport: string; title: string; facility: Facility; pinTone: 'league'; league: LeagueSignup }
-  | { kind: 'pickup'; id: string; sport: string; title: string; facility: Facility; pinTone: 'pickup'; pickup: RecPickup };
+  | { kind: 'league'; id: string; sport: string; title: string; facility: Facility; pinTone: 'league'; league: LeagueSignup; teamsNeeded?: number }
+  | { kind: 'pickup'; id: string; sport: string; title: string; facility: Facility; pinTone: 'pickup'; pickup: RecPickup }
+  // A team looking for players whose league isn't one of SubLink's listings (typed in, with a place).
+  | { kind: 'team_opening'; id: string; sport: string; title: string; facility: Facility; pinTone: 'league'; opening: TeamOpening; teamsNeeded: 1 };
 
 /** Map items for the listings that have a place (a league without a venue can't be pinned). */
 export function recMapItems(leagues: LeagueSignup[], pickups: RecPickup[]): RecMapItem[] {
@@ -199,8 +206,31 @@ export function recMapItems(leagues: LeagueSignup[], pickups: RecPickup[]): RecM
   }
   for (const l of leagues) {
     if (l.facility) {
-      out.push({ kind: 'league', id: `league-${l.id}`, sport: l.sport, title: l.league_name, facility: l.facility, pinTone: 'league', league: l });
+      out.push({
+        kind: 'league',
+        id: `league-${l.id}`,
+        sport: l.sport,
+        title: l.league_name,
+        facility: l.facility,
+        pinTone: 'league',
+        league: l,
+        teamsNeeded: l.team_openings || undefined,
+      });
     }
+  }
+  return out;
+}
+
+/**
+ * Map items for teams looking for players with a league typed in (a listed league's teams show as
+ * its pin's badge instead). Same sport and distance filters as Discover.
+ */
+export function teamOpeningMapItems(openings: TeamOpening[], f: OpeningFilterState): RecMapItem[] {
+  if (f.segment !== 'all' && f.segment !== 'league') return [];
+  const out: RecMapItem[] = [];
+  for (const o of visibleTeamOpenings(openings, f)) {
+    const facility = openingFacility(o);
+    if (facility) out.push({ kind: 'team_opening', id: `team-opening-${o.id}`, sport: o.sport, title: o.teamName, facility, pinTone: 'league', opening: o, teamsNeeded: 1 });
   }
   return out;
 }

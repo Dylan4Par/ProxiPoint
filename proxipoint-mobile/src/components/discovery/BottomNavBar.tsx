@@ -32,6 +32,8 @@ interface BottomNavBarProps {
   unreadCount?: number;
   /** Which tab carries the unread dot (Profile, where View alerts lives). */
   badgeTab?: NavTab;
+  /** Other tabs' counts (SubLink's Teams: new sub requests for you). Same dot, own tab. */
+  tabBadges?: Partial<Record<NavTab, number>>;
   /** The raised + in the middle: start a new Drop. Hidden when not given. */
   onDrop?: () => void;
   /** Create Drop is open (the + gets a ring). */
@@ -68,6 +70,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   onDrop,
   dropActive = false,
   badgeTab = 'channels',
+  tabBadges,
 }) => {
   const styles = useThemedStyles(createStyles);
   const { colors: c } = useTheme();
@@ -105,7 +108,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               </TouchableOpacity>
             </View>
           ) : null;
-        const showBadge = id === badgeTab && unreadCount > 0;
+        const count = id === badgeTab ? unreadCount : tabBadges?.[id] ?? 0;
+        const showBadge = count > 0;
         return [
           <TouchableOpacity
             key={id}
@@ -123,7 +127,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
             onPress={handlers[id]}
             testID={testID}
             accessibilityRole="tab"
-            accessibilityLabel={showBadge ? `${label}, ${unreadCount} unread` : label}
+            accessibilityLabel={showBadge ? `${label}, ${count} new` : label}
             accessibilityState={{ selected: active }}
           >
             <View style={[styles.tabBox, active && styles.tabBoxActive]}>
@@ -141,8 +145,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 <Icon size={22} color={c.textMuted} strokeWidth={2} />
               )}
               {showBadge ? (
-                <View style={[styles.unreadDot, unreadCount > 9 && styles.unreadDotWide]}>
-                  <Text style={styles.unreadText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                <View style={[styles.unreadDot, count > 9 && styles.unreadDotWide]}>
+                  <Text style={styles.unreadText}>{count > 9 ? '9+' : count}</Text>
                 </View>
               ) : null}
             </View>
