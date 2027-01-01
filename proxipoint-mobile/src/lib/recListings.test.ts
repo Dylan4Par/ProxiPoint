@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_OPENING_FILTERS } from './sublinkOpenings';
-import { clock24, isRecMapItem, leagueFee, leagueNightLine, leaguePlaysOn, recForTab, recMapItems, seasonDates, visibleLeagues, visibleRecPickups } from './recListings';
+import { clock24, isRecMapItem, leagueFee, leagueNightLine, leaguePlaysOn, recForTab, recMapItems, registrationBadge, seasonDates, visibleLeagues, visibleRecPickups } from './recListings';
 import type { LeagueSignup, RecPickup } from '../types/sublink';
 
 const erie = { latitude: 40.05, longitude: -105.05 };
@@ -118,4 +118,39 @@ test('recForTab and recMapItems: what the map pins', () => {
   assert.deepEqual(items.map((i) => [i.kind, i.id, i.pinTone]), [['pickup', 'pickup-p1', 'pickup'], ['league', 'league-l1', 'league']]);
   assert.ok(isRecMapItem(items[0]));
   assert.ok(!isRecMapItem({ id: 'o1', sport: 'soccer' }));
+});
+
+test('registration badge', () => {
+  const now = Date.parse('2027-02-23T12:00:00'); // a Tuesday
+  const open = (day: string | null) => registrationBadge({ registration_status: 'open', registration_deadline: day }, now);
+  assert.equal(registrationBadge({}, now), null); // an older server
+  assert.equal(open(null), null);
+  assert.deepEqual(open('2027-02-23'), { text: 'Registration closes today', soon: true });
+  assert.deepEqual(open('2027-02-24'), { text: 'Registration closes tomorrow', soon: true });
+  assert.deepEqual(open('2027-02-26'), { text: 'Registration closes Fri', soon: true });
+  assert.deepEqual(open('2027-03-01'), { text: 'Registration closes Mon', soon: false });
+  assert.deepEqual(open('2027-03-02'), { text: 'Registration closes Mar 2', soon: false }); // not "Tue": that's today
+  assert.equal(open('2027-02-20'), null);
+  assert.equal(registrationBadge({ registration_status: null, registration_deadline: '2027-02-26' }, now)?.text, 'Registration closes Fri');
+  assert.equal(registrationBadge({ registration_status: 'waitlist', registration_deadline: '2027-02-26' }, now)?.text, 'Full · waitlist');
+  assert.equal(registrationBadge({ registration_status: 'full' }, now)?.text, 'Full');
+  assert.equal(registrationBadge({ registration_status: 'not_open_yet' }, now)?.text, 'Registration not open yet');
+});
+
+test('closed and broken listings are left out; full ones stay', () => {
+  const now = Date.parse('2027-01-05T12:00:00-07:00');
+  const statuses = ['open', 'full', 'waitlist', 'not_open_yet', 'closed', 'broken', null] as const;
+  const leagues = statuses.map((s) => league({ id: String(s), registration_status: s }));
+  const pickups = statuses.map((s): RecPickup => ({
+    id: String(s), title: 'Open Gym', sport: 'basketball', starts_at: '2027-01-06T10:00:00-07:00', ends_at: '2027-01-06T12:00:00-07:00', source_url: null,
+    facility: { id: 'v1', name: 'Gym', latitude: erie.latitude, longitude: erie.longitude, is_verified: true }, distance_m: null, registration_status: s,
+  }));
+  const shown = recForTab(leagues, pickups, DEFAULT_OPENING_FILTERS, erie, now);
+  const want = ['full', 'not_open_yet', 'null', 'open', 'waitlist'];
+  assert.deepEqual(shown.leagues.map((l) => l.id).sort(), want);
+  assert.deepEqual(shown.pickups.map((p) => p.id).sort(), want);
+  // A closed league whose teams still need players stays, and says it's closed.
+  const needs = league({ registration_status: 'closed', team_openings: 2 });
+  assert.equal(visibleLeagues([needs], DEFAULT_OPENING_FILTERS, erie).length, 1);
+  assert.equal(registrationBadge(needs, now)?.text, 'Registration closed');
 });

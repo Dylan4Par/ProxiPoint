@@ -1,5 +1,5 @@
 import { distanceMeters, isTournament, localDateKey, parseDateKey, sportName } from './sublinkOpenings';
-import type { Facility, LeagueSignup, OpeningFilterState, RecPickup } from '../types/sublink';
+import type { Facility, LeagueSignup, OpeningFilterState, RecPickup, RegistrationInfo } from '../types/sublink';
 import { openingFacility, visibleTeamOpenings, type TeamOpening } from './teamOpenings';
 
 /**
@@ -55,6 +55,43 @@ export function leagueTag(l: LeagueSignup): string {
   return `#${sportName(l.sport).replace(/\s+/g, '')}${l.division ? ` · ${l.division}` : ''}`;
 }
 
+/**
+ * Registration has closed, or the signup link is broken: Discover and the map leave it out, except
+ * a league with teams looking for players (Need Players), which they can still join.
+ */
+export function signupOver(r: RegistrationInfo): boolean {
+  return r.registration_status === 'closed' || r.registration_status === 'broken';
+}
+
+/**
+ * The card's registration badge: "Full · waitlist", "Full", "Not open yet", or an open one's last
+ * day ("Registration closes Fri", or "… Mar 1" when it's a week or more off). Null when there's
+ * nothing worth saying. `soon` marks the last three days.
+ */
+export function registrationBadge(r: RegistrationInfo, now: number): { text: string; soon: boolean } | null {
+  switch (r.registration_status) {
+    case 'waitlist':
+      return { text: 'Full · waitlist', soon: false };
+    case 'full':
+      return { text: 'Full', soon: false };
+    case 'not_open_yet':
+      return { text: 'Registration not open yet', soon: false };
+    case 'closed':
+      return { text: 'Registration closed', soon: false };
+    case 'broken':
+      return { text: 'Signup page not working', soon: false };
+    default:
+  }
+  if (!r.registration_deadline) return null;
+  const last = parseDateKey(r.registration_deadline);
+  const days = Math.round((last.getTime() - parseDateKey(localDateKey(now)).getTime()) / 86_400_000);
+  if (Number.isNaN(days) || days < 0) return null;
+  if (days === 0) return { text: 'Registration closes today', soon: true };
+  if (days === 1) return { text: 'Registration closes tomorrow', soon: true };
+  const when = days < 7 ? WEEKDAY_PLURAL[last.getDay()].slice(0, 3) : `${MONTHS[last.getMonth()]} ${last.getDate()}`;
+  return { text: `Registration closes ${when}`, soon: days <= 3 };
+}
+
 /** Facility (or city) line. */
 export function leagueWhere(l: LeagueSignup): string {
   return l.facility?.name ?? l.city ?? 'Location on the city’s page';
@@ -93,6 +130,7 @@ export function visibleLeagues(
   const dist = (l: LeagueSignup) => (l.facility && center ? distanceMeters(center, l.facility) : null);
   return all
     .filter((l) => {
+      if (signupOver(l) && !l.team_openings) return false;
       if (f.sport !== 'all' && l.sport !== f.sport) return false;
       if (f.tier !== 'all' && l.skill_tier !== f.tier) return false;
       if (!genderOk(l, f)) return false;
@@ -121,7 +159,7 @@ export function visibleRecPickups(
 ): RecPickup[] {
   return all
     .filter((p) => {
-      if (Date.parse(p.ends_at) <= now) return false;
+      if (signupOver(p) || Date.parse(p.ends_at) <= now) return false;
       if (f.sport !== 'all' && p.sport !== f.sport) return false;
       if (f.day != null && localDateKey(Date.parse(p.starts_at)) !== f.day) return false;
       if (f.maxDistanceMeters != null && center && distanceMeters(center, p.facility) > f.maxDistanceMeters) return false;
